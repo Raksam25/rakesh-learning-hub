@@ -1,0 +1,176 @@
+# SDET Domain: E-commerce and Retail
+
+*Last updated: 2026-12-03.*
+
+> Carts, promotions, inventory and overselling, checkout, returns, search and peak load. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Travel and Booking](SDET_Domain_Travel.md), [Fintech and Payments](SDET_Domain_Fintech.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
+
+## Table of Contents
+1. [Vocabulary](#1-vocabulary)
+2. [Order lifecycle](#2-order-lifecycle)
+3. [Top risks](#3-top-risks)
+4. [Test scenarios worth having](#4-test-scenarios-worth-having)
+5. [Test strategy](#5-test-strategy)
+6. [Example: promotion stacking as a decision table](#6-example-promotion-stacking-as-a-decision-table)
+7. [Example: the last-item race](#7-example-the-last-item-race)
+8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+
+---
+
+## 1. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **PIM** | Product Information Management: the master source of product data, attributes and media. |
+| **SKU** | Stock keeping unit: the sellable variant (size, colour) of a product. |
+| **OMS** | Order Management System: owns the order lifecycle, splits, routing and status. |
+| **WMS** | Warehouse Management System: picking, packing, stock locations. |
+| **ATP** | Available to promise: stock that can still be sold (on hand minus reserved, plus inbound where allowed). |
+| **Reservation** | Stock held for a cart or order. **Soft**: expires after a time. **Hard**: held until fulfilment or release. |
+| **Promotion / coupon** | A price rule: percent off, amount off, BOGO, bundle, free shipping, with eligibility and stacking rules. |
+| **Tax inclusive / exclusive** | Whether displayed prices contain VAT or sales tax. Destination-based tax depends on the delivery address. |
+| **Split shipment** | One order shipped in several parcels, from several warehouses or sellers. |
+| **RMA** | Return merchandise authorization: the return and refund process. |
+| **Marketplace** | A platform with third-party sellers: split orders, split payments, seller payouts and commissions. |
+| **Waiting room** | A queue that admits users gradually during a traffic spike. |
+
+## 2. Order lifecycle
+
+```
+Browse/Search -> Cart -> Checkout (address, shipping, tax, promo, payment)
+  -> Order placed -> Payment authorized/captured -> Stock reserved -> Routed to warehouse/seller
+  -> Picked -> Packed -> Shipped (tracking) -> Delivered
+  -> Return requested -> Received -> Refunded / Exchanged
+```
+
+Typical states: `Placed -> Paid -> Allocated -> Partially shipped -> Shipped -> Delivered`, with `Cancelled`, `Returned` and `Partially refunded` branches.
+
+## 3. Top risks
+
+| Risk | Why it happens |
+|---|---|
+| **Overselling** | Two buyers take the last unit, a stock sync is late, or reservations never expire. |
+| **Wrong price at checkout** | Price caches, promotion rules applied in the wrong order, rounding differences between cart, order and invoice. |
+| **Promotion bugs** | Stacking, exclusions, minimum spend, expired codes, a coupon used twice, and negative totals. Marketing logic changes weekly. |
+| **Tax and shipping errors** | Destination-based tax, tax-inclusive vs exclusive display, free-shipping thresholds, and region exclusions. |
+| **Payment and order divergence** | Payment taken but the order was not created (or the reverse) after a timeout. |
+| **Partial fulfilment** | Some items shipped, some cancelled; partial refunds must match the items, taxes and promotions they carried. |
+| **Search and discovery** | Wrong ranking, missing synonyms, empty results, broken filters and facets, stale indexes after catalog changes. |
+| **Peak load** | Flash sales, Black Friday, a viral product. Caches, the database and third-party calls (payment, tax, shipping) all fail at once. |
+| **Bots and abuse** | Scalpers, card testing, coupon scraping, account takeover. |
+| **Catalog data quality** | Missing images, wrong attributes, price or currency errors from the PIM or a supplier feed. |
+| **Marketplace complexity** | Seller-specific shipping and returns, split payments and payout reconciliation. |
+
+## 4. Test scenarios worth having
+
+**Cart and pricing**
+- Cart totals recalculate on every change: quantity, variant, coupon added or removed, address change (tax and shipping), currency change.
+- The price shown on the product page, the cart, the order confirmation and the invoice are identical, or a defined price-change message is shown.
+- Promotion decision table (see section 6): stacking, exclusions, minimum spend, per-customer limits, date windows and time zones.
+- Rounding: per-line vs per-order tax produces the documented total and refunds reverse the same amounts.
+
+**Inventory**
+- Last-item race: N concurrent buyers, exactly one succeeds, nobody is charged for an item that can't ship.
+- Reservation expiry: an abandoned cart or a failed payment releases the stock.
+- Multi-warehouse allocation, backorders and pre-orders, and stock sync delays between the OMS, WMS and storefront.
+
+**Checkout and payment**
+- Idempotent order creation: a double click or a retry after a timeout creates one order and one charge (see [Fintech and Payments, section 7](SDET_Domain_Fintech.md#7-example-idempotency-and-webhook-tests)).
+- Payment fails after the stock is reserved: stock is released. Payment succeeds but order creation fails: the system reconciles and does not lose the order.
+- Guest checkout, saved cards, wallets, buy-now-pay-later, gift cards and store credit applied in the documented order.
+
+**Fulfilment and returns**
+- Split shipments: the right items, tracking numbers and customer messages for each parcel.
+- Cancellation at each stage (before pick, after pack, after ship) behaves as designed.
+- Return and refund: full, partial, a single item from a multi-item order, with promotion and tax reversed proportionally, and a refund to the original payment method.
+
+**Search and discovery**
+- Relevance: a fixed set of queries with expected top results (a **golden query set**), synonyms, typos, plurals, zero-result handling and facet counts.
+- Index freshness: a new product, a price change or an out-of-stock item shows up within the agreed time.
+- Sort and filter combinations and pagination (no duplicates or gaps across pages).
+
+**Non-functional**
+- Load: realistic mix (browse heavy, few checkouts), cache hit ratios, a flash-sale spike with a waiting room, graceful degradation when tax, shipping or recommendation services are slow (checkout still works, optional widgets drop out).
+- Security: coupon and gift-card brute force, price tampering in the request, access to other customers' orders, card testing against the payment form, bot protection.
+- Accessibility and mobile: checkout works with a keyboard and a screen reader, and on slow mobile networks.
+
+## 5. Test strategy
+
+| Layer | Approach |
+|---|---|
+| **Pricing and promotion engine** | Unit and table-driven tests as pure functions. This is where most defects live, and where it is cheapest to test. |
+| **API** | Cart, checkout and order APIs with controlled stock and promotion fixtures. Cover idempotency and concurrency here. |
+| **Contract** | Between storefront, cart, OMS, payment, tax and shipping services. See contract testing in [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md). |
+| **UI end to end** | A few critical journeys only: search to purchase, guest and logged in, a return. Keep them stable and fast. |
+| **Search** | Golden query set, run on every relevance or index change. |
+| **Load** | Separate profiles for browse, search and checkout. Rehearse peak events well before they happen. |
+| **Production** | Synthetic checkout with a test product that is excluded from reporting, and real-time monitoring of conversion, error rate and payment success during campaigns. |
+
+## 6. Example: promotion stacking as a decision table
+
+```java
+@ParameterizedTest(name = "{0}")
+@CsvSource(delimiter = '|', textBlock = """
+    # case                            | subtotal | coupons               | expectedTotal
+    10pct only                        | 100.00   | SAVE10                | 90.00
+    5 off only                        | 100.00   | FIVEOFF               | 95.00
+    both, percent first (policy)      | 100.00   | SAVE10,FIVEOFF        | 85.00
+    free shipping + percent           | 100.00   | FREESHIP,SAVE10       | 90.00
+    below minimum spend               | 20.00    | SAVE10_MIN50          | 20.00
+    exclusive code blocks others      | 100.00   | VIP50,SAVE10          | 50.00
+    discount cannot go below zero     | 3.00     | FIVEOFF               | 0.00
+    """)
+void promotionRulesFollowPolicy(String name, BigDecimal subtotal, String coupons, BigDecimal expected) {
+    Cart cart = cartWith(subtotal);
+    for (String code : coupons.split(",")) { cart.apply(code); }
+    assertThat(cart.total()).isEqualByComparingTo(expected);
+}
+```
+
+The order of application (percent before amount, or the reverse) is a business rule that must be written down; the test makes it executable.
+
+## 7. Example: the last-item race
+
+```java
+@Test
+void lastItemCanOnlyBeSoldOnce() throws Exception {
+    stock.set("SKU-1", 1);
+    int buyers = 20;
+    var pool = Executors.newFixedThreadPool(buyers);
+    var start = new CountDownLatch(1);
+
+    List<Future<Boolean>> results = new ArrayList<>();
+    for (int i = 0; i < buyers; i++) {
+        results.add(pool.submit(() -> { start.await(); return checkout("SKU-1").succeeded(); }));
+    }
+    start.countDown();                                    // release everyone at once
+
+    long sold = 0;
+    for (var f : results) { if (f.get(10, TimeUnit.SECONDS)) sold++; }
+
+    assertThat(sold).isEqualTo(1);
+    assertThat(stock.available("SKU-1")).isEqualTo(0);    // never negative
+    assertThat(orders.countFor("SKU-1")).isEqualTo(1);
+}
+```
+
+## 8. Interview Questions with Model Answers
+
+### Q1. How would you test promotions and coupons?
+
+**Model answer:** As a pricing engine, not as UI. I get the business to write down the rules that are usually implicit: eligibility, minimum spend, per-customer limits, stacking, exclusions and the **order of application** (percent before or after amount-off). Then I turn them into a decision table and run it as table-driven tests on the engine, so there are hundreds of cases at unit speed. API tests check that cart, order confirmation and invoice show the same total. Edge cases: expired or not-yet-active codes in the right time zone, a coupon reused concurrently, the total never going below zero, and refunds that reverse the discount proportionally.
+
+### Q2. How do you prevent and test for overselling?
+
+**Model answer:** Overselling is a concurrency and consistency problem. The design needs an atomic reservation (a conditional update or a reservation service), expiry for abandoned carts, and release when payment fails. I test the last-item race with many concurrent buyers released at once and assert that exactly one succeeds and stock never goes negative. I also test reservation expiry, stock-sync delay between the storefront, OMS and warehouse, and multi-warehouse allocation. Monitoring of oversold orders in production is the backstop.
+
+### Q3. How would you prepare an e-commerce site for Black Friday?
+
+**Model answer:** Start from the business forecast and turn it into load profiles: browse-heavy, search-heavy and a smaller checkout spike. Load-test each, with realistic cache behaviour, and find the first bottleneck, which is usually a database, a cache stampede or a slow third party (tax, payment, shipping). Verify degradation: checkout must keep working when recommendations or reviews are slow. Add a waiting room, rate limits and bot protection. Run a game day with failure injection (a payment provider slowing down, a node lost), freeze risky changes, and agree on monitoring dashboards, alert thresholds and a rollback plan with the people on call.
+
+### Q4. How do you test search relevance?
+
+**Model answer:** With a **golden query set**: real queries from analytics, each with expected results or at least expected top positions, covering synonyms, typos, plurals, brand and model searches, and zero-result cases. I run it on every index, ranking or synonym change and track a metric such as precision at N, so regressions show up as numbers. Freshness is tested separately: a new product, a price change and an out-of-stock item must appear in the agreed time. Facets, sorting and pagination get functional tests (no duplicates or gaps between pages).
+
+### Q5. A customer was refunded the wrong amount on a partially returned order. How do you test to prevent it?
+
+**Model answer:** The refund must reverse exactly what was charged for the returned items: item price, the share of any order-level discount, tax and shipping rules. I build a decision table over multi-item orders with item-level and order-level promotions, tax-inclusive and exclusive prices, partial and multiple returns, and assert on the ledger entries and not only on the screen. Rounding is checked so that the refunds across all partial returns add up to the original charge and never exceed it.

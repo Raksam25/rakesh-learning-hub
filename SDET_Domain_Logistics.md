@@ -1,0 +1,154 @@
+# SDET Domain: Logistics and Supply Chain
+
+*Last updated: 2026-12-03.*
+
+> Inventory conservation, tracking events, EDI, route optimization, and devices and labels. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [E-commerce and Retail](SDET_Domain_Ecommerce.md), [Travel and Booking](SDET_Domain_Travel.md), [Telecom](SDET_Domain_Telecom.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
+
+## Table of Contents
+1. [Vocabulary](#1-vocabulary)
+2. [Flow](#2-flow)
+3. [Top risks](#3-top-risks)
+4. [Test scenarios worth having](#4-test-scenarios-worth-having)
+5. [Test strategy](#5-test-strategy)
+6. [Example: tracking events that arrive late or twice](#6-example-tracking-events-that-arrive-late-or-twice)
+7. [Example: property test for a route optimizer](#7-example-property-test-for-a-route-optimizer)
+8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+
+---
+
+## 1. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **TMS / WMS / OMS** | Transportation, Warehouse and Order Management Systems. Together with the ERP they run the supply chain. |
+| **3PL / 4PL** | Third-party logistics provider / a provider that manages other providers for you. |
+| **Last mile** | The final delivery leg to the customer, the costliest and the most failure-prone. |
+| **ASN** | Advance shipping notice: what a supplier says is being sent, used to plan receiving. |
+| **EDI** | Electronic data interchange (X12, EDIFACT): fixed-format business messages such as purchase order (850), ASN (856), invoice (810) and shipment status (214). |
+| **SSCC / GS1** | Pallet and carton identifiers and the barcode standards behind them. |
+| **POD** | Proof of delivery: signature, photo or scan. |
+| **Wave / slotting / putaway** | Grouping orders for picking / deciding where stock is stored / moving received stock to its location. |
+| **Cross-docking** | Moving goods from inbound to outbound without storing them. |
+| **VRP** | Vehicle routing problem: choosing routes for a fleet under constraints (capacity, time windows, driver hours). |
+| **ETA** | Estimated time of arrival, recalculated from traffic, events and history. |
+| **Reverse logistics** | Returns, refurbishment and disposal. |
+| **Incoterms / HS code** | Trade terms that decide who pays and carries risk / classification codes used for customs and duties. |
+| **Telematics / IoT** | Vehicle and asset sensors: location, temperature, door open, shock. |
+
+## 2. Flow
+
+```
+PO -> Supplier ASN -> Receiving -> Putaway -> Inventory
+   -> Customer order -> Allocation -> Wave/pick -> Pack -> Label -> Load
+   -> In transit (tracking events) -> Out for delivery -> Delivered (POD) / Exception -> Redelivery or return
+```
+
+Typical shipment statuses: `Created -> Picked up -> In transit -> Out for delivery -> Delivered`, with `Exception`, `Failed delivery`, `Returned` and `Lost` branches.
+
+## 3. Top risks
+
+| Risk | Why it happens |
+|---|---|
+| **Inventory accuracy** | The system says 10, the shelf has 7. Receiving, picking, damage, theft and timing gaps all contribute. |
+| **Event ordering and loss** | Tracking events arrive late, twice, out of order or never, and the status must still make sense. |
+| **EDI and partner variance** | Each trading partner interprets the standard differently: optional segments, local codes, version differences. |
+| **Routing and planning quality** | Optimizers are heuristic and non-deterministic. Constraint violations (capacity, time windows, driver hours) and poor routes both hurt. |
+| **Geo and time** | Address parsing, geocoding errors, time zones, geofence boundaries, daylight saving, and delivery windows. |
+| **Hardware and labels** | Scanners, printers and label formats (for example ZPL), unreadable barcodes, handhelds with poor connectivity. |
+| **Carrier integration** | Different APIs, rate limits, outages, and changed service codes and rates. |
+| **Exceptions** | Damaged goods, failed delivery, wrong address, customs holds, missing items, and partial deliveries. |
+| **Peak season** | Volume multiplies for weeks; one slow component backs up the whole building. |
+| **Data volume** | Telemetry and event streams from vehicles and devices at scale. |
+| **Cross-border** | Customs documents, duties, restricted goods and regulated cargo (dangerous goods, temperature control). |
+
+## 4. Test scenarios worth having
+
+**Inventory and warehouse**
+- **Conservation:** every stock movement (receive, putaway, pick, adjust, ship) changes stock by exactly what it records; the sum across locations equals the system total.
+- Concurrent picks and allocations on the last units; cycle counts and adjustments; short picks and substitutions.
+- Wave planning rules: priority, cut-off times, carrier pickup windows, zone and capacity limits.
+
+**Tracking and events**
+- Event sequences with duplicates, late events, out-of-order events and gaps: the status never moves backwards because of a late event, and the history is ordered by **event time**, not arrival time.
+- Exceptions (damaged, failed delivery, address problem) lead to the right customer message and next action.
+- ETA behaviour when traffic, delays or a missed hand-off change the plan.
+
+**Integrations**
+- EDI: parse and generate messages per partner profile, validate mandatory and conditional segments, handle rejections (997/ack), and test **each partner's quirks** with their own sample files.
+- Carrier APIs: rate shopping, label creation, cancellation, tracking webhooks, rate limits, and error mapping, behind a contract and a stub.
+- Customs and trade documents: correct HS codes, values, and country rules.
+
+**Routing and planning**
+- **Property tests** on the optimizer: every stop is served exactly once, no vehicle exceeds capacity, every arrival is within its time window, driver hours are respected (see section 7).
+- **Quality benchmarks:** compare against a simple baseline and against the previous version on a fixed set of real problems; the objective (distance, cost, lateness) must not get worse.
+- Edge cases: unreachable stops, a vehicle breakdown, a late order inserted in a running plan (re-optimization).
+
+**Geo and devices**
+- Address validation and geocoding (abbreviations, unit numbers, non-Latin scripts, rural addresses), geofence entry and exit at the boundary, GPS drift and replayed GPS traces.
+- Handheld apps: offline operation, sync conflicts after reconnecting, battery and scanner behaviour.
+- Label output: barcode scans back to the expected value, format fits the printer and the carrier's specification.
+
+**Non-functional**
+- Peak-season load on order intake, wave planning and tracking ingestion; backlog and recovery behaviour.
+- Cold-chain and other safety-related telemetry: alert thresholds fire in time and are not lost.
+
+## 5. Test strategy
+
+| Layer | Approach |
+|---|---|
+| **Business rules** | Table-driven tests for allocation, wave, rate and SLA rules. |
+| **Event processing** | Replay recorded event streams and generate permutations (duplicates, reordering, gaps). |
+| **Integration** | Contract tests and partner-specific sample files for EDI and carriers; stubs for failures and slowness. |
+| **Optimization** | Property tests plus benchmark problems with a quality threshold. |
+| **Simulation** | Simulate a day of orders, vehicles and warehouse activity at speed before a release or a peak. |
+| **Devices and field** | A small real-device pass in a pilot site, and an emulator or replay for the rest. |
+| **Production** | Monitor flow rates, event lag and exception rates, with alerting on backlogs. |
+
+## 6. Example: tracking events that arrive late or twice
+
+```java
+@Test
+void lateAndDuplicateEventsDoNotCorruptStatus() {
+    tracking.ingest(event("SHP-1", "OUT_FOR_DELIVERY", "2026-11-30T09:00:00Z"));
+    tracking.ingest(event("SHP-1", "IN_TRANSIT",       "2026-11-29T20:00:00Z"));   // arrives late
+    tracking.ingest(event("SHP-1", "IN_TRANSIT",       "2026-11-29T20:00:00Z"));   // exact duplicate
+
+    assertThat(shipments.status("SHP-1")).isEqualTo(Status.OUT_FOR_DELIVERY);       // no regression
+    assertThat(shipments.history("SHP-1")).extracting(Event::type)
+        .containsExactly(Status.IN_TRANSIT, Status.OUT_FOR_DELIVERY);                // ordered by event time, deduplicated
+}
+```
+
+## 7. Example: property test for a route optimizer
+
+```java
+@RepeatedTest(200)
+void routesAlwaysRespectConstraints(RepetitionInfo info) {
+    Random rnd = new Random(info.getCurrentRepetition());          // seeded, so any failure is reproducible
+    Problem problem = Problems.random(rnd, /*stops*/ 40, /*vehicles*/ 5);
+
+    Plan plan = optimizer.solve(problem);
+
+    assertThat(plan.servedStops()).containsExactlyInAnyOrderElementsOf(problem.stops());   // each stop exactly once
+    for (Route r : plan.routes()) {
+        assertThat(r.totalLoad()).isLessThanOrEqualTo(r.vehicle().capacity());
+        assertThat(r.arrivals()).allSatisfy(a -> assertThat(a.time()).isBetween(a.stop().windowStart(), a.stop().windowEnd()));
+        assertThat(r.driveTime()).isLessThanOrEqualTo(r.driver().maxDriveTime());
+    }
+    assertThat(plan.totalDistance()).isLessThanOrEqualTo(nearestNeighbour.solve(problem).totalDistance());   // not worse than a naive baseline
+}
+```
+
+## 8. Interview Questions with Model Answers
+
+### Q1. How would you test a route optimization engine?
+
+**Model answer:** Optimizers are heuristic and often non-deterministic, so exact expected output is the wrong oracle. I test properties that must always hold: each stop is served once, no vehicle exceeds capacity, arrivals fall within time windows and driver hours are respected. I run those over hundreds of seeded random problems, so a failure is reproducible. Separately, I check quality with benchmark problems from real data, requiring that cost, distance or lateness is no worse than a simple baseline and the previous release. Edge cases include unreachable stops, a vehicle breaking down, and a late order inserted into a running plan.
+
+### Q2. How do you test tracking and event-driven shipment status?
+
+**Model answer:** The events are unreliable by nature: late, duplicate, out of order or missing. I replay recorded streams and generate permutations of them. The invariants are that a late event never moves the status backwards, the history is ordered by event time and not by arrival, duplicates have no effect, and gaps produce a visible "stale" state and not a wrong one. I also test the customer-facing consequences, such as the message sent on an exception and the ETA recalculation, and monitor event lag in production.
+
+### Q3. How do you test EDI integrations with trading partners?
+
+**Model answer:** The standard is not the contract, the partner's implementation is. I keep a profile and sample files per partner, validate mandatory and conditional segments, and test both directions: inbound parse and mapping, and outbound generation. I cover the rejection path (acknowledgements and error handling), version differences and local code values. A mapping change runs against every partner's samples in CI, so one partner's fix doesn't break another's. I would add monitoring for unacknowledged or rejected messages in production.

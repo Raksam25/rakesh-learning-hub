@@ -11,9 +11,21 @@
   - [SDET Framework Design](SDET_Framework_Design.md)
   - [SDET Non-Functional Testing](SDET_NonFunctional_Testing.md)
   - [SDET Quality Leadership](SDET_Quality_Leadership.md)
-  - [SDET Domain Playbook](SDET_Domain_Playbook.md)
   - [JavaScript Reference](JavaScript_Reference.md)
   - [SDET Interview Questions](SDET_Interview_Questions.md)
+
+- **Domain testing**
+  - [Domain Playbook (index)](SDET_Domain_Playbook.md)
+  - [Travel and Booking](SDET_Domain_Travel.md)
+  - [Fintech and Payments](SDET_Domain_Fintech.md)
+  - [Banking](SDET_Domain_Banking.md)
+  - [E-commerce and Retail](SDET_Domain_Ecommerce.md)
+  - [Telecom](SDET_Domain_Telecom.md)
+  - [Healthcare](SDET_Domain_Healthcare.md)
+  - [Insurance](SDET_Domain_Insurance.md)
+  - [Logistics and Supply Chain](SDET_Domain_Logistics.md)
+  - [SaaS and Enterprise B2B](SDET_Domain_SaaS.md)
+  - [Gaming and Media](SDET_Domain_Gaming_Media.md)
 
 - **AI-assisted development**
   - [Claude Code Guide](Claude_Code_Guide.md)

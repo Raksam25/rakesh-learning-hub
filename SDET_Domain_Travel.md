@@ -1,0 +1,162 @@
+# SDET Domain: Travel and Booking
+
+*Last updated: 2026-12-03.*
+
+> Supplier-dependent bookings, fares and refunds: GDS/NDC, the PNR lifecycle, supplier testing, state machines and idempotency. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Fintech and Payments](SDET_Domain_Fintech.md), [E-commerce and Retail](SDET_Domain_Ecommerce.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
+
+## Table of Contents
+1. [Vocabulary](#1-vocabulary)
+2. [The booking lifecycle](#2-the-booking-lifecycle)
+3. [Top risks and why they happen](#3-top-risks-and-why-they-happen)
+4. [Test scenarios worth having](#4-test-scenarios-worth-having)
+5. [Test strategy for supplier-heavy systems](#5-test-strategy-for-supplier-heavy-systems)
+6. [Example: a booking state machine test](#6-example-a-booking-state-machine-test)
+7. [Example: idempotent booking on retry](#7-example-idempotent-booking-on-retry)
+8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+
+---
+
+## 1. Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **GDS** | Global Distribution System (Sabre, Amadeus, Travelport). Aggregates airline, hotel and car inventory behind one API. |
+| **NDC** | IATA's XML/API standard for airlines to sell directly, with richer offers than GDS fares. |
+| **PNR** | Passenger Name Record: the booking, identified by a 6-character record locator. Holds passengers, segments, contacts, remarks and ticketing info. |
+| **Segment** | One flight leg of an itinerary. An itinerary is one or more segments. |
+| **Fare basis / RBD** | The fare code and the booking class (reservation booking designator, e.g. Y, M, K) that drive price and rules. |
+| **Fare rules** | Conditions on a fare: change and cancel penalties, minimum and maximum stay, advance purchase, refundability. |
+| **Ticket number** | 13 digits: 3-digit airline code plus 10 digits. A PNR can hold several tickets. |
+| **TTL** | Ticket time limit: the deadline to issue a ticket before the airline auto-cancels the booking. |
+| **Void / refund / exchange** | Void: cancel a ticket within the same-day window, normally at no cost. Refund: money back minus penalties. Exchange (reissue): change the itinerary, with add-collect or residual value. |
+| **ADM / ACM** | Agency Debit/Credit Memo: airline's after-the-fact charge or credit to an agency. |
+| **BSP** | Billing and Settlement Plan: the IATA mechanism for settling airline ticket sales with agencies. |
+| **YQ / YR** | Carrier-imposed surcharges, taxed and refunded differently from base fare. |
+| **ROE** | Rate of exchange used to convert fares and taxes between currencies. |
+| **Rate plan** (hotels) | A priced offer with its own cancellation policy, meal plan and payment model (pay now vs pay at property). |
+
+## 2. The booking lifecycle
+
+```
+Search -> Shop/Price -> Select -> Book (PNR created) -> Payment (auth)
+   -> Ticket issued (capture) -> Post-sale: change / exchange / refund / void
+   -> Fulfilment (check-in, travel) -> Settlement (BSP, supplier invoice, reconciliation)
+```
+
+Typical PNR/booking states: `Created -> Held -> Ticketed -> Changed -> Cancelled / Refunded / Voided`. Some cases need extra states, such as `Schedule-changed` and `Partially refunded`.
+
+## 3. Top risks and why they happen
+
+| Risk | Why it happens |
+|---|---|
+| **Price changes between search and book** | Fares are dynamic and cached; the price shown at search can differ at booking. The system needs a defined price-change path. |
+| **Availability caching** | Cached inventory is stale; the seat can be gone by booking time (a "sell failure"). |
+| **Race conditions and double booking** | Two users book the last seat, or a retry creates a second PNR. |
+| **Multi-step bookings with partial failure** | Flight booked, hotel failed, payment taken. Needs compensation and no orphaned PNRs. |
+| **Time zones and dates** | Airport-local times, overnight flights, the date line, DST, and "arrives the next day" logic. |
+| **Currency and rounding** | Fare in one currency, charge in another, taxes rounded per line vs per total, ROE timing. |
+| **Refund and exchange rules** | Penalties, residual value, taxes refundable or not, partial refunds on multi-passenger or multi-segment tickets. |
+| **Supplier behaviour** | Slow responses, timeouts, different error codes, undocumented rules, sandbox data that differs from production. |
+| **Involuntary changes** | The airline cancels or retimes a flight; the booking must be re-accommodated or refunded without a penalty. |
+| **Passenger data** | Names must match the passport; name-change rules; infant and child pricing; special characters and long names. |
+
+## 4. Test scenarios worth having
+
+**Search and pricing**
+- Same route, different dates, passenger mixes (1 adult, 2 adults + 1 child + 1 infant) and cabins.
+- Price at search vs price at book: unchanged, increased (above and below tolerance), decreased, unavailable.
+- Multi-currency: the display currency differs from the supplier and the payment currency; verify ROE and rounding.
+- Fare rules shown to the customer match the supplier's rules.
+
+**Booking**
+- Happy path, plus every supplier error (sell failure, timeout, duplicate booking warning, invalid passenger data).
+- **Idempotent retry:** a timeout after the supplier created the PNR must not create a second one.
+- Held booking and TTL expiry: auto-cancel at the right time, in the right time zone.
+- Concurrency: two sessions on the last seat.
+
+**Payment and ticketing**
+- Authorize, then ticket; ticketing fails after auth: the authorization must be voided and the PNR released or flagged.
+- Payment succeeds and ticketing times out: the system must reconcile (ticket exists or not) and not charge twice.
+
+**Post-sale**
+- Void in the window and just after it (must become a refund path).
+- Refund: full, partial, no-show, non-refundable fare with refundable taxes, YQ handling, multi-passenger with one passenger refunded.
+- Exchange: same price, add-collect, residual value, change of date only vs change of route, fare rule penalty applied.
+- Schedule change: segment retimed or cancelled; customer notification and free change or refund.
+
+**Money and reconciliation**
+- Every ticket, refund and exchange appears once in the ledger with the right amount and currency.
+- Supplier invoice or BSP settlement file reconciles to internal records; mismatches are reported, not silently dropped.
+
+## 5. Test strategy for supplier-heavy systems
+
+| Layer | Approach |
+|---|---|
+| **Contract tests** | Pact or schema checks against each supplier API. Catches shape changes before production. See [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md) and the contract-testing section in [SDET_Automation_Reference.md](SDET_Automation_Reference.md). |
+| **Service virtualization** | Record or mock supplier responses so you can simulate errors, slowness and rare fare rules that the sandbox cannot produce. |
+| **Supplier sandbox** | A small, curated set of tests only. Sandboxes are slow, flaky, rate-limited and inconsistent with production, so do not put the whole suite on them. |
+| **Golden-file / replay tests** | Save real (masked) supplier responses for tricky cases (multi-segment refunds, tax breakdowns) and replay them against your pricing and refund logic. |
+| **Production synthetic checks** | Search-only and booking-with-void checks, with a tiny controlled spend, to detect supplier drift. See shift-right in [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md). |
+| **Load** | Search is the hot path: many searches per booking, heavy fan-out to suppliers, caching and rate limits. Load-test search and caching separately from booking. |
+
+## 6. Example: a booking state machine test
+
+Model the allowed transitions explicitly and test both the allowed and the forbidden ones.
+
+```java
+enum State { CREATED, HELD, TICKETED, CANCELLED, REFUNDED, VOIDED }
+
+static final Map<State, Set<State>> ALLOWED = Map.of(
+    State.CREATED,   Set.of(State.HELD, State.CANCELLED),
+    State.HELD,      Set.of(State.TICKETED, State.CANCELLED),
+    State.TICKETED,  Set.of(State.VOIDED, State.REFUNDED),
+    State.CANCELLED, Set.of(),
+    State.REFUNDED,  Set.of(),
+    State.VOIDED,    Set.of());
+
+@ParameterizedTest
+@MethodSource("allStatePairs")
+void transitionsFollowTheModel(State from, State to) {
+    Booking b = bookingInState(from);
+    boolean allowed = ALLOWED.get(from).contains(to);
+    if (allowed) {
+        assertDoesNotThrow(() -> b.transitionTo(to));
+    } else {
+        assertThrows(IllegalStateException.class, () -> b.transitionTo(to));
+    }
+}
+```
+
+Generating every (from, to) pair catches missing guards that hand-picked cases miss.
+
+## 7. Example: idempotent booking on retry
+
+```java
+@Test
+void retryAfterTimeoutDoesNotCreateSecondBooking() {
+    String key = UUID.randomUUID().toString();
+    supplier.failNextResponseAfterCreating();          // supplier created the PNR, response lost
+
+    Response first = book(key);                        // client sees a timeout / 5xx
+    Response retry = book(key);                        // same idempotency key
+
+    assertThat(retry.statusCode()).isEqualTo(200);
+    assertThat(supplier.pnrCount()).isEqualTo(1);      // exactly one booking at the supplier
+    assertThat(retry.path("bookingId")).isEqualTo(lookupBookingId(key));
+}
+```
+
+## 8. Interview Questions with Model Answers
+
+### Q1. How would you test a booking flow that depends on several unreliable suppliers?
+
+**Model answer:** I split it by layer. Contract tests pin each supplier's API shape, so a change fails in CI and not in production. Service virtualization simulates what the sandbox cannot produce: timeouts, duplicate responses, rare fare rules and price changes between search and book. A small curated set runs against the real sandbox to catch integration drift. The risky behaviours get explicit tests: idempotent retry so a timeout never creates a second booking, compensation when one leg of a multi-leg booking fails, and the price-change path. Production synthetic checks and reconciliation against supplier invoices catch what pre-production cannot.
+
+### Q2. What are the hardest things to test about flights and refunds?
+
+**Model answer:** The combinatorics and the money. Refunds depend on fare rules, taxes that are refundable or not, partial refunds across passengers and segments, currency conversion and timing. I build a decision table from the fare rules, add replayed real supplier responses for the tricky cases, and assert on the ledger and not only the screen. Dates and time zones need their own cases: overnight flights, the date line and DST. Then I reconcile to supplier or BSP settlement files so errors that only show up in money are caught.
+
+### Practice prompts (answer aloud)
+
+1. Design the test strategy for a flight exchange feature with add-collect and residual value.
+2. A customer was charged once but the booking shows unpaid. Walk through how you investigate and what test would have caught it.
