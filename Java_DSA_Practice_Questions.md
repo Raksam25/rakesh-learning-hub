@@ -1487,6 +1487,30 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given a lowercase string A of length N (1 ≤ N ≤ 10^5), rearrange its letters in non-increasing order of weight, where weight = frequency of the character in A + character_ID (a=0, b=1, ..., z=25). Equal-weight characters are ordered alphabetically. Return the sorted string.
   - Key pointer: count frequencies, compute weight = freq + (c - 'a') for each letter present, sort the distinct letters by weight descending (ties alphabetical ascending), then emit each letter freq times.
   - **Example:** Input: A = "puppy" → Output: `yuppp` (weights y=25, u=21, p=18). Input: A = "bottle" → Output: `ttoleb` (weights t=21, o=15, l=12, e=5, b=2).
+- **Q:** Count inversions in an array (pairs `i<j` with `a[i]>a[j]`) in O(n log n).
+  - Key pointer: merge sort; while merging, when an element of the right half is taken before the remaining left elements, add the number of left elements still waiting.
+  - **Example:** Input: `[2, 4, 1, 3, 5]` → Output: `3` (pairs (2,1), (4,1), (4,3))
+- **Q:** Find the K-th largest element without fully sorting (quickselect).
+  - Key pointer: partition around a random pivot and recurse into only the side that contains index `n-k`; average O(n), worst O(n²). A min-heap of size K is the O(n log K) alternative.
+  - **Example:** Input: `[3, 2, 1, 5, 6, 4]`, `K = 2` → Output: `5`
+- **Q:** Sort the characters of a string by decreasing frequency.
+  - Key pointer: count frequencies, then sort the distinct characters by count (or bucket them by count to stay O(n)).
+  - **Example:** Input: `"tree"` → Output: `"eert"` (`e` first; `t` and `r` may be in either order)
+- **Q:** Relative sort: order `arr1` by the order of `arr2`; elements not in `arr2` go at the end in ascending order.
+  - Key pointer: count occurrences in a map or array, emit by `arr2` order, then emit the leftovers sorted.
+  - **Example:** Input: `arr1 = [2,3,1,3,2,4,6,7,9,2,19]`, `arr2 = [2,1,4,3,9,6]` → Output: `[2,2,2,1,4,3,3,9,6,7,19]`
+- **Q:** Minimum number of meeting rooms needed for a list of meeting intervals.
+  - Key pointer: sort start times and end times separately and sweep with two pointers (or keep a min-heap of end times); the maximum overlap is the answer.
+  - **Example:** Input: `[[0,30],[5,10],[15,20]]` → Output: `2`
+- **Q:** H-Index: the largest `h` such that the researcher has at least `h` papers with at least `h` citations each.
+  - Key pointer: sort descending and find the last position where `citations[i] >= i+1`; or use a counting array capped at `n` for O(n).
+  - **Example:** Input: `[3, 0, 6, 1, 5]` → Output: `3`
+- **Q:** Merge two sorted arrays in place, where `nums1` has trailing empty space of size `n`.
+  - Key pointer: fill `nums1` from the back with three pointers so no unread element is overwritten.
+  - **Example:** Input: `nums1 = [1,2,3,0,0,0]`, `m = 3`, `nums2 = [2,5,6]`, `n = 3` → Output: `[1,2,2,3,5,6]`
+- **Q:** Minimum swaps needed to sort an array of distinct integers.
+  - Key pointer: pair each value with its index, sort to find each element's target position, then count cycles; a cycle of length L needs L-1 swaps.
+  - **Example:** Input: `[4, 3, 2, 1]` → Output: `2` (swap 4↔1 and 3↔2)
 
 ## 13. Linked Lists
 
@@ -1763,6 +1787,30 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - Key pointer: Trie with a counter per node, incremented on insert.
   - **Example:** Input: add `"alice"`, add `"alan"`, count prefix `"al"` → Output: `2`
 
+- **Q:** Implement a Trie with `insert`, `search` and `startsWith`.
+  - Key pointer: one node per character with a children array/map and an `isEnd` flag; `search` needs `isEnd`, `startsWith` does not.
+  - **Example:** `insert("apple")`, `search("apple")` → `true`, `search("app")` → `false`, `startsWith("app")` → `true`, `insert("app")`, `search("app")` → `true`
+- **Q:** Word Search II: find all dictionary words that can be traced in a letter grid (adjacent cells, no cell reused within a word).
+  - Key pointer: build a Trie of the words and run one DFS from each cell, walking the Trie in step; prune a Trie branch once its words are found, which beats running a separate DFS per word.
+  - **Example:** Input: board `[[o,a,a,n],[e,t,a,e],[i,h,k,r],[i,f,l,v]]`, words `["oath","pea","eat","rain"]` → Output: `["oath","eat"]`
+- **Q:** Longest common prefix of N strings, using a Trie.
+  - Key pointer: insert all words, then walk from the root while the current node has exactly one child and is not the end of a word.
+  - **Example:** Input: `["flower","flow","flight"]` → Output: `"fl"`; Input: `["dog","racecar","car"]` → Output: `""`
+- **Q:** Search-box autocomplete: after each typed character, return up to 3 lexicographically smallest products that match the current prefix.
+  - Key pointer: sort the products and keep at most 3 per Trie node, or binary-search the sorted array for each prefix.
+  - **Example:** Input: products `["mobile","mouse","moneypot","monitor","mousepad"]`, typed `"mouse"` → Output (last three steps): `["mouse","mousepad"]` each; the first two steps give `["mobile","moneypot","monitor"]`
+- **Q:** Replace each word in a sentence with the shortest dictionary root that is its prefix.
+  - Key pointer: insert the roots into a Trie; for each word walk until the first `isEnd` node, and keep the word unchanged if none is found.
+  - **Example:** Input: dictionary `["cat","bat","rat"]`, sentence `"the cattle was rattled by the battery"` → Output: `"the cat was rat by the bat"`
+- **Q:** Maximum XOR of any two numbers in an array.
+  - Key pointer: insert each number as a 31-bit binary string into a Trie; for each number walk the opposite bit at every level when that branch exists, which gives O(31·n).
+  - **Example:** Input: `[3, 10, 5, 25, 2, 8]` → Output: `28` (5 XOR 25)
+- **Q:** Count the distinct non-empty substrings of a string.
+  - Key pointer: insert every suffix into a Trie; the number of nodes (excluding the root) equals the number of distinct substrings. O(n²) time and space.
+  - **Example:** Input: `"abab"` → Output: `7` (a, b, ab, ba, aba, bab, abab)
+- **Q:** Delete a word from a Trie without breaking other words.
+  - Key pointer: recurse to the end node, clear `isEnd`, then on the way back remove a node only if it has no children and is not the end of another word.
+  - **Example:** After `insert("app")` and `insert("apple")`, `delete("apple")` → `search("app")` is still `true` and `startsWith("appl")` is `false`
 ---
 
 ## 17. Greedy Algorithms
@@ -1809,6 +1857,33 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** You are given an array A of N stone weights (1 ≤ N ≤ 10^4, 1 ≤ A[i] ≤ 10^6). Each turn, take the two heaviest stones x and y (x ≤ y) and smash them: if x == y both are destroyed; if x != y the stone of weight x is destroyed and the stone of weight y gets new weight y - x. Repeat until at most one stone is left. Return the weight of the last remaining stone, or 0 if no stones are left.
   - Key pointer: keep the stones in a max-heap; pop the two heaviest each turn and push back |y - x| only when it is non-zero. O(N log N).
   - **Example:** Input: A = [1, 2, 3, 4, 5] → Output: `1` (5,4 → 1; 3,2 → 1; 1,1 destroyed; one stone of weight 1 remains). Input: A = [3, 5, 7, 1, 4, 2, 8, 6] → Output: `0`.
+- **Q:** Jump Game: each element is the maximum jump length from that index; can you reach the last index?
+  - Key pointer: track the farthest reachable index while scanning; if the current index exceeds it, return false.
+  - **Example:** Input: `[2,3,1,1,4]` → Output: `true`; Input: `[3,2,1,0,4]` → Output: `false`
+- **Q:** Jump Game II: minimum number of jumps to reach the last index (it is always reachable).
+  - Key pointer: BFS by levels in disguise: keep the end of the current jump range and the farthest reach; take a jump when the scan reaches the range end.
+  - **Example:** Input: `[2,3,1,1,4]` → Output: `2`
+- **Q:** Gas Station on a circular route: return the starting station index that completes the circuit, or -1.
+  - Key pointer: if total gas >= total cost an answer exists; reset the start to the next index whenever the running tank goes negative.
+  - **Example:** Input: gas `[1,2,3,4,5]`, cost `[3,4,5,1,2]` → Output: `3`
+- **Q:** Minimum number of intervals to remove so the rest do not overlap.
+  - Key pointer: sort by end time and keep an interval whenever its start is >= the last kept end; removals = total − kept.
+  - **Example:** Input: `[[1,2],[2,3],[3,4],[1,3]]` → Output: `1`
+- **Q:** Minimum number of railway platforms needed given arrival and departure times.
+  - Key pointer: sort both arrays and sweep: an arrival before the earliest pending departure needs a new platform.
+  - **Example:** Input: arr `[900,940,950,1100,1500,1800]`, dep `[910,1200,1120,1130,1900,2000]` → Output: `3`
+- **Q:** Assign cookies: each child needs a minimum cookie size; each cookie goes to one child. Maximize content children.
+  - Key pointer: sort both lists and give the smallest sufficient cookie to the least greedy unsatisfied child.
+  - **Example:** Input: g `[1,2,3]`, s `[1,1]` → Output: `1`; Input: g `[1,2]`, s `[1,2,3]` → Output: `2`
+- **Q:** Partition a string into as many parts as possible so each letter appears in at most one part; return the part sizes.
+  - Key pointer: record each letter's last index, extend the current part's end to the maximum last index seen, and cut when the scan reaches it.
+  - **Example:** Input: `"ababcbacadefegdehijhklij"` → Output: `[9, 7, 8]`
+- **Q:** Candy: children in a line each get at least one candy, and a child with a higher rating than a neighbour must get more than that neighbour. Minimum total candies?
+  - Key pointer: two passes: left-to-right to satisfy the left neighbour, right-to-left to satisfy the right one, taking the max at each index.
+  - **Example:** Input: `[1,0,2]` → Output: `5`; Input: `[1,2,2]` → Output: `4`
+- **Q:** Task Scheduler: identical tasks need at least `n` intervals between repeats. Minimum total time to finish all tasks.
+  - Key pointer: the most frequent task dictates the frame: `(maxFreq-1)*(n+1) + countOfTasksWithMaxFreq`, and the answer is never less than the task count.
+  - **Example:** Input: tasks `[A,A,A,B,B,B]`, `n = 2` → Output: `8`
 
 ## 18. Dynamic Programming
 
@@ -1886,6 +1961,45 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** You are given an array A of N stair costs (2 ≤ N ≤ 1000, 0 ≤ A[i] ≤ 999) and an index B (0 ≤ B < N). You may start from stair 0 or stair 1 and, each move, climb one or two stairs; you pay the cost of each stair you land on. The B-th stair cannot be skipped (you may not jump over it). Find the minimum total cost to reach the top (the stair after index N-1).
   - Key pointer: DP with dp[i] = A[i] + min(dp[i-1], dp[i-2]), where any landing on i from i-2 is forbidden when i-1 == B (that jump would skip the B-th stair); the answer is min(dp[N-1], dp[N-2]), dropping dp[N-2] when B == N-1.
   - **Example:** Input: A = [1, 3, 2, 4, 5], B = 2 → Output: `7` (path 0 → 2 → 3 → top costs 1 + 2 + 4 = 7; stair 2 is not skipped).
+- **Q:** House Robber: maximum sum from non-adjacent houses in a row.
+  - Key pointer: `dp[i] = max(dp[i-1], dp[i-2] + a[i])`, reducible to two variables.
+  - **Example:** Input: `[2,7,9,3,1]` → Output: `12` (2 + 9 + 1)
+- **Q:** Coin Change: fewest coins to make an amount (coins reusable), or -1.
+  - Key pointer: `dp[a] = min(dp[a-c] + 1)` over coins, initialised to infinity; unbounded loop direction (low to high).
+  - **Example:** Input: coins `[1,2,5]`, amount `11` → Output: `3`; Input: coins `[2]`, amount `3` → Output: `-1`
+- **Q:** Coin Change II: number of distinct combinations that make an amount.
+  - Key pointer: loop coins in the OUTER loop and amounts inside, so each combination is counted once, not once per ordering.
+  - **Example:** Input: amount `5`, coins `[1,2,5]` → Output: `4`
+- **Q:** Partition Equal Subset Sum: can an array be split into two subsets with equal sums?
+  - Key pointer: total must be even; then it is a 0/1 subset-sum for `total/2` with a boolean 1D array iterated high to low.
+  - **Example:** Input: `[1,5,11,5]` → Output: `true`; Input: `[1,2,3,5]` → Output: `false`
+- **Q:** Longest common substring (contiguous) of two strings.
+  - Key pointer: `dp[i][j] = dp[i-1][j-1] + 1` when characters match, else 0; the answer is the table's maximum, not the last cell (that is the difference from LCS).
+  - **Example:** Input: `"abcdxyz"`, `"xyzabcd"` → Output: `4` (`"abcd"`)
+- **Q:** Maximum subarray sum (Kadane's algorithm).
+  - Key pointer: `cur = max(a[i], cur + a[i])`, `best = max(best, cur)`; for all-negative input the answer is the largest element.
+  - **Example:** Input: `[-2,1,-3,4,-1,2,1,-5,4]` → Output: `6`
+- **Q:** Word Break: can a string be segmented into dictionary words?
+  - Key pointer: `dp[i]` is true if some `j<i` has `dp[j]` and `s[j..i)` is in the set; put the dictionary in a HashSet.
+  - **Example:** Input: `"leetcode"`, `["leet","code"]` → Output: `true`; Input: `"catsandog"`, `["cats","dog","sand","and","cat"]` → Output: `false`
+- **Q:** Decode Ways: count the ways a digit string maps to letters (`1→A` … `26→Z`).
+  - Key pointer: `dp[i]` adds `dp[i-1]` if the single digit is not `0` and adds `dp[i-2]` if the two-digit number is 10 to 26.
+  - **Example:** Input: `"226"` → Output: `3`; Input: `"06"` → Output: `0`
+- **Q:** Triangle: minimum path sum from top to bottom, moving to adjacent numbers on the row below.
+  - Key pointer: work bottom-up with a single array of the last row's size, so no extra space beyond O(rows).
+  - **Example:** Input: `[[2],[3,4],[6,5,7],[4,1,8,3]]` → Output: `11` (2+3+5+1)
+- **Q:** Maximum product subarray.
+  - Key pointer: track both the running max and running min, because a negative number swaps them.
+  - **Example:** Input: `[2,3,-2,4]` → Output: `6`; Input: `[-2,0,-1]` → Output: `0`
+- **Q:** Best time to buy and sell stock with a one-day cooldown after selling.
+  - Key pointer: three states per day (hold, sold, rest) with transitions between them, O(n) and O(1) space.
+  - **Example:** Input: prices `[1,2,3,0,2]` → Output: `3` (buy 1, sell 2, cooldown, buy 0, sell 2)
+- **Q:** Maximal Square: area of the largest square of 1s in a binary matrix.
+  - Key pointer: `dp[i][j] = 1 + min(top, left, top-left)` when the cell is 1; the answer is the largest side squared.
+  - **Example:** Input: `[[1,0,1,0,0],[1,0,1,1,1],[1,1,1,1,1],[1,0,0,1,0]]` → Output: `4`
+- **Q:** Target Sum: count the ways to put `+` or `-` before each number to reach a target.
+  - Key pointer: reduce to subset-sum count: find subsets summing to `(total + target) / 2` (return 0 if that is negative or not an integer).
+  - **Example:** Input: `[1,1,1,1,1]`, target `3` → Output: `5`
 
 ## 19. Backtracking
 
@@ -1908,6 +2022,36 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Print all paths from top-left to bottom-right of an A×B board, moving only down/right.
   - **Example:** Input: `A=2, B=2` → Output: `["DR","RD"]`
 
+- **Q:** Generate all permutations of an array of distinct integers.
+  - Key pointer: choose → recurse → un-choose with a `used[]` array (or swap-based in place).
+  - **Example:** Input: `[1,2,3]` → Output: `[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]`
+- **Q:** Generate all unique permutations when the array has duplicates.
+  - Key pointer: sort first; skip `nums[i]` if it equals `nums[i-1]` and `nums[i-1]` is not currently used.
+  - **Example:** Input: `[1,1,2]` → Output: `[1,1,2],[1,2,1],[2,1,1]`
+- **Q:** Combination Sum: find all unique combinations of candidates that sum to a target; each candidate can be reused.
+  - Key pointer: recurse with a start index (pass the same index to allow reuse) so permutations of the same set are not repeated; prune when the remainder goes negative.
+  - **Example:** Input: candidates `[2,3,6,7]`, target `7` → Output: `[2,2,3],[7]`
+- **Q:** Combination Sum II: each candidate used at most once, input may contain duplicates, no duplicate combinations.
+  - Key pointer: sort, recurse with `i+1`, and skip a value equal to the previous one at the same depth.
+  - **Example:** Input: `[10,1,2,7,6,1,5]`, target `8` → Output: `[1,1,6],[1,2,5],[1,7],[2,6]`
+- **Q:** Generate all valid combinations of N pairs of parentheses.
+  - Key pointer: add `(` while `open < n`, add `)` while `close < open`; the count is the Catalan number.
+  - **Example:** Input: `n = 3` → Output: `((())), (()()), (())(), ()(()), ()()()`
+- **Q:** Palindrome Partitioning: return all ways to split a string so every part is a palindrome.
+  - Key pointer: at each index try every prefix that is a palindrome, recurse on the rest; precompute a palindrome table to avoid re-checking.
+  - **Example:** Input: `"aab"` → Output: `[["a","a","b"],["aa","b"]]`
+- **Q:** Word Search: does a word exist in a grid by moving to adjacent cells without reusing a cell?
+  - Key pointer: DFS from every cell, mark the cell visited before recursing and restore it afterwards.
+  - **Example:** Input: board `[[A,B,C,E],[S,F,C,S],[A,D,E,E]]`, word `"ABCCED"` → Output: `true`; word `"ABCB"` → Output: `false`
+- **Q:** Sudoku Solver: fill the empty cells so every row, column and 3×3 box contains 1–9 once.
+  - Key pointer: track used digits per row, column and box with bitmasks and pick the empty cell with the fewest candidates first to prune hard.
+  - **Example:** Input: a 9×9 board with `.` for empty cells → Output: the same board fully filled (a valid puzzle has exactly one solution)
+- **Q:** Return all combinations of `k` numbers chosen from `1..n`.
+  - Key pointer: recurse with a start index, stop when the partial list has size `k`, and prune when too few numbers remain to fill it.
+  - **Example:** Input: `n = 4`, `k = 2` → Output: `[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]`
+- **Q:** Restore IP Addresses: return all valid IPv4 addresses that can be made by inserting dots into a digit string.
+  - Key pointer: choose 1–3 digits per segment, reject leading zeros and values above 255, and stop after 4 segments with the string fully used.
+  - **Example:** Input: `"25525511135"` → Output: `["255.255.11.135","255.255.111.35"]`
 ---
 
 ## 20. Graphs
@@ -1960,6 +2104,45 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** N towns connected in a unique tree-path structure; for query (B,C) determine if C is reachable from B without repeating an edge.
   - **Example:** Input: `N=3, edges 1-2, 2-3; query B=1, C=3` → Output: `YES` (the unique path 1-2-3 repeats no edge)
 
+- **Q:** Word Ladder: shortest transformation length from `begin` to `end` changing one letter at a time, each word in the list.
+  - Key pointer: BFS over words, treating two words as neighbours when they differ by one letter; wildcard buckets (`h*t`) avoid the O(n²) comparison.
+  - **Example:** Input: begin `"hit"`, end `"cog"`, list `["hot","dot","dog","lot","log","cog"]` → Output: `5`
+- **Q:** Is a graph bipartite?
+  - Key pointer: BFS/DFS two-colouring; an edge between two same-coloured nodes means no. Handle every connected component.
+  - **Example:** Input: `[[1,3],[0,2],[1,3],[0,2]]` → Output: `true`; Input: `[[1,2,3],[0,2],[0,1,3],[0,2]]` → Output: `false`
+- **Q:** Number of Provinces from an adjacency matrix of connected cities.
+  - Key pointer: count connected components with DFS or Union-Find.
+  - **Example:** Input: `[[1,1,0],[1,1,0],[0,0,1]]` → Output: `2`
+- **Q:** Redundant Connection: find the edge that, when removed, turns a graph into a tree.
+  - Key pointer: Union-Find; the first edge whose endpoints are already connected is the cycle-closing edge.
+  - **Example:** Input: `[[1,2],[1,3],[2,3]]` → Output: `[2,3]`
+- **Q:** Network Delay Time: time for a signal from node K to reach all nodes in a weighted directed graph, or -1.
+  - Key pointer: Dijkstra from K with a min-heap; the answer is the largest shortest distance, or -1 if any node is unreached.
+  - **Example:** Input: times `[[2,1,1],[2,3,1],[3,4,1]]`, `n = 4`, `k = 2` → Output: `2`
+- **Q:** Cheapest Flights Within K Stops.
+  - Key pointer: Bellman-Ford limited to K+1 rounds (copy the distance array each round), or BFS/Dijkstra with a stop-count state.
+  - **Example:** Input: `n=4`, flights `[[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]]`, src `0`, dst `3`, K `1` → Output: `700`
+- **Q:** Minimum cost to connect all points on a plane (Manhattan distance), i.e. a Minimum Spanning Tree.
+  - Key pointer: Kruskal with Union-Find on sorted edges, or Prim with a heap; Prim without a heap is O(V²), which suits dense graphs.
+  - **Example:** Input: `[[0,0],[2,2],[3,10],[5,2],[7,0]]` → Output: `20`
+- **Q:** Alien Dictionary: derive a letter order from a list of words sorted in an unknown alphabet.
+  - Key pointer: compare adjacent words to find the first differing letters, build a directed graph, topologically sort it; a cycle, or a longer word before its own prefix, means invalid.
+  - **Example:** Input: `["wrt","wrf","er","ett","rftt"]` → Output: `"wertf"`
+- **Q:** Surrounded Regions: capture every `O` region that is not connected to the border.
+  - Key pointer: start DFS/BFS from border `O`s and mark them safe, then flip every unmarked `O` to `X`.
+  - **Example:** Input: `[[X,X,X,X],[X,O,O,X],[X,X,O,X],[X,O,X,X]]` → Output: `[[X,X,X,X],[X,X,X,X],[X,X,X,X],[X,O,X,X]]`
+- **Q:** Shortest path in a binary matrix from top-left to bottom-right through 0-cells, with 8-directional moves.
+  - Key pointer: BFS from the start; the first time the target is dequeued gives the length (counted in cells), or -1 if none.
+  - **Example:** Input: `[[0,0,0],[1,1,0],[1,1,0]]` → Output: `4`
+- **Q:** Accounts Merge: merge accounts that share at least one email.
+  - Key pointer: Union-Find on emails (or DFS on an email graph), then group emails by root, sort and prefix with the name.
+  - **Example:** Input: `[[John,a@x.com,b@x.com],[John,b@x.com,c@x.com],[Mary,m@x.com]]` → Output: `[[John,a@x.com,b@x.com,c@x.com],[Mary,m@x.com]]`
+- **Q:** Critical connections (bridges) in a network.
+  - Key pointer: Tarjan's low-link DFS: an edge `u→v` is a bridge when `low[v] > disc[u]`; O(V+E).
+  - **Example:** Input: `n=4`, connections `[[0,1],[1,2],[2,0],[1,3]]` → Output: `[[1,3]]`
+- **Q:** All paths from node 0 to node n-1 in a directed acyclic graph.
+  - Key pointer: DFS with a path list (backtracking); no visited set is needed because the graph is acyclic.
+  - **Example:** Input: `[[1,2],[3],[3],[]]` → Output: `[[0,1,3],[0,2,3]]`
 ---
 
 ## 21. Combinatorics / Math (Advanced)
