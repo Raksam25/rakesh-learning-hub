@@ -491,7 +491,7 @@ Run it with `k6 run -e BASE_URL=https://test.example.com script.js`. A non-zero 
 | **Privacy and compliance** | Personal data is collected only with consent, can be exported and deleted, and does not appear in logs, analytics or lower environments | Tests for data-subject requests, retention jobs and masking |
 | **Usability** | Can users complete tasks without help? | Mostly manual: moderated sessions, heuristic review |
 | **Installability, upgrade and backward compatibility** | Upgrade from the previous version keeps data and settings; old API clients keep working | Version-matrix tests and consumer contracts (see [Framework Design section 7](SDET_Framework_Design.md#7-contract-testing-with-pact)) |
-| **Observability** | The right logs, metrics and traces exist for failures | Test that a forced error appears in logs and raises the expected alert |
+| **Observability** | The right logs, metrics and traces exist for failures | Test that a forced error appears in logs and raises the expected alert (see [SDET_Observability.md](SDET_Observability.md)) |
 | **AI-specific quality** | Hallucination, bias, safety and robustness | See [Automation Reference 9.7-9.12](SDET_Automation_Reference.md#97-why-testing-ai-is-different) |
 
 ---

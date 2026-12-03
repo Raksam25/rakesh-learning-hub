@@ -165,6 +165,7 @@ public class OrderRepositoryTest {
   MDC.put("threadId", String.valueOf(Thread.currentThread().getId()));
   ```
 - Correlation IDs: pass `X-Correlation-ID` header in API tests to trace requests in server logs
+- Going further (OpenTelemetry, trace-based assertions in tests, testing alerts, observing the pipeline): [SDET_Observability.md](SDET_Observability.md)
 
 ---
 
@@ -494,6 +495,7 @@ Common experiments: kill an instance, add latency or errors to a dependency, exh
 - The SDET's role: **choose and validate SLIs** that reflect user experience, write the synthetic journeys, define canary criteria, test the alerts (an alert that never fires in a drill is untrusted), and feed production findings back into pre-production tests.
 - **Production defects become tests.** Each incident should produce a test at the cheapest level that would have caught it.
 - Useful delivery metrics: **change failure rate** and **time to restore service**, which shift-right is designed to improve.
+- Burn-rate alerting, alert testing and debugging with traces are covered in [SDET_Observability.md section 7](SDET_Observability.md#7-slos-error-budgets-and-alerting).
 
 ### 9.8 Pitfalls
 

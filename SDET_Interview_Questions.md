@@ -1094,7 +1094,7 @@
 
 ## 3.13 Environments & Shift-Right Scenarios — Hardest
 
-> **Study from:** [Framework Design 8 Test Environments and Test Data at Scale](SDET_Framework_Design.md#8-test-environments-and-test-data-at-scale) · [Framework Design 9 Shift-Right: Testing in Production](SDET_Framework_Design.md#9-shift-right-testing-in-production)
+> **Study from:** [Framework Design 8 Test Environments and Test Data at Scale](SDET_Framework_Design.md#8-test-environments-and-test-data-at-scale) · [Framework Design 9 Shift-Right: Testing in Production](SDET_Framework_Design.md#9-shift-right-testing-in-production) · [Observability 7 SLOs, Error Budgets and Alerting](SDET_Observability.md#7-slos-error-budgets-and-alerting) · [Observability 4 Using Observability Inside Tests](SDET_Observability.md#4-using-observability-inside-tests)
 
 139. Staging is shared by eight teams and is broken half of the time. Design the fix and the migration path.
 140. Design an ephemeral environment per pull request: what is in it, how long does it live, and what does it cost?

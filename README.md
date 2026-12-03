@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 18,900 lines across 25 documents, each with its own table of
+Roughly 19,400 lines across 26 documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -43,6 +43,7 @@ pick by the job you're doing, not the subject:
 | [`SDET_Automation_Reference.md`](SDET_Automation_Reference.md) | **Tool-level automation.** Selenium (Java) and Playwright (TypeScript); Grid, cloud and mobile testing (Appium in depth, device farms, model answers); REST Assured API testing; SQL/database testing; BDD (Cucumber); CI/CD with Docker, Testcontainers and model answers; JMeter performance testing; and AI/LLM in testing. Maps the Selenium, SQL, API, BDD, JMeter, CI/CD and AI interview questions to sections. | 2.7k lines, 9 sections |
 | [`SDET_Framework_Design.md`](SDET_Framework_Design.md) | **Lead SDET / architect level.** Test strategy (levels, risk-based testing, gates), test data, Testcontainers, observability, test code quality, microservices and Pact contract testing, test environments and test data at scale, shift-right (flags, canary, synthetic monitoring, chaos), multi-team framework architecture (layering, shared libraries, extension points, governance). | 1591 lines, 13 sections |
 | [`SDET_NonFunctional_Testing.md`](SDET_NonFunctional_Testing.md) | **Beyond functional.** Testable non-functional requirements, security testing (OWASP, SAST/DAST/SCA, authorization tests, ZAP in CI), accessibility (WCAG, axe), visual regression, performance with k6/Gatling/Locust, other quality attributes, and a pipeline placement table. | 514 lines, 7 sections |
+| [`SDET_Observability.md`](SDET_Observability.md) | **Observability for SDETs.** Logs, metrics and traces, OpenTelemetry, trace-based and log and metric assertions in tests, testing alerts with promtool, observing the test pipeline, SLOs and burn-rate alerting, debugging with telemetry, and domain signals. Model answers included. | 445 lines, 10 sections |
 | [`SDET_Quality_Leadership.md`](SDET_Quality_Leadership.md) | **Lead / architect / principal leadership.** Role scope, quality metrics (DORA, escape rate, flake rate, mutation score), tool selection and build vs buy, maturity model and roadmap, team models, mentoring and hiring, stakeholder communication, test debt and migrations, and 20 model answers to leadership questions. | 552 lines, 9 sections |
 | [`JavaScript_Reference.md`](JavaScript_Reference.md) | **JavaScript for SDETs.** Scope, `this`, closures, prototypes, async/await and the event loop, JavaScript in Selenium/Playwright/Cypress, and TypeScript essentials. | 380 lines, 7 sections |
 | [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~560 questions sorted Easy → Hard → Hardest across Java, Selenium, Playwright, REST Assured, SQL, BDD, JMeter, CI/CD, test strategy, contract testing, non-functional testing, leadership and framework design. Mostly unanswered on purpose: every group opens with a **Study from** line linking to the section that answers it, and the file closes with worked framework-design scenarios. | 1.2k lines, 3 tiers, 52 groups |
@@ -103,7 +104,7 @@ script.
 | File | Purpose |
 |---|---|
 | `index.html` | Docsify bootstrap: theme, search, copy-code, pagination, syntax highlighting, and a custom heading-anchor fix (see below). |
-| `_sidebar.md` | The left-hand nav — grouped links to all 25 docs. |
+| `_sidebar.md` | The left-hand nav — grouped links to all 26 docs. |
 | `.nojekyll` | Tells GitHub Pages not to run Jekyll over the repo, so files starting with `_` or `.` (like `_sidebar.md`) are served untouched. |
 
 **To publish (one-time setup):** Settings → Pages → Source: *Deploy from a
