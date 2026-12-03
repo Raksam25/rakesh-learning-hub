@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium and SQL are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover API testing, BDD, JMeter, CI/CD, Playwright and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation topics. **Work in progress:** Selenium, SQL and API testing are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover BDD, JMeter, CI/CD, Playwright and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -619,6 +619,60 @@ Feature: User Login
 ---
 
 ## 4. API Testing — REST Assured
+
+> HTTP and REST fundamentals, REST Assured in practice, and API framework design. Answers the API questions in
+> [SDET_Interview_Questions.md](SDET_Interview_Questions.md) (Easy 1.9, Hard 2.7, Hardest 3.5 and the API design
+> questions). Database checks that follow an API call are in [section 2](#2-sql-and-database-testing).
+
+### 4.1 REST and HTTP Fundamentals
+
+- **API:** a contract that lets one program call another. **REST** is an architectural style over HTTP: resources identified by URLs, manipulated through standard methods, **stateless** (each request carries what the server needs), usually JSON.
+- **REST resource:** a "thing" with an identity, such as `/users/42` or `/orders/7/items`. Use nouns in paths and let the HTTP method be the verb.
+- **SOAP vs REST:**
+
+| | SOAP | REST |
+|---|---|---|
+| Format | XML only, with an envelope | JSON, XML, others |
+| Contract | WSDL, strict | OpenAPI/Swagger, looser |
+| Transport | HTTP, SMTP and others | HTTP |
+| Style | Protocol with built-in standards (WS-Security) | Architectural style, lighter and faster |
+
+| Method | Use | Safe | Idempotent |
+|---|---|---|---|
+| `GET` | Read | Yes | Yes |
+| `POST` | Create / non-idempotent action | No | **No** (repeating creates duplicates) |
+| `PUT` | **Replace** the whole resource | No | Yes |
+| `PATCH` | **Partially** update | No | Not guaranteed |
+| `DELETE` | Remove | No | Yes |
+
+**PUT vs PATCH:** `PUT /users/42` with a full body replaces the resource (omitted fields are reset). `PATCH` sends only the changed fields.
+
+| Status | Meaning | Typical test |
+|---|---|---|
+| 200 OK / 201 Created / 204 No Content | Success / created (with `Location`) / success, no body | Happy path, create, delete |
+| 400 Bad Request | Malformed or invalid input | Missing field, wrong type |
+| 401 Unauthorized | No or invalid credentials | Missing or expired token |
+| 403 Forbidden | Authenticated but not allowed | Wrong role |
+| 404 Not Found | Resource missing | Unknown id |
+| 409 Conflict | State conflict | Duplicate creation |
+| 422 Unprocessable Entity | Semantic validation failed | Business-rule violation |
+| 429 Too Many Requests | Rate limited (see `Retry-After`) | Throttling |
+| 500 / 502 / 503 / 504 | Server-side failure | Should not appear on the happy path |
+
+- **Request** = method + URL + headers + optional body. **Response** = status + headers + optional body.
+- **Path parameter** identifies a resource (`/users/{id}`); a **query parameter** filters, sorts or pages (`/users?status=active&page=2`).
+- **Request headers:** `Authorization`, `Content-Type` (body format), `Accept` (wanted format), `User-Agent`, `Cookie`. **Response headers:** `Content-Type`, `Location`, `Set-Cookie`, `Cache-Control`, `Retry-After`.
+
+### 4.2 REST Assured Basics
+
+REST Assured is a Java DSL for calling and asserting on REST APIs: readable given/when/then syntax, built-in JSON/XML path assertions, and it integrates with TestNG and JUnit.
+
+| Block | Role |
+|---|---|
+| `given()` | **Setup**: base URI, headers, params, auth, body |
+| `when()` | **Action**: the HTTP call (`get`, `post`, ...) |
+| `then()` | **Verify**: status, headers, body, time |
+
 ```java
 given()
     .baseUri("https://api.example.com")
@@ -631,11 +685,216 @@ given()
     .statusCode(201)
     .body("status", equalTo("PENDING"))
     .body("orderId", notNullValue())
-    .time(lessThan(2000L));  // response time assertion
+    .time(lessThan(2000L));              // response-time assertion
 ```
-- Schema validation with JSON Schema: `.body(matchesJsonSchemaInClasspath("order-schema.json"))`
-- Contract testing with Pact: consumer defines contract, provider verifies it in CI
-- API versioning awareness (v1 vs v2) in test design
+
+**Extract values** for later steps:
+
+```java
+Response r = given().spec(spec).when().get("/users/42").then().statusCode(200).extract().response();
+String name = r.jsonPath().getString("name");
+int id = given().spec(spec).body(user).post("/users").then().extract().path("id");
+```
+
+**Parameters**
+
+```java
+given().pathParam("userId", 42).when().get("/users/{userId}/orders");       // dynamic endpoint
+given().queryParam("status", "active").queryParam("role", "admin")
+       .when().get("/users");
+```
+
+**Nested JSON and lists** use GPath:
+
+```java
+.body("order.items[0].price", greaterThan(0f))
+.body("order.items.price", everyItem(greaterThan(0f)))             // every element
+.body("users.findAll { it.status == 'active' }.size()", greaterThan(0))
+.body("users.status", everyItem(equalTo("active")))                // "only active admins returned"
+.body("optionalField", anyOf(nullValue(), equalTo("x")))           // null-tolerant assertion
+```
+
+For a **null field** that is allowed to be missing, assert `nullValue()` (or `anyOf(...)`) instead of letting a `NullPointerException` or a failing equality surface. With `JsonPath`, `getString("x")` returns `null` for a missing key.
+
+**Other formats and state**
+
+```java
+given().contentType("application/xml").body(xmlString).post("/legacy");   // XML request
+.then().body("response.status", equalTo("OK"));                            // XML path
+given().cookie("session", id);   // send a cookie
+Cookies cookies = response.getDetailedCookies();                           // read cookies
+```
+
+**Logging for debugging:** `given().log().all()` and `.then().log().ifValidationFails()` (prints only when an assertion fails, which keeps CI logs readable). Mask secrets with `config(...blacklistHeader("Authorization"))`.
+
+### 4.3 Authentication
+
+```java
+given().auth().preemptive().basic("user", "pass");     // Basic: sends credentials up front
+given().auth().oauth2(accessToken);                    // Bearer token (OAuth2)
+given().header("X-API-Key", key);                      // API key
+```
+
+**OAuth2 client-credentials flow** (typical for service-to-service tests): POST to the token endpoint with `client_id`, `client_secret` and `grant_type=client_credentials`, read `access_token` and `expires_in`, then send it as a bearer token.
+
+**Token that expires after an hour:** cache the token with its expiry, refresh slightly early (for example 60 seconds before), and make the cache **thread-safe** so parallel tests do not all refresh at once.
+
+```java
+public final class TokenProvider {
+    private static volatile String token;
+    private static volatile Instant expiresAt = Instant.EPOCH;
+
+    public static String get() {
+        if (Instant.now().isAfter(expiresAt.minusSeconds(60))) {
+            synchronized (TokenProvider.class) {
+                if (Instant.now().isAfter(expiresAt.minusSeconds(60))) {   // double-check
+                    Response r = given().formParam("grant_type", "client_credentials")
+                        .formParam("client_id", cfg("CLIENT_ID")).formParam("client_secret", cfg("CLIENT_SECRET"))
+                        .post(cfg("TOKEN_URL")).then().statusCode(200).extract().response();
+                    token = r.path("access_token");
+                    expiresAt = Instant.now().plusSeconds(r.path("expires_in"));
+                }
+            }
+        }
+        return token;
+    }
+}
+```
+
+If a call returns `401` mid-run, refresh once and retry once, but never loop.
+
+### 4.4 Schema, Contract and Versioning
+
+- **JSON Schema validation** checks structure (types, required fields, formats), not values. Keep the schema in `src/test/resources`:
+
+```java
+.then().body(matchesJsonSchemaInClasspath("order-schema.json"));   // json-schema-validator module
+```
+
+- **Contract testing (Pact):** the consumer records the requests it makes and the responses it needs; the provider verifies the contract in its own CI. It catches breaking changes without a full end-to-end environment.
+- **Versioning:** know whether the API versions by path (`/v1`), header, or media type, and keep tests per version so a `v2` change does not silently break `v1` clients.
+
+### 4.5 Data-Driven API Tests
+
+```java
+@DataProvider(name = "users", parallel = true)
+public Iterator<Object[]> users() throws IOException {
+    return Files.readAllLines(Path.of("src/test/resources/users.csv")).stream().skip(1)
+                .map(l -> (Object[]) l.split(",")).iterator();
+}
+
+@Test(dataProvider = "users")
+public void createUser(String name, String email, String role) {
+    given().spec(spec).body(Map.of("name", name, "email", email, "role", role))
+    .when().post("/users")
+    .then().statusCode(201).body("email", equalTo(email));
+}
+```
+
+Read from CSV, Excel (Apache POI), JSON or a database, and normalise them into one `DataProvider` shape. For 50 users, run them in parallel, collect failures instead of stopping at the first (use `SoftAssert` or log per row), and report which row and payload failed.
+
+### 4.6 Chaining Calls and End-to-End Flows
+
+```java
+long orderId = given().spec(spec).body(order).post("/orders").then().statusCode(201).extract().path("id");
+
+given().spec(spec).body(Map.of("orderId", orderId, "method", "CARD"))
+       .post("/payments").then().statusCode(200);
+
+given().spec(spec).get("/orders/{id}", orderId)
+       .then().body("status", equalTo("PAID"));
+```
+
+Pass values forward through local variables (or a per-test context object), not static fields, so parallel tests do not collide.
+
+**Validating through the database in the same test:** call the API, then query the database for the same id (see [2.5](#25-why-an-sdet-validates-the-database)). Assert the **old and new values** for an audit-table update, and verify that a failed call leaves no partial data.
+
+**Multi-service flow (for example, registration sends a welcome email):** call the API, then verify the email through a test mailbox service (MailHog, Mailosaur) or the message queue, polling with a timeout because delivery is asynchronous.
+
+### 4.7 Reliability: Retries, Rate Limits and Errors
+
+- **A 404 right after a create** may mean replication lag or asynchronous processing, so poll the GET with a timeout (Awaitility) before failing. A 404 that persists is a real failure.
+- **Retry only what is safe.** Retry `GET`, `PUT` and `DELETE` (idempotent) and transient failures (`502`, `503`, `504`, timeouts). Do **not** blindly retry `POST /orders`, since a retried create can double-order. Use an **idempotency key** if the API supports one.
+- **Exponential backoff with a cap:**
+
+```java
+Response postWithRetry(Map<String,Object> body) {
+    long delay = 500;
+    for (int attempt = 1; attempt <= 3; attempt++) {
+        Response r = given().spec(spec).body(body).post("/orders");
+        if (r.statusCode() != 503) return r;
+        log.warn("503 on attempt {}, retrying in {} ms", attempt, delay);
+        sleepQuietly(delay);           // acceptable here: it is backoff, not a UI wait
+        delay *= 2;
+    }
+    throw new AssertionError("POST /orders still returned 503 after 3 attempts");
+}
+```
+
+- **Intermittent 500s:** log the request id, full request and response on failure (`log().ifValidationFails()`), fail the test with a clear message, and track flaky endpoints so they get fixed instead of retried forever.
+- **Rate-limited APIs (429):** read the `Retry-After` header and wait that long, throttle your own request rate, limit parallelism against that endpoint, and avoid hammering a shared environment.
+- **Pagination:** loop until there is no next page and return a flat list:
+
+```java
+List<Map<String,Object>> fetchAll() {
+    List<Map<String,Object>> all = new ArrayList<>();
+    int page = 1; boolean more = true;
+    while (more) {
+        Response r = given().spec(spec).queryParam("page", page).queryParam("size", 100).get("/users");
+        all.addAll(r.jsonPath().getList("items"));
+        more = r.jsonPath().getBoolean("hasNext");     // or follow a `next` link / check empty page
+        page++;
+    }
+    return all;
+}
+```
+
+### 4.8 Mocking Dependencies with WireMock
+
+Use WireMock when the API depends on a service you do not control, or to test failure handling you cannot trigger for real.
+
+```java
+stubFor(get(urlEqualTo("/inventory/42"))
+    .inScenario("retry").whenScenarioStateIs(STARTED)
+    .willReturn(aResponse().withStatus(503)).willSetStateTo("recovered"));
+stubFor(get(urlEqualTo("/inventory/42"))
+    .inScenario("retry").whenScenarioStateIs("recovered")
+    .willReturn(okJson("{\"stock\": 5}")));
+// call your client; assert it retried and ended with stock = 5
+verify(2, getRequestedFor(urlEqualTo("/inventory/42")));
+```
+
+### 4.9 Concurrency
+
+- **Parallel safety for 100 API tests:**
+  - Build a **fresh `RequestSpecification` per test** from a shared, immutable builder. The static `RestAssured.baseURI`, `RestAssured.requestSpecification` and similar fields are global, so mutating them from parallel threads is a race.
+  - Keep per-test data in local variables or a per-thread context, and generate unique test data per thread.
+  - Make the token cache thread-safe (see 4.3).
+  - Run with TestNG `parallel="methods"` and a thread count the backend can handle.
+- **Concurrent updates to one resource:** fire N updates at once with an `ExecutorService` and a `CountDownLatch` start gate, then assert the outcome the API promises: last-write-wins with a consistent final value, or optimistic locking where stale writers get `409`/`412`. Confirm there is no lost update by reading the final state (and the database).
+
+### 4.10 API Test Framework Design
+
+| Layer | Responsibility |
+|---|---|
+| **Config** | Base URL, credentials and timeouts per environment, from `-Denv=qa` or environment variables. Test code never contains a URL. |
+| **Spec builder** | Shared `RequestSpecification` (base URI, content type, auth, logging) and `ResponseSpecification` (common checks). |
+| **API client layer** | One class per resource (`OrdersClient.create(order)`), the equivalent of Page Objects. Tests call methods, not raw URLs. |
+| **Models (POJOs)** | Typed request and response classes (Jackson) instead of loose maps. |
+| **Assertion helpers** | Reusable checks such as `assertValidOrder(response)`. |
+| **Reporting and CI** | Logs on failure, JUnit/Allure/Extent output, environment selected by a pipeline parameter. See [section 5](#5-cicd-integration). |
+
+**Multiple environments** without code changes: one properties/YAML file per environment, selected by a system property, with secrets injected by the CI system.
+
+### 4.11 Question Index
+
+| Interview section | Covered in |
+|---|---|
+| Easy 1.9: API, REST, SOAP vs REST, methods, status codes, params, headers, PUT vs PATCH, REST Assured basics | 4.1, 4.2 |
+| Hard 2.7: response time, schema, dynamic endpoints, nested JSON, XML, cookies, chaining, logging, data-driven, query params, Basic and OAuth2 | 4.2 to 4.6 |
+| Hard scenarios: DB validation, 404 and retry, transaction consistency, flaky APIs, token refresh, nested price check, filtered response, CSV, 500s, null fields | 4.2, 4.3, 4.5 to 4.7 |
+| Hardest 3.5: reusable framework, environments, flaky APIs, thread-safe tokens, API + JDBC, CI/CD, client layer, rate limits, parallel safety, WireMock, pagination | 4.3, 4.7 to 4.10 |
+| Hardest scenarios: multi-step flow, concurrent updates, email validation, retry with backoff, bulk CSV, audit validation | 4.6, 4.7, 4.9 |
 
 ---
 
