@@ -965,7 +965,7 @@ If a call returns `401` mid-run, refresh once and retry once, but never loop.
 .then().body(matchesJsonSchemaInClasspath("order-schema.json"));   // json-schema-validator module
 ```
 
-- **Contract testing (Pact):** the consumer records the requests it makes and the responses it needs; the provider verifies the contract in its own CI. It catches breaking changes without a full end-to-end environment.
+- **Contract testing (Pact):** the consumer records the requests it makes and the responses it needs; the provider verifies the contract in its own CI. It catches breaking changes without a full end-to-end environment. Full treatment (consumer and provider tests, broker, `can-i-deploy`) is in [SDET_Framework_Design.md section 7](SDET_Framework_Design.md#7-contract-testing-with-pact).
 - **Versioning:** know whether the API versions by path (`/v1`), header, or media type, and keep tests per version so a `v2` change does not silently break `v1` clients.
 
 ### 4.5 Data-Driven API Tests
