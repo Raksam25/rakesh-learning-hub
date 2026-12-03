@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium, SQL, API testing and Playwright are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover BDD, JMeter, CI/CD and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation topics. **Work in progress:** Selenium, SQL, API testing, Playwright and JMeter are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover BDD, CI/CD and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -9,7 +9,7 @@
 4. [API Testing — REST Assured](#4-api-testing--rest-assured)
 5. [CI/CD Integration](#5-cicd-integration)
 6. [Cloud & Grid Testing](#6-cloud--grid-testing)
-7. [Performance & Load Testing Basics](#7-performance--load-testing-basics)
+7. [Performance Testing with JMeter](#7-performance-testing-with-jmeter)
 8. [Playwright (TypeScript)](#8-playwright-typescript)
 
 ---
@@ -929,11 +929,170 @@ jobs:
 
 ---
 
-## 7. Performance & Load Testing Basics
-- **JMeter:** Thread groups, samplers, assertions, listeners, distributed load
-- **Gatling (Scala/Java DSL):** Code-based load tests, integrated with CI
-- **Key metrics:** Response time (p50, p95, p99), throughput (TPS), error rate, concurrent users
-- **Non-functional test types:** Load, Stress, Soak, Spike testing
+## 7. Performance Testing with JMeter
+
+> Performance-testing concepts and Apache JMeter. Answers the JMeter and performance questions in
+> [SDET_Interview_Questions.md](SDET_Interview_Questions.md) (Easy 1.12, Hard 2.10, Hardest 3.8 and related items). API
+> concepts used here (tokens, chaining, JSON) are in [section 4](#4-api-testing--rest-assured).
+
+### 7.1 Performance Testing Concepts
+
+**Performance testing** measures how a system behaves under load: speed, stability, scalability and resource use. It answers "how fast, how many, how long, and what breaks first?".
+
+| Type | Question it answers | Shape of load |
+|---|---|---|
+| **Load** | Does it meet targets at expected peak load? | Ramp to the expected number of users and hold |
+| **Stress** | Where does it break and how does it fail and recover? | Increase past capacity until errors appear |
+| **Soak / endurance** | Does it stay healthy over hours (memory leaks, connection leaks)? | Moderate steady load for a long time |
+| **Spike** | Can it survive a sudden surge and recover? | Jump to very high load almost instantly, then drop |
+| **Volume** | Does it cope with large data sizes? | Large data sets |
+| **Scalability / breakpoint** | How does capacity grow with resources? | Step load while changing resources |
+
+**Metrics (get these terms right)**
+
+| Metric | Meaning |
+|---|---|
+| **Response time (elapsed)** | Time from sending the request until the **last byte** of the response is received |
+| **Latency** | In JMeter, time from sending until the **first byte** arrives (network plus server think time) |
+| **Connect time** | Time to establish the TCP (and TLS) connection |
+| **Throughput** | Requests (or transactions) completed per unit time (per second or minute) |
+| **Error rate** | Percentage of failed requests |
+| **Concurrent users** | Users active at the same time. Not the same as requests per second |
+| **Percentiles (p50, p90, p95, p99)** | The value below which that percentage of responses fall. Averages hide slow tails, so **report percentiles** |
+
+Little's Law relates them: concurrent users ≈ throughput × (response time + think time). It is useful for sizing a test from a business target.
+
+### 7.2 What JMeter Is
+
+Apache JMeter is an open-source, Java-based load-testing tool. It works at the **protocol level** (HTTP/S, JDBC, JMS, FTP, SOAP, TCP and others), so it sends requests directly and **does not run a browser**: it does not execute page JavaScript or measure rendering. It is the right tool for backend, API and service load; use browser-level tooling (Playwright or Lighthouse) for front-end performance.
+
+| Component | Role |
+|---|---|
+| **Test Plan** | The container for everything, saved as a `.jmx` file |
+| **Thread Group** | Defines the virtual users: threads (users), ramp-up period, loop count or duration |
+| **Samplers** | The requests: HTTP Request, JDBC Request, JSR223 Sampler and so on |
+| **Config Elements** | Shared setup: CSV Data Set Config, HTTP Request Defaults, HTTP Header Manager, HTTP Cookie Manager, User Defined Variables, JDBC Connection Configuration |
+| **Logic Controllers** | Flow: Loop, If, Transaction, Random, Throughput controllers |
+| **Timers** | Delays between requests (think time, throughput control) |
+| **Pre-/Post-Processors** | Run before or after a sampler: extractors (correlation), JSR223 |
+| **Assertions** | Pass/fail checks on responses |
+| **Listeners** | Collect and display results |
+
+**Thread Group.** `Number of Threads` = virtual users, `Ramp-up period` = seconds over which all threads start (100 threads over 100 seconds adds about one user per second), `Loop Count` or a scheduler duration controls how long each user keeps going. Simulating "multiple users" means a thread group with many threads, each running the full scenario with its own variables and cookies.
+
+**Listeners.**
+- **View Results Tree:** shows every request and response. Essential for **debugging**, but heavy: disable it during real load runs.
+- **Summary Report / Aggregate Report:** per-sampler counts, average, min/max, error %, throughput. Aggregate Report adds **90/95/99 percentiles**.
+- **Backend Listener:** streams live metrics to InfluxDB and Grafana.
+- **Simple Data Writer / `-l results.jtl`:** writes raw results to a file for later analysis.
+
+**HTTP Request Defaults vs the HTTP sampler.** *Defaults* is a config element holding values shared by every HTTP sampler (protocol, server, port, path prefix, encoding), so you change the host in one place. Each *HTTP Request sampler* is one actual call and can override a default. Together they make environment switching easy.
+
+### 7.3 Building a Realistic Script
+
+**Parameterisation: CSV Data Set Config.** Reads rows from a file into variables (`${username}`, `${password}`), one row per thread iteration. Set the file path, variable names, `Recycle on EOF`, `Stop thread on EOF`, and the sharing mode (all threads, current thread group, or per thread). A login test for many users needs unique credentials, not one account repeated.
+
+**Correlation.** A value generated by the server in one response (session id, CSRF token, order id) must be extracted and replayed in later requests. A recorded script that hard-codes it will fail on replay. Use a post-processor on the sampler that returns the value:
+
+| Extractor | Use for |
+|---|---|
+| **JSON Extractor** | JSON bodies (`$.token`, `$.items[0].id`) |
+| **Regular Expression Extractor** | Text, HTML, headers |
+| **CSS/JQuery or XPath Extractor** | HTML and XML |
+| **Boundary Extractor** | Value between a left and right delimiter |
+
+Then reference it as `${token}` in later headers, parameters or bodies. The **HTTP Cookie Manager** handles session cookies automatically (it keeps them per thread). A CSRF token is the same pattern: extract it from the form page, send it with the POST.
+
+**Chaining calls:** sampler 1 (login) extracts `token`; sampler 2 sends `Authorization: Bearer ${token}`, extracts `orderId`; sampler 3 uses `${orderId}`. Wrap a business flow in a **Transaction Controller** so it is reported as one timed unit. Use **Test Fragments** or modules for reusable steps.
+
+**Assertions:** Response Assertion (status code, text), **JSON Assertion** (path and value), Duration Assertion (fail if slower than N ms), Size Assertion, and JSR223 (Groovy) for custom logic. Assert correctness, not only "HTTP 200", because a server under load often returns `200` with an error body.
+
+**Timers**
+
+| Timer | Behaviour |
+|---|---|
+| **Constant Timer** | Fixed delay (think time) |
+| **Gaussian Random Timer** | Delay = a constant offset plus a random value on a Gaussian (bell) distribution, for human-like variation |
+| **Uniform Random Timer** | Random delay evenly spread |
+| **Constant Throughput Timer** | **Controls the rate**, targeting a number of samples **per minute**, by adding delays as needed (it can only slow threads down, so give it enough threads) |
+| **Synchronizing Timer** | Holds threads until N have arrived, then releases them together, for a true simultaneous burst |
+
+- **Think time** is the pause a real user takes between actions. **Pacing** is a fixed interval between the *start* of iterations, which keeps the arrival rate steady regardless of response time. Without think time, one thread hammers far harder than a real user, and the test overstates the load.
+- Add a **Synchronizing Timer** (and a high thread count) only when the requirement is genuinely simultaneous. Otherwise a ramp-up gives a more realistic arrival pattern.
+
+**Environments and variables:** use **properties** instead of editing the script: `${__P(users,50)}`, `${__P(host,qa.example.com)}`, passed as `-Jusers=200 -Jhost=staging.example.com`. **User Defined Variables** and per-environment CSVs cover the rest. One `.jmx` then runs against dev, QA or staging.
+
+### 7.4 Running JMeter Properly
+
+Design and debug in the **GUI**, but run load in **non-GUI (CLI) mode**; the GUI consumes memory and CPU and distorts results.
+
+```bash
+jmeter -n -t plan.jmx -l results.jtl -Jusers=200 -Jramp=120 -Jhost=qa.example.com \
+       -e -o report/            # -e -o: generate the HTML dashboard at the end
+```
+
+**Test design for thousands of users**
+1. **Define goals and SLAs:** target users or arrival rate, p95 response time, error rate limit (for example p95 < 800 ms, errors < 1%).
+2. **Model the workload:** the real mix of journeys and their ratios, from production analytics, with think time and unique data.
+3. **Ramp up** gradually (and hold a steady-state period you will actually measure; exclude ramp-up and ramp-down from the results).
+4. **Prepare the environment:** production-like data volume and sizing, monitoring on, and no unrelated activity.
+5. **Run, analyse, tune, repeat**, changing one variable at a time.
+
+**Load shapes:** *gradual ramp* = a long ramp-up with the standard Thread Group; *spike* = a very short ramp-up, or the **Ultimate Thread Group** / **Throughput Shaping Timer** plugins to script exact steps, spikes and holds; *step* = the **Stepping Thread Group** plugin.
+
+**Distributed testing (controller and agents; formerly master and slave).** One JMeter instance is **not** enough for very high load because the load generator itself becomes the bottleneck.
+- Start `jmeter-server` on each agent machine, then run the controller with `jmeter -n -t plan.jmx -R agent1,agent2 -l results.jtl` (or list them in `remote_hosts`).
+- **Each agent runs the full thread count**, so 100 threads on 4 agents is 400 users in total.
+- Use the same JMeter and Java versions everywhere, put CSV data files on every agent (or split them), open the RMI ports and manage the keystore (SSL is on by default), and keep the agents on the same fast network as the system under test.
+- Results are collected by the controller (it aggregates sample results). A **Synchronizing Timer** only synchronises threads **within one agent**, not across agents, so do not rely on it for a cluster-wide simultaneous burst.
+- Alternatives: containers on Kubernetes, or cloud load services, to spin up generators on demand.
+
+**Keep the generator honest:** give JMeter enough heap, disable heavy listeners, avoid saving full response bodies, and watch the load generator's own CPU and network. If the generator saturates, the numbers describe the generator, not the application.
+
+### 7.5 Monitoring and Analysis
+
+**Server-side monitoring during the run**
+- Infrastructure: CPU, memory, disk and network I/O, with the **PerfMon Metrics Collector** plugin (ServerAgent on the target), or Prometheus/Grafana node exporters, or the cloud provider's monitoring.
+- Application: APM traces, JVM heap and **GC** pauses, thread pools, connection-pool usage, queue depth.
+- Database: slow queries, lock waits, connections, replication lag.
+
+**Analysing results**
+- Use **percentiles** (p50, p95, p99), not just the average, and look at the **distribution**.
+- Plot **response time against load** and **throughput against users**. Healthy: throughput rises with users. The **knee** is where throughput flattens and response time climbs; past it you are saturated.
+- Rising **error rate** (timeouts, `5xx`, connection refused) marks the breaking point. Break errors down by sampler and message.
+- Correlate time spikes with server metrics (CPU saturation, GC pause, DB lock, pool exhaustion) to locate the **bottleneck**: application, database, network, or the generator.
+- The built-in HTML dashboard (`-e -o`) gives response-time-over-time, percentiles, throughput and error charts; the Backend Listener to InfluxDB and Grafana gives live views and cross-run comparison.
+
+**Reporting SLAs and KPIs:** state each target and the measured value (p95, error rate, throughput at peak), pass/fail against it, the bottlenecks found with evidence, and a trend across builds. A single number without the test conditions is not a result.
+
+### 7.6 JMeter in CI/CD, and with Functional Tests
+
+- Run the **non-GUI** command in the pipeline (Jenkins, GitHub Actions) as its own stage, parameterised by environment (`-Jhost`), and archive the `.jtl` and the HTML report as artifacts. The Jenkins Performance plugin (or **Taurus**, a YAML wrapper around JMeter) can plot trends and **fail the build on thresholds**. See [section 5](#5-cicd-integration).
+- **Functional plus performance in one pipeline:** run fast functional and smoke tests first; only if they pass, run the load stage against the same deployed build; then gate the release on both. Keep heavy load tests on a schedule or on release candidates rather than every commit, with a small **baseline** load test on every merge to catch regressions early.
+- **Correct data under load:** a response can be fast and wrong. During or after the run, check the backend: use a **JDBC Request** sampler or an out-of-band query to verify row counts, no duplicates, no lost writes and no constraint violations (see [2.8](#28-a-db-validation-layer-in-the-framework)). To check user-visible correctness while load runs, run a **small number of functional tests (a synthetic user)** alongside the load and assert on their results. Do not run a full UI suite against the system under heavy load, because the results would be unreliable.
+
+### 7.7 Worked Scenario: Login for 100 Concurrent Users
+
+1. **Thread Group:** 100 threads, ramp-up 60 s, hold for 10 minutes (scheduler).
+2. **Config:** HTTP Request Defaults (host), HTTP Header Manager, HTTP Cookie Manager, CSV Data Set Config with 100 unique users.
+3. **Samplers:** `GET /login` (extract the CSRF token with a Regex or CSS extractor) then `POST /login` with `${username}`, `${password}`, `${csrf}`.
+4. **Assertions:** Response Assertion on the landing-page text or a JSON Assertion on the token, and a Duration Assertion for the SLA.
+5. **Timers:** Gaussian Random Timer (think time) and, only if a burst is required, a Synchronizing Timer.
+6. **Listeners:** View Results Tree only while debugging; Aggregate Report and the HTML dashboard for the real run.
+7. **Pass criteria:** error rate under 1%, p95 under the agreed limit, stable throughput during steady state, and no resource saturation on the server.
+
+### 7.8 Other Tools
+
+- **Gatling** (Scala/Java DSL) and **k6** (JavaScript) define load as code, which suits version control and CI. **Locust** (Python) does the same. JMeter's strengths are its protocol coverage, GUI and plugin ecosystem; its weakness is XML `.jmx` files that are hard to review in a diff.
+- Key metrics to track on any tool: response time percentiles, throughput, error rate, and concurrent users; plus server resources.
+
+### 7.9 Question Index
+
+| Interview section | Covered in |
+|---|---|
+| Easy 1.12: performance testing and its types, JMeter, components, Thread Group, multiple users, throughput vs response time vs latency, samplers, config elements, listeners | 7.1 to 7.3 |
+| Hard 2.10: dynamic parameters and correlation, CSV Data Set, 100 concurrent users, monitoring, assertions, think time, CSRF, chaining, HTTP Request Defaults, Constant Throughput vs Gaussian Random timers | 7.3, 7.5, 7.7 |
+| Hardest 3.8: scalable design, CI/CD, log analysis and percentiles, spike vs ramp-up, distributed testing, functional plus performance, parameterised chains, DB validation under load, SLA reporting, environments | 7.3 to 7.6 |
 
 ---
 
