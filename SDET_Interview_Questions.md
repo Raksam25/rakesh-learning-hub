@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-03.*
 > Ordered: Easy → Hard → Hardest. Each group starts with a **Study from** line linking to where the answers are explained.  
-> Covers: Core Java · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding
+> Covers: Core Java · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
 
 ---
 
@@ -23,6 +23,9 @@
   - [1.13 BDD / Framework Design — Easy](#113-bdd--framework-design--easy)
   - [1.14 AI / LLM — Easy](#114-ai--llm--easy)
   - [1.15 Coding Problems — Easy](#115-coding-problems--easy)
+  - [1.16 Playwright — Easy](#116-playwright--easy)
+  - [1.17 CI/CD & Docker — Easy](#117-cicd--docker--easy)
+  - [1.18 Testing Fundamentals — Easy](#118-testing-fundamentals--easy)
 - [🔥 Section 2 — Hard](#-section-2--hard)
   - [2.1 Java Internals — Hard](#21-java-internals--hard)
   - [2.2 Collections Deep Dive — Hard](#22-collections-deep-dive--hard)
@@ -37,6 +40,11 @@
   - [2.11 BDD / Framework — Hard](#211-bdd--framework--hard)
   - [2.12 AI / LLM SDET Use Cases — Hard](#212-ai--llm-sdet-use-cases--hard)
   - [2.13 Coding Problems — Hard](#213-coding-problems--hard)
+  - [2.14 Playwright — Hard](#214-playwright--hard)
+  - [2.15 CI/CD, Docker & Testcontainers — Hard](#215-cicd-docker--testcontainers--hard)
+  - [2.16 Test Strategy & Contract Testing — Hard](#216-test-strategy--contract-testing--hard)
+  - [2.17 Non-Functional Testing — Hard](#217-non-functional-testing--hard)
+  - [2.18 Mobile & Cloud Grids — Hard](#218-mobile--cloud-grids--hard)
 - [🔴 Section 3 — Hardest](#-section-3--hardest)
   - [3.1 Java Memory Model & JVM Internals — Hardest](#31-java-memory-model--jvm-internals--hardest)
   - [3.2 Advanced Concurrency Design — Hardest](#32-advanced-concurrency-design--hardest)
@@ -49,6 +57,11 @@
   - [3.9 BDD + Hybrid Framework — Hardest](#39-bdd--hybrid-framework--hardest)
   - [3.10 Ultimate Practice Scenarios — Hardest](#310-ultimate-practice-scenarios--hardest)
   - [3.11 SDET Lead — Coding Challenges (Hardest)](#311-sdet-lead--coding-challenges-hardest)
+  - [3.12 Test Strategy & Architecture Scenarios — Hardest](#312-test-strategy--architecture-scenarios--hardest)
+  - [3.13 Environments & Shift-Right Scenarios — Hardest](#313-environments--shift-right-scenarios--hardest)
+  - [3.14 Non-Functional Design Scenarios — Hardest](#314-non-functional-design-scenarios--hardest)
+  - [3.15 Quality Metrics, Leadership & Organization — Hardest](#315-quality-metrics-leadership--organization--hardest)
+  - [3.16 Playwright & Framework Migration — Hardest](#316-playwright--framework-migration--hardest)
 
 ---
 
@@ -291,6 +304,51 @@
 124. Filter even numbers from a list using Streams.
 125. Convert a List to a Map using Streams.
 126. Use Optional to avoid NullPointerException.
+
+---
+
+## 1.16 Playwright — Easy
+
+> **Study from:** [Automation 2.1 What Playwright Is](SDET_Automation_Reference.md#21-what-playwright-is) · [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.13 Core Objects and Running Tests](SDET_Automation_Reference.md#213-core-objects-and-running-tests)
+
+127. What is Playwright and which browsers and languages does it support?
+128. What is auto-waiting, and why do Playwright tests need far fewer explicit waits than Selenium tests?
+129. What are the differences between a `Browser`, a `BrowserContext` and a `Page`?
+130. Which locator would you prefer: `getByRole`, `getByTestId`, CSS or XPath? Why?
+131. How do you run a Playwright test in headed mode, in a single browser, or only one test file?
+132. What is the Playwright Trace Viewer used for?
+133. How do you assert text and visibility with `expect`, and what is a web-first assertion?
+134. What does `npx playwright codegen` do, and why shouldn't its output be committed as-is?
+
+---
+
+## 1.17 CI/CD & Docker — Easy
+
+> **Study from:** [Automation 7.1 What a Test Pipeline Does](SDET_Automation_Reference.md#71-what-a-test-pipeline-does) · [Automation 7.2 Running UI Tests in CI](SDET_Automation_Reference.md#72-running-ui-tests-in-ci) · [Automation 7.3 GitHub Actions](SDET_Automation_Reference.md#73-github-actions)
+
+135. What is CI/CD, and where do automated tests fit in the pipeline?
+136. What is the difference between continuous delivery and continuous deployment?
+137. What is a Dockerfile, an image and a container?
+138. Why run browser tests in a container or headless instead of on a developer laptop?
+139. What is a GitHub Actions workflow, and what are jobs, steps and runners?
+140. What is a Jenkinsfile, and what is the difference between declarative and scripted pipelines?
+141. How do you keep passwords and API tokens out of test code and the repository?
+142. What is a quality gate, and give two examples a pipeline can enforce.
+
+---
+
+## 1.18 Testing Fundamentals — Easy
+
+> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy)
+
+143. What is the test pyramid, and why is it shaped that way?
+144. What is the difference between smoke, sanity and regression testing?
+145. What is the difference between functional and non-functional testing? Give three examples of the second.
+146. What is shift-left testing?
+147. What are entry and exit criteria?
+148. What is the difference between a bug's severity and its priority?
+149. What is risk-based testing?
+150. Which tests would you automate first on a new project, and which would you leave manual?
 
 ---
 
@@ -554,7 +612,7 @@
 
 ## 2.13 Coding Problems — Hard
 
-> **Study from:** [DSA 1 Basics — I/O, Loops, Digit Manipulation](Java_DSA_Practice_Questions.md#1-basics--io-loops-digit-manipulation) · [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework)
+> **Study from:** [DSA 1 Basics — I/O, Loops, Digit Manipulation](Java_DSA_Practice_Questions.md#1-basics--io-loops-digit-manipulation) · [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests) · [Automation 4.8 Mocking Dependencies with WireMock](SDET_Automation_Reference.md#48-mocking-dependencies-with-wiremock) · [Automation 5.7 Cross-Layer and Test-Data Queries](SDET_Automation_Reference.md#57-cross-layer-and-test-data-queries)
 
 ### Collections / Data Structures
 
@@ -592,6 +650,97 @@
 183. Handle multiple browser windows/tabs using getWindowHandles().
 184. Implement a Page Object for a login page with WebDriver constructor injection.
 185. Write a data-driven TestNG test with @DataProvider returning Object[][].
+
+---
+
+## 2.14 Playwright — Hard
+
+> **Study from:** [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.6 Fixtures and Page Objects](SDET_Automation_Reference.md#26-fixtures-and-page-objects) · [Automation 2.8 API Testing and Network Control](SDET_Automation_Reference.md#28-api-testing-and-network-control) · [Automation 2.9 Authentication, Contexts and State](SDET_Automation_Reference.md#29-authentication-contexts-and-state) · [Automation 2.10 Parallelism, CI and Debugging](SDET_Automation_Reference.md#210-parallelism-ci-and-debugging) · [Automation 2.14 Authentication State and Fixtures in Depth](SDET_Automation_Reference.md#214-authentication-state-and-fixtures-in-depth) · [Automation 2.15 Network Control, UI-Plus-API Tests and Special Cases](SDET_Automation_Reference.md#215-network-control-ui-plus-api-tests-and-special-cases) · [Automation 2.16 Scaling Execution and Fixing Flaky Tests](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it)
+
+186. Explain how Playwright's actionability checks (visible, stable, enabled, receives events) work before a click.
+187. How do you share a logged-in state across tests without logging in through the UI every time (`storageState`)?
+188. Design a fixture that provides an authenticated API client and a page object to a test. How does `test.extend` differ from a `beforeEach` hook?
+189. How do you mock a failing backend response or delay a request with `page.route`, and when is mocking in an end-to-end test a bad idea?
+190. How do you combine UI and API steps in one test: create data through the API, verify through the UI?
+191. How do Playwright's parallel workers, projects and sharding differ, and how do you stop tests from sharing state?
+192. A Playwright test is flaky only in CI. How do you investigate using traces, videos and retries, and what is wrong with fixing it by raising the timeout?
+193. How do you test file upload, file download and a new tab or popup?
+194. How do you handle iframes and Shadow DOM in Playwright compared with Selenium?
+195. When would you pick Selenium over Playwright for a project, and what would the migration plan look like?
+196. How do you tag tests (`@smoke`, `@regression`) and run subsets in CI?
+197. How do you do visual comparison with `toHaveScreenshot`, and how do you keep it stable across machines?
+
+---
+
+## 2.15 CI/CD, Docker & Testcontainers — Hard
+
+> **Study from:** [Automation 7.4 Jenkins](SDET_Automation_Reference.md#74-jenkins) · [Automation 7.5 Parallel Execution and Scaling](SDET_Automation_Reference.md#75-parallel-execution-and-scaling) · [Automation 7.6 Environments, Configuration and Secrets](SDET_Automation_Reference.md#76-environments-configuration-and-secrets) · [Automation 7.7 Reporting, Gates and Flaky Tests](SDET_Automation_Reference.md#77-reporting-gates-and-flaky-tests) · [Framework Design 3 Containerized Testing with Testcontainers](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)
+
+198. Design a pipeline for a UI and API test suite: which stages run on every pull request and which run nightly?
+199. How do you shard a 4-hour suite across 10 CI agents while keeping the result report in one place?
+200. Tests pass locally in Docker but fail in CI with a timeout. What differs between the two environments?
+201. What are Testcontainers, and how do they differ from a shared test database or a docker-compose file?
+202. How do you use `@Container` with a PostgreSQL container so each test class gets a clean schema without restarting the container every time?
+203. How do you cache Maven dependencies and browser binaries in CI to cut build time, and what is the risk of caching?
+204. How do you handle secrets for tests in Jenkins or GitHub Actions, and why must they not appear in logs?
+205. What is a flaky-test quarantine, and what rules stop it turning into a place where tests go to die?
+206. How do you run Selenium Grid or a browser container in a pipeline, and how do you size it?
+207. How do you publish Allure or Playwright reports from CI and keep a history of results?
+208. A pipeline is red on `main` and the team keeps merging anyway. What changes do you make?
+209. How do you make a pipeline fail when coverage drops, without punishing a team for adding legitimate untested glue code?
+
+---
+
+## 2.16 Test Strategy & Contract Testing — Hard
+
+> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Framework Design 6 Microservices Testing Strategy](SDET_Framework_Design.md#6-microservices-testing-strategy) · [Framework Design 7 Contract Testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact)
+
+210. For a system with 12 microservices, how do you balance unit, service, contract and end-to-end tests?
+211. What is the testing trophy and the honeycomb model, and when would you choose either over the pyramid?
+212. How do you decide which risks justify an end-to-end test?
+213. What is consumer-driven contract testing, and which problem does it solve that schema validation does not?
+214. Walk through a Pact flow: who writes the contract, who verifies it, and what does the broker do?
+215. What does `can-i-deploy` check, and where in the pipeline do you run it?
+216. A provider team changes a field name and the consumer's contract test fails. Whose responsibility is the fix, and how is the break communicated?
+217. What are pending pacts and work-in-progress pacts, and why do they help adoption?
+218. Contract tests and component tests both avoid full environments. What does each prove that the other does not?
+219. How do you test an event-driven interaction (a Kafka message) with contracts?
+220. A team wants to replace all end-to-end tests with contract tests. What do you say?
+221. How do you test a third-party API you do not control?
+
+---
+
+## 2.17 Non-Functional Testing — Hard
+
+> **Study from:** [Non-Functional 1 Making Non-Functional Requirements Testable](SDET_NonFunctional_Testing.md#1-making-non-functional-requirements-testable) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing) · [Non-Functional 3 Accessibility Testing](SDET_NonFunctional_Testing.md#3-accessibility-testing) · [Non-Functional 4 Visual Regression Testing](SDET_NonFunctional_Testing.md#4-visual-regression-testing) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust) · [Non-Functional 2.9 More Security Tests Worth Writing](SDET_NonFunctional_Testing.md#29-more-security-tests-worth-writing) · [Non-Functional 2.11 Triaging a Scan with Hundreds of Findings](SDET_NonFunctional_Testing.md#211-triaging-a-scan-with-hundreds-of-findings)
+
+222. How do you turn "the site must be fast" into a testable requirement?
+223. What is the difference between SAST, SCA and DAST, and where does each run in the pipeline?
+224. How do you test for IDOR (broken object-level authorization) in an API suite?
+225. What can OWASP ZAP find automatically, and what can it not find?
+226. A scanner reports 300 findings. How do you triage them?
+227. What is the difference between a load, stress, soak and spike test?
+228. Explain open and closed workload models, and why a closed model can hide a saturation problem.
+229. What do p95 and p99 latency tell you that the average does not?
+230. What automated accessibility checks can you run in CI, and which issues need a manual check?
+231. What makes visual regression tests flaky, and how do you stabilize them?
+232. Which headers would you assert in a browser-side security check?
+233. You find a performance regression between two builds. How do you narrow down the cause?
+
+---
+
+## 2.18 Mobile & Cloud Grids — Hard
+
+> **Study from:** [Automation 3.2 Selenium Grid 4](SDET_Automation_Reference.md#32-selenium-grid-4) · [Automation 3.4 Cloud Providers](SDET_Automation_Reference.md#34-cloud-providers) · [Automation 3.5 Cross-Browser Strategy](SDET_Automation_Reference.md#35-cross-browser-strategy) · [Automation 3.6 Mobile Testing with Appium](SDET_Automation_Reference.md#36-mobile-testing-with-appium)
+
+234. What is the architecture of Selenium Grid 4 (router, distributor, session map, nodes)?
+235. How do you choose between a self-hosted grid and a cloud provider such as BrowserStack or Sauce Labs?
+236. Which locator strategies are the most stable for Appium on Android and iOS?
+237. How do you decide which browser and OS combinations to cover?
+238. How do you run the same page-object framework against web and mobile?
+239. How do you debug a mobile test that passes on an emulator but fails on a real device?
+240. What are common causes of grid sessions timing out or being leaked, and how do you prevent them?
+241. How do you handle permissions pop-ups, biometric prompts or push notifications in a mobile test?
 
 ---
 
@@ -662,7 +811,7 @@
 34. How do you test read replicas vs master DB — consistency lag, failover, stale read scenarios?
 35. How do you validate data correctness under load — when JMeter and test automation run simultaneously?
 36. Write a query to find bookings where the payment status in DB does not match the status shown in UI (cross-layer validation).
-37. Detect duplicate test records inserted by parallel runs using GROUP BY + HAVING COUNT > 1.
+37. Detect duplicate test records inserted by parallel runs — query using `GROUP BY + HAVING COUNT(*) > 1` on `test_run_id + test_name`.
 38. Write a stored procedure call from Java using JDBC with proper resource cleanup using try-with-resources.
 
 ---
@@ -680,7 +829,7 @@
 45. How do you structure API automation with Page Object pattern analogy? (API client layer, POJO models, assertion helpers)
 46. How do you handle rate-limited APIs in automation — throttle requests, respect retry-after headers, avoid bans?
 47. You need to run 100 API tests in parallel. How do you design a REST Assured framework for thread safety?
-48. Mock an external API using WireMock — simulate a 503 and verify your client handles retries correctly.
+48. Mock an external API using WireMock — simulate a 503 response and verify your REST Assured client handles retries correctly with backoff.
 49. Parse a paginated API: collect all results across all pages and return a flat list.
 
 ### API — Scenario-Based Hardest
@@ -894,46 +1043,118 @@
 
 ### Selenium / UI Design
 
-114. Write a method that waits for a table to fully load (no spinners, row count stable across two consecutive polls) using FluentWait.
-115. Handle file download in headless Chrome — verify the file was downloaded, check its name and size without relying on an OS dialog.
-116. Implement a self-healing locator strategy: try XPath first, fall back to CSS selector, then text-based lookup — log each attempt.
-117. Shadow DOM element interaction — write code to find and click a button inside an open shadow root (without JavascriptExecutor if possible).
-118. Detect and handle StaleElementReferenceException without Thread.sleep — with a maximum retry count and descriptive failure message.
+114. Shadow DOM element interaction — write code to find and click a button inside an open shadow root (without JavascriptExecutor if possible).
 
 ### API / REST Assured Design
 
-119. Validate a deeply nested JSON response using JsonPath — write reusable assertion helpers that work for any depth.
-120. Mock an external API using WireMock — simulate a 503 response and verify your REST Assured client handles retries correctly with backoff.
-121. Parse a paginated API: start at page 1, loop until no next page, collect all results, return as flat list.
-122. Write a response schema validator using JSON Schema assertion in REST Assured — load schema from classpath file.
+115. Validate a deeply nested JSON response using JsonPath — write reusable assertion helpers that work for any depth.
+116. Parse a paginated API: start at page 1, loop until no next page, collect all results, return as flat list.
+117. Write a response schema validator using JSON Schema assertion in REST Assured — load schema from classpath file.
 
 ### Framework Architecture Design
 
-123. Design a data-driven test framework from scratch — how do you handle Excel, JSON, and database sources with a single `@DataProvider` interface?
-124. Implement a parallel test runner with TestNG: distribute 200 tests across 5 threads — explain every design decision to prevent shared state issues.
-125. Build a custom Allure listener that attaches a screenshot and the current URL on every test failure — no changes to test methods required.
-126. Design a test that is fully environment-agnostic: base URL, credentials, and timeouts injected via config hierarchy — `default.properties` → `env.properties` → system properties.
-127. Implement test data cleanup that ensures DB rows created during a test are deleted even if the test fails at step 3 of 5.
-
-### SQL / Database Design
-
-128. Write a query to find bookings where payment status in DB does not match status shown in UI (cross-layer validation query).
-129. Detect duplicate test records inserted by parallel runs — query using `GROUP BY + HAVING COUNT(*) > 1` on `test_run_id + test_name`.
-130. Write a stored procedure call from Java using JDBC with proper resource cleanup via try-with-resources.
+118. Design a data-driven test framework from scratch — how do you handle Excel, JSON, and database sources with a single `@DataProvider` interface?
+119. Implement a parallel test runner with TestNG: distribute 200 tests across 5 threads — explain every design decision to prevent shared state issues.
+120. Build a custom Allure listener that attaches a screenshot and the current URL on every test failure — no changes to test methods required.
+121. Design a test that is fully environment-agnostic: base URL, credentials, and timeouts injected via config hierarchy — `default.properties` → `env.properties` → system properties.
+122. Implement test data cleanup that ensures DB rows created during a test are deleted even if the test fails at step 3 of 5.
 
 ### Problem Solving / Debugging
 
-131. A test passes locally but fails in CI 30% of the time — list your debugging steps and what code changes you would make to eliminate the flakiness.
-132. Two tests interfere with each other when run in parallel — identify the root cause from a given code snippet (shared static WebDriver) and fix it with ThreadLocal.
-133. Given a 10,000-line test log, write a script (Bash or Python) to extract all FAILED test names and their error messages.
-134. Analyze a memory leak in a long test suite run — identify why old WebDriver instances aren't being garbage collected, fix with `ThreadLocal.remove()`.
+123. A test passes locally but fails in CI 30% of the time — list your debugging steps and what code changes you would make to eliminate the flakiness.
+124. Two tests interfere with each other when run in parallel — identify the root cause from a given code snippet (shared static WebDriver) and fix it with ThreadLocal.
+125. Given a 10,000-line test log, write a script (Bash or Python) to extract all FAILED test names and their error messages.
+126. Analyze a memory leak in a long test suite run — identify why old WebDriver instances aren't being garbage collected, fix with `ThreadLocal.remove()`.
 
 ### Leadership / System Design (Lead SDET Level)
 
-> Model answers to 135 and 136, plus more leadership and design prompts: [SDET_Quality_Leadership.md section 9](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions).
+> Model answers to 127 and 128, plus more leadership and design prompts: [SDET_Quality_Leadership.md section 9](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions).
 
-135. A junior wrote 500 copy-paste test methods — how do you refactor them into a maintainable, DRY, data-driven suite without breaking existing coverage?
-136. Define a PR gate strategy for a team of 8 — what checks run on every PR, what is the maximum acceptable CI time, and how do you enforce it (TestNG groups, Maven profiles, flaky test quarantine)?
+127. A junior wrote 500 copy-paste test methods — how do you refactor them into a maintainable, DRY, data-driven suite without breaking existing coverage?
+128. Define a PR gate strategy for a team of 8 — what checks run on every PR, what is the maximum acceptable CI time, and how do you enforce it (TestNG groups, Maven profiles, flaky test quarantine)?
+
+---
+
+## 3.12 Test Strategy & Architecture Scenarios — Hardest
+
+> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Framework Design 6 Microservices Testing Strategy](SDET_Framework_Design.md#6-microservices-testing-strategy) · [Framework Design 7 Contract Testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact) · [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level)
+
+129. You join a company with 3,000 UI tests, a 6-hour pipeline and 20% flakiness. Describe your first 90 days.
+130. Design a test strategy for a payments platform that must be PCI-compliant and deploy several times a day.
+131. A product has a monolith and ten new microservices and no contract tests. Design the migration of the test strategy.
+132. Three teams use three different test frameworks. Do you standardize? How, and what do you refuse to standardize?
+133. Design a framework layer so a team can swap Selenium for Playwright with minimal test changes.
+134. How would you design test architecture for a multi-tenant SaaS product where each tenant has configuration differences?
+135. Design a shared test library used by 15 teams: versioning, deprecation, ownership and breaking changes.
+136. A critical flow is covered by 40 end-to-end tests that take 90 minutes. Redesign the coverage for a 10-minute feedback loop.
+137. How do you test a feature behind a feature flag that is on for 5% of users?
+138. How do you maintain test quality when developers also write most of the tests?
+
+---
+
+## 3.13 Environments & Shift-Right Scenarios — Hardest
+
+> **Study from:** [Framework Design 8 Test Environments and Test Data at Scale](SDET_Framework_Design.md#8-test-environments-and-test-data-at-scale) · [Framework Design 9 Shift-Right: Testing in Production](SDET_Framework_Design.md#9-shift-right-testing-in-production)
+
+139. Staging is shared by eight teams and is broken half of the time. Design the fix and the migration path.
+140. Design an ephemeral environment per pull request: what is in it, how long does it live, and what does it cost?
+141. How do you test against a third-party sandbox that is slower and less reliable than production?
+142. Design a test-data strategy for 200 parallel tests against a shared database.
+143. How would you design canary analysis for a release: which signals decide promote or roll back?
+144. What synthetic checks do you run in production, and how do you keep them from polluting real data or analytics?
+145. Design a chaos experiment for a payment service: hypothesis, blast radius, abort condition.
+146. How do you define an SLO for a booking flow, and what is the SDET's role in it?
+147. A bug reaches production that no test covered. Describe your blameless review and what you change.
+148. Service virtualization or a real dependency: how do you decide, and how do you stop the virtual service drifting from the real one?
+
+---
+
+## 3.14 Non-Functional Design Scenarios — Hardest
+
+> **Study from:** [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust) · [Non-Functional 7 Where Each Check Runs in the Pipeline](SDET_NonFunctional_Testing.md#7-where-each-check-runs-in-the-pipeline) · [Non-Functional 2.10 Worked Example: Security Approach for a Payments API](SDET_NonFunctional_Testing.md#210-worked-example-security-approach-for-a-payments-api)
+
+149. Design a security-testing approach for a REST API that handles payments, from code commit to production.
+150. Design a performance-testing programme for a travel search site with a peak season 10x normal load.
+151. How would you build a regression-gate for performance so a slower build is caught on the pull request without noisy false alarms?
+152. A load test shows a healthy average but users complain about slowness. What do you check?
+153. How do you design a test environment that gives credible performance numbers without copying production?
+154. Design an accessibility strategy for a product with 200 pages and no previous testing.
+155. How do you decide what to run in the pipeline on each commit, nightly and weekly across functional, security, performance and accessibility checks?
+156. How do you test resilience when a downstream service returns errors, slow responses or malformed data?
+
+---
+
+## 3.15 Quality Metrics, Leadership & Organization — Hardest
+
+> **Study from:** [Leadership 1 Role Scope: Lead, Architect, Principal](SDET_Quality_Leadership.md#1-role-scope-lead-architect-principal) · [Leadership 2 Quality Metrics](SDET_Quality_Leadership.md#2-quality-metrics) · [Leadership 3 Tool Selection and Build vs Buy](SDET_Quality_Leadership.md#3-tool-selection-and-build-vs-buy) · [Leadership 4 Automation Maturity and Roadmap](SDET_Quality_Leadership.md#4-automation-maturity-and-roadmap) · [Leadership 5 Organization Models](SDET_Quality_Leadership.md#5-organization-models) · [Leadership 6 Leading People](SDET_Quality_Leadership.md#6-leading-people) · [Leadership 7 Stakeholders and Release Readiness](SDET_Quality_Leadership.md#7-stakeholders-and-release-readiness) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case)
+
+157. Which five metrics would you put on a quality dashboard, and which popular ones would you refuse to report?
+158. Test coverage is 85% but production incidents are rising. How do you investigate?
+159. How would you measure the value of the automation suite in money or time?
+160. How do you choose between building an in-house tool and buying one? Walk through a decision matrix.
+161. Define a maturity model for your automation practice and a 12-month roadmap to move up a level.
+162. Compare an embedded SDET model, a central QA team and a platform model. Which fits a 150-person engineering organization?
+163. A senior developer refuses to write tests and calls them "QA's job". How do you handle it?
+164. How do you mentor a junior SDET who writes working but unmaintainable tests?
+165. What do you look for when you review a pull request that contains test code?
+166. How do you hire an SDET, and what is your take-home or live exercise?
+167. Release day: a critical bug is found six hours before the deadline. How do you advise the stakeholders?
+168. Leadership wants to cut the QA budget by 30%. What do you propose?
+169. How do you decide to delete a test suite versus fix it?
+170. How do you communicate quality risk to a non-technical executive?
+
+---
+
+## 3.16 Playwright & Framework Migration — Hardest
+
+> **Study from:** [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.11 Worked Example: Selenium/TestNG Framework Ported to Playwright](SDET_Automation_Reference.md#211-worked-example-seleniumtestng-framework-ported-to-playwright) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case)
+
+171. Plan a migration of a 2,000-test Selenium/TestNG suite to Playwright without a big-bang rewrite.
+172. What are the risks of running both frameworks in parallel for six months, and how do you control them?
+173. How do you migrate custom Selenium utilities (waits, listeners, retry analyzers) to Playwright's model?
+174. Design a Playwright fixture architecture for 20 teams that share authentication, test data and reporting.
+175. How do you prove after the migration that coverage and defect detection did not drop?
+176. How do you decide not to migrate?
 
 ---
 

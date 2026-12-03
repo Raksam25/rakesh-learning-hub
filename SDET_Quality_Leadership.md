@@ -355,7 +355,7 @@ Example: if flaky reruns cost eight engineers 30 minutes each day, that is 20 en
 These are condensed answers showing structure. Adapt them with real examples from your own experience, because interviewers probe for specifics.
 
 ### 9.1 "A junior wrote 500 copy-paste test methods. How do you refactor them into a maintainable, DRY, data-driven suite without losing coverage?"
-*(Interview question 135 in [SDET_Interview_Questions.md](SDET_Interview_Questions.md#311-sdet-lead--coding-challenges-hardest).)*
+*(Interview question 127 in [SDET_Interview_Questions.md](SDET_Interview_Questions.md#311-sdet-lead--coding-challenges-hardest).)*
 
 1. **Protect the safety net first.** Record the current results and, if possible, a coverage or mutation baseline. Do not change behavior and structure in the same step.
 2. **Group the tests** by what actually varies: data only, steps, or both. Most copy-paste suites reduce to a few templates.
@@ -365,7 +365,7 @@ These are condensed answers showing structure. Adapt them with real examples fro
 6. **Prevent a repeat:** add a review checklist item, a lint or duplicate-code check, and pair with the junior on the next one. Treat it as coaching, not blame.
 
 ### 9.2 "Define a PR gate strategy for a team of 8: what runs on every PR, the maximum acceptable CI time, how do you enforce it?"
-*(Interview question 136.)*
+*(Interview question 128.)*
 
 - **On every PR:** compile and lint, unit tests, component and contract tests, dependency and secret scans, and a small API and UI smoke subset, plus coverage on changed lines. Aim for **feedback in roughly 10 minutes** (the target is a guideline; set it with the team and measure it).
 - **After merge:** the full API and integration suite and a wider UI subset. **Nightly:** full UI regression, cross-browser, performance and security scans (see [Framework Design 1.5](SDET_Framework_Design.md#15-shift-left-and-where-each-check-runs)).
