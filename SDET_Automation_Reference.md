@@ -1,14 +1,15 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium is written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover API testing, SQL, BDD, JMeter, CI/CD, Playwright and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation topics. **Work in progress:** Selenium and SQL are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover API testing, BDD, JMeter, CI/CD, Playwright and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
-2. [BDD with Cucumber / Gherkin](#2-bdd-with-cucumber--gherkin)
-3. [API Testing — REST Assured](#3-api-testing--rest-assured)
-4. [CI/CD Integration](#4-cicd-integration)
-5. [Cloud & Grid Testing](#5-cloud--grid-testing)
-6. [Performance & Load Testing Basics](#6-performance--load-testing-basics)
+2. [SQL and Database Testing](#2-sql-and-database-testing)
+3. [BDD with Cucumber / Gherkin](#3-bdd-with-cucumber--gherkin)
+4. [API Testing — REST Assured](#4-api-testing--rest-assured)
+5. [CI/CD Integration](#5-cicd-integration)
+6. [Cloud & Grid Testing](#6-cloud--grid-testing)
+7. [Performance & Load Testing Basics](#7-performance--load-testing-basics)
 
 ---
 
@@ -363,7 +364,241 @@ Search → add to cart → fill form → pick a date in a calendar widget → co
 
 ---
 
-## 2. BDD with Cucumber / Gherkin
+---
+
+## 2. SQL and Database Testing
+
+> SQL fundamentals plus how an SDET validates data. Answers the Database questions in
+> [SDET_Interview_Questions.md](SDET_Interview_Questions.md) (Easy 1.8, Hard 2.5 and 2.6, Hardest 3.4 and the SQL design
+> questions). Examples use standard SQL and note where MySQL, PostgreSQL, SQL Server or Oracle differ.
+
+### 2.1 Database Foundations
+
+- **Database / DBMS / RDBMS.** A database stores organised data. A DBMS is the software that manages it. An **RDBMS** stores data in related tables with keys and enforces relationships with SQL (MySQL, PostgreSQL, Oracle, SQL Server). A plain DBMS need not have relations or enforce integrity.
+- **Primary key:** uniquely identifies a row; one per table; never `NULL`. **Unique key:** also unique, but a table can have many and (in most databases) permits `NULL`. **Foreign key:** a column that references another table's key and enforces referential integrity.
+- **Schema:** the structure of the database: tables, columns, types, keys, indexes and constraints (and, in some engines, the named namespace that groups them).
+- **Normalization:** organise data to remove redundancy and update anomalies. 1NF: atomic values; 2NF: no partial dependency on part of a composite key; 3NF: no transitive dependency. **Denormalization** deliberately duplicates data to speed up reads (reporting tables, caches), and the price is extra write logic and the risk of inconsistency.
+- **Without a primary key** a table can hold duplicate rows, rows cannot be addressed reliably, updates and deletes become risky, and most ORMs and replication tools struggle.
+
+| Statement | Removes | Rollback | Notes |
+|---|---|---|---|
+| `DELETE` | Rows (with optional `WHERE`) | Yes (inside a transaction) | DML, fires triggers, logs each row |
+| `TRUNCATE` | All rows | Engine-dependent (not in MySQL/Oracle; yes in PostgreSQL/SQL Server inside a transaction) | DDL, fast, resets identity, no `WHERE` |
+| `DROP` | The whole table (structure and data) | No | DDL |
+
+### 2.2 Core Querying
+
+**`WHERE` vs `HAVING`:** `WHERE` filters rows **before** grouping; `HAVING` filters groups **after** aggregation.
+
+```sql
+SELECT department, COUNT(*) AS headcount, AVG(salary) AS avg_salary
+FROM employees
+WHERE active = 1                 -- row filter
+GROUP BY department
+HAVING COUNT(*) > 5              -- group filter
+ORDER BY avg_salary DESC;
+```
+
+**`GROUP BY` vs `DISTINCT`:** `DISTINCT` removes duplicate rows from the result. `GROUP BY` collapses rows into groups so you can aggregate (`COUNT`, `SUM`, `AVG`, `MIN`, `MAX`).
+
+**Joins**
+
+| Join | Returns |
+|---|---|
+| `INNER JOIN` | Only rows that match on both sides |
+| `LEFT JOIN` | All left rows, with `NULL` where there is no right match |
+| `RIGHT JOIN` | All right rows, with `NULL` where there is no left match |
+| `FULL OUTER JOIN` | All rows from both sides (not in MySQL) |
+| `CROSS JOIN` | Cartesian product |
+| Self join | A table joined to itself (employee → manager) |
+
+```sql
+-- Orders with no payment (orphans): LEFT JOIN + IS NULL
+SELECT o.id
+FROM orders o
+LEFT JOIN payments p ON p.order_id = o.id
+WHERE p.order_id IS NULL;
+```
+
+**`NULL`:** means "unknown", not zero or empty. `NULL = NULL` is not true, so use `IS NULL` / `IS NOT NULL`. Aggregates ignore `NULL`s. `COUNT(*)` counts rows; `COUNT(column)` counts **non-null** values in that column; `COUNT(DISTINCT column)` counts distinct non-null values. Handle nulls with `COALESCE(col, 'n/a')` (standard) or `IFNULL` / `NVL` / `ISNULL` (dialect specific). A `NOT IN (subquery)` returns nothing if the subquery contains a `NULL`, so prefer `NOT EXISTS`.
+
+**Subqueries**
+
+- **Scalar** (one value), **row**, **table** (derived table in `FROM`).
+- **Correlated:** references the outer query and re-runs per outer row, so it can be slow. Often rewritable as a join.
+- Used with `IN`, `EXISTS`, comparison operators or in `FROM`.
+
+**`UNION` vs `UNION ALL`:** `UNION` removes duplicates (extra sort/hash work); `UNION ALL` keeps everything and is faster. Use `UNION ALL` unless you need de-duplication.
+
+**Classic interview queries**
+
+```sql
+-- Second highest salary (three common answers)
+SELECT MAX(salary) FROM employees
+WHERE salary < (SELECT MAX(salary) FROM employees);
+
+SELECT salary FROM (
+  SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk FROM employees
+) t WHERE rnk = 2;                                   -- handles ties and generalises to Nth
+
+SELECT DISTINCT salary FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 1;   -- MySQL/PostgreSQL
+
+-- Duplicate records
+SELECT email, COUNT(*) AS n
+FROM users
+GROUP BY email
+HAVING COUNT(*) > 1;
+
+-- Delete duplicates, keep the lowest id
+DELETE FROM users WHERE id NOT IN (
+  SELECT MIN(id) FROM (SELECT id, email FROM users) x GROUP BY email   -- derived table needed in MySQL
+);
+```
+
+**Window functions** (useful beyond the basics): `ROW_NUMBER()`, `RANK()`, `DENSE_RANK()` (ties differ), `LAG()`/`LEAD()` to compare with the previous or next row, and `SUM() OVER (PARTITION BY ...)` for running totals.
+
+### 2.3 Indexes and Performance
+
+- An **index** is a separate sorted structure (usually a B-tree) that lets the database find rows without scanning the whole table. It speeds up lookups, joins and sorts, and costs extra storage and slower writes (every `INSERT`/`UPDATE`/`DELETE` also updates the index).
+- **Clustered:** defines the physical order of the table's rows, so there is **one per table** (in SQL Server and MySQL InnoDB the primary key by default). **Non-clustered:** a separate structure holding the key plus a pointer to the row; many per table.
+- **When to avoid or drop indexes:** tiny tables, columns with very low selectivity (a boolean), write-heavy tables, and unused indexes. Functions on the column (`WHERE LOWER(email) = ...`) or a leading wildcard (`LIKE '%abc'`) prevent index use.
+- **Execution plan:** `EXPLAIN` (MySQL/PostgreSQL), `EXPLAIN ANALYZE`, or the graphical plan in SQL Server. Look for full table scans, missing-index hints, bad join order and large row-estimate errors.
+- **Why `SELECT *` is a bad habit:** it fetches unneeded columns (more I/O and network), defeats covering indexes, and breaks code when columns are added or reordered. Name the columns.
+- **Optimising a slow query:** read the plan, add or fix the right index, select fewer columns and rows, replace correlated subqueries with joins, avoid functions on indexed columns, paginate, and check statistics are up to date.
+
+### 2.4 Transactions, ACID and Locking
+
+| Property | Meaning |
+|---|---|
+| **Atomicity** | All statements in the transaction succeed, or none do. |
+| **Consistency** | The transaction moves the database from one valid state to another (constraints hold). |
+| **Isolation** | Concurrent transactions do not see each other's partial work (levels: read uncommitted, read committed, repeatable read, serializable). |
+| **Durability** | Once committed, data survives a crash. |
+
+- **Deadlock:** transaction A holds a lock B needs, and B holds one A needs. The database kills one as the "victim". **Handle it** by accessing tables and rows in a consistent order, keeping transactions short, using the right isolation level, and **retrying** the failed transaction. **Concurrent updates** use optimistic locking (a `version` column checked on update) or pessimistic locking (`SELECT ... FOR UPDATE`).
+- Tests that exercise this: two parallel updates to the same row, expecting one to succeed and one to retry or fail cleanly, with a consistent final value.
+
+### 2.5 Why an SDET Validates the Database
+
+A UI or API test only shows what the application *reports*. Checking the database confirms that the data was stored correctly, that side effects happened (audit rows, status changes, child records), and that nothing wrong was written (duplicates, orphans, wrong status). It also catches defects the response hides, for example an API that returns `200` but writes nothing.
+
+**Pattern for a UI or API action:** perform the action, wait for the data to settle if writes are asynchronous, run a **read-only, parameterised** query for exactly what you created, and assert on specific columns, not just "a row exists".
+
+```java
+// API + JDBC in one test
+Response r = given().body(order).post("/orders").then().statusCode(201).extract().response();
+long id = r.jsonPath().getLong("orderId");
+
+try (Connection c = ds.getConnection();
+     PreparedStatement ps = c.prepareStatement(
+         "SELECT status, total FROM orders WHERE id = ?")) {
+    ps.setLong(1, id);
+    try (ResultSet rs = ps.executeQuery()) {
+        assertTrue(rs.next(), "order row missing for id " + id);
+        assertEquals(rs.getString("status"), "PENDING");
+        assertEquals(rs.getBigDecimal("total"), new BigDecimal("99.90"));
+    }
+}
+```
+
+Always use `PreparedStatement` (never string concatenation, to avoid SQL injection and quoting bugs) and **try-with-resources** so the `Connection`, `Statement` and `ResultSet` close even when an assertion fails.
+
+**Stored procedures from Java:**
+
+```java
+try (Connection c = ds.getConnection();
+     CallableStatement cs = c.prepareCall("{call apply_discount(?, ?)}")) {
+    cs.setLong(1, orderId);
+    cs.registerOutParameter(2, Types.DECIMAL);
+    cs.execute();
+    assertEquals(cs.getBigDecimal(2), expectedDiscount);
+}
+```
+
+Test a stored procedure with normal, boundary and invalid inputs, check its output parameters and the rows it changes, and verify that an error rolls back everything.
+
+### 2.6 What to Validate
+
+| Area | How |
+|---|---|
+| **Transaction consistency** (order API touches several tables) | After the call, check every table it should change (order, items, payment, inventory) agrees. On a forced failure, check **none** of them changed (rollback). |
+| **Integrity** (foreign keys, orphans) | Orphan query: child rows with no parent (`LEFT JOIN ... IS NULL`). Try inserting a child with a bad foreign key and expect a constraint error. |
+| **Rollback** | Trigger a failure part-way (invalid input, mocked downstream failure) and confirm the database returns to its prior state. |
+| **Audit tables** | The old value, new value, `updated_by` and timestamp are captured and correct. |
+| **ETL / batch jobs** | Compare source and target row counts, checksums or sums, sample rows, null and duplicate rules, and rejected-row handling. |
+| **Data migration** | Before/after row counts, key-column checksums, no orphan records, no lost or truncated values, and the audit trail. |
+| **Microservices** | Each service owns its database, so check its own store through its API or its own connection, never by reaching into another service's tables. |
+| **Eventual consistency** | Poll with a timeout until the expected state appears (see below), and fail with a clear message if it never does. |
+| **Read replicas** | Writes go to the primary and reads may come from a replica, so a read straight after a write can be stale. Test the lag window, and failover behaviour. |
+
+```java
+// Eventual consistency: poll, do not sleep
+await().atMost(10, SECONDS).pollInterval(250, MILLISECONDS)
+       .untilAsserted(() -> assertEquals(statusInDb(orderId), "SHIPPED"));   // Awaitility
+```
+
+### 2.7 Cross-Layer and Test-Data Queries
+
+```sql
+-- DB-only mismatch: bookings whose payment status disagrees with the booking status
+SELECT b.id, b.status AS booking_status, p.status AS payment_status
+FROM bookings b
+JOIN payments p ON p.booking_id = b.id
+WHERE (b.status = 'CONFIRMED' AND p.status <> 'PAID')
+   OR (b.status = 'CANCELLED' AND p.status = 'PAID');
+```
+
+The database cannot see the UI. For "DB status vs the status **shown in UI**", read the value from the page in the test, query the same booking by id, and assert they match. For bulk checks, load the UI values into a temporary table or a list and join or compare them in code.
+
+```sql
+-- Duplicate test rows created by parallel runs
+SELECT test_run_id, test_name, COUNT(*) AS n
+FROM test_results
+GROUP BY test_run_id, test_name
+HAVING COUNT(*) > 1;
+```
+
+**Test data setup and cleanup:** create the data a test needs through the API or a seed script, tag it with a unique run id, and delete it afterwards in `@AfterMethod`/`@AfterClass` (or roll back the transaction). Never depend on data another test created, and never modify shared reference data.
+
+### 2.8 A DB Validation Layer in the Framework
+
+- **Connection pooling** (HikariCP): reuse connections, set a maximum pool size that matches the thread count, and close what you borrow.
+- **Query abstraction:** keep SQL in one repository/DAO class (`OrderRepository.findStatus(id)`), not scattered through tests. Tests call intent-revealing methods.
+- **Assertion helpers:** `assertRowExists`, `assertRowCount`, `assertColumnEquals`, with clear failure messages that include the query parameters.
+- **Environment independence:** URL, user and password come from configuration (environment variables or a config file per environment), never from code.
+- **Credentials:** use a secrets store or CI secrets, environment variables, no hard-coded passwords, no credentials in logs, and a **read-only** account for validation unless a test truly must write.
+- **Parallel safety:** one connection per thread (from the pool), no shared mutable `ResultSet`, unique test data per thread.
+- **Avoiding flaky DB tests:** transactional rollback or per-test data, isolated and uniquely keyed rows, condition-based waiting for async writes, and no dependence on row order (always `ORDER BY` in assertions).
+- **Mocking or replacing the database:** an in-memory database (H2) is fast but may not behave like production (dialect differences), so prefer **Testcontainers** to run the real engine in Docker. For APIs that read from a database you do not control, stub the service with WireMock. See [SDET_Framework_Design.md](SDET_Framework_Design.md).
+- **During performance tests:** check the database after (or sampled during) the run for lost writes, duplicates and constraint violations, and watch slow queries, lock waits and connection-pool exhaustion.
+
+### 2.9 Worked Scenario: AI Chat Application
+
+A chat feature stores each conversation. A DB step in an end-to-end test looks like this:
+
+```sql
+SELECT prompt, response, created_at
+FROM chat_logs
+WHERE user_id = 123
+ORDER BY created_at DESC
+LIMIT 1;
+```
+
+Assert that the prompt matches what the UI sent, the response is stored, and the timestamp is recent. Also check that a feedback action (thumbs-up) is stored against the right conversation.
+
+### 2.10 Question Index
+
+| Interview section | Covered in |
+|---|---|
+| Easy 1.8: database, DBMS vs RDBMS, keys, normalization, ACID, `DELETE`/`TRUNCATE`/`DROP`, index, schema | 2.1, 2.3, 2.4 |
+| Hard 2.5: `WHERE` vs `HAVING`, joins, `GROUP BY`, second highest, duplicates, `COUNT`, `NULL`, subqueries, `UNION`, indexes, plans, `SELECT *`, deadlock | 2.2 to 2.4 |
+| Hard 2.6: why validate the DB, setup and cleanup, transactions, stored procedures, ETL, integrity, rollback, microservices | 2.5 to 2.7 |
+| Hardest 3.4: validation layer, environment independence, credentials, flakiness, mocking, eventual consistency, migration, audit, replicas, load | 2.6 to 2.8 |
+| SQL design questions (cross-layer mismatch, duplicate test rows, JDBC stored procedure) | 2.5, 2.7 |
+
+---
+
+## 3. BDD with Cucumber / Gherkin
 ```gherkin
 Feature: User Login
   Scenario Outline: Valid login redirects to dashboard
@@ -383,7 +618,7 @@ Feature: User Login
 
 ---
 
-## 3. API Testing — REST Assured
+## 4. API Testing — REST Assured
 ```java
 given()
     .baseUri("https://api.example.com")
@@ -404,7 +639,7 @@ given()
 
 ---
 
-## 4. CI/CD Integration
+## 5. CI/CD Integration
 ```yaml
 # GitHub Actions example
 jobs:
@@ -426,7 +661,7 @@ jobs:
 
 ---
 
-## 5. Cloud & Grid Testing
+## 6. Cloud & Grid Testing
 - **Selenium Grid:** Hub + Node architecture; Docker-based grid (`docker-compose up selenium-hub`)
 - **Cloud providers:** BrowserStack, Sauce Labs, LambdaTest — cross-browser/OS matrix
 - **Playwright / Cypress** awareness (modern alternatives to Selenium)
@@ -434,7 +669,7 @@ jobs:
 
 ---
 
-## 6. Performance & Load Testing Basics
+## 7. Performance & Load Testing Basics
 - **JMeter:** Thread groups, samplers, assertions, listeners, distributed load
 - **Gatling (Scala/Java DSL):** Code-based load tests, integrated with CI
 - **Key metrics:** Response time (p50, p95, p99), throughput (TPS), error rate, concurrent users
