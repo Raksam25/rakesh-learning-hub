@@ -9,6 +9,7 @@
   - [SDET Java Reference](SDET_Java_Reference.md)
   - [SDET Automation Reference](SDET_Automation_Reference.md)
   - [SDET Framework Design](SDET_Framework_Design.md)
+  - [JavaScript Reference](JavaScript_Reference.md)
   - [SDET Interview Questions](SDET_Interview_Questions.md)
 
 - **AI-assisted development**

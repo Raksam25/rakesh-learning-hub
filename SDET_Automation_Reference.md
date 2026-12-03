@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation: Selenium, SQL and database testing, BDD, API testing, CI/CD, grid, cloud and mobile testing, JMeter performance testing, Playwright, and AI/LLM in testing. Together with [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Framework_Design.md](SDET_Framework_Design.md), it covers the tool-based questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The JavaScript questions (Easy 1.11, Hard 2.9) are not covered yet.
+> Tool-level automation: Selenium, SQL and database testing, BDD, API testing, CI/CD, grid, cloud and mobile testing, JMeter performance testing, Playwright, and AI/LLM in testing. Together with [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Framework_Design.md](SDET_Framework_Design.md), it covers the tool-based questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The JavaScript questions are in [JavaScript_Reference.md](JavaScript_Reference.md).
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
