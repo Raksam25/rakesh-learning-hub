@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Learning Hub</title>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+  <meta name="description" content="Java, SDET and AI-assisted development notes.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+  <link rel="icon" href="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4d8.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/themes/vue.css">
+  <style>
+    :root { --theme-color: #4C72B0; }
+    .markdown-section { max-width: 900px; }
+    .markdown-section pre > code { font-size: 0.82rem; }
+    .markdown-section table { display: table; width: 100%; }
+    .sidebar { padding-top: 10px; }
+    .sidebar > h1 { margin: 0 0 0.2em; font-size: 1.3rem; }
+    .sidebar > h1 a { color: inherit; text-decoration: none; }
+    .sidebar > h1:before { content: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    // Docsify's own anchor-scroll function (scrollIntoView in its source)
+    // calls document.querySelector('#' + id) to find the target heading.
+    // A CSS ID selector can't start with a digit unless escaped, so any
+    // "#1-..."-style anchor -- exactly what every numbered heading in these
+    // notes produces -- throws a SyntaxError there and silently cancels the
+    // jump. Rather than mangle the ids (which would break the GitHub-style
+    // anchors these files' own tables of contents already use), patch
+    // querySelector to CSS.escape() a leading digit before it reaches the
+    // native implementation. Verified against docsify@4.13.1's source.
+    (function () {
+      var leadingDigitId = /#(\d[\w-]*)/g;
+      function fixSelector(sel) {
+        if (typeof sel !== 'string' || sel.indexOf('#') === -1) { return sel; }
+        return sel.replace(leadingDigitId, function (_, id) {
+          return '#' + CSS.escape(id);
+        });
+      }
+      var nativeQS = document.querySelector.bind(document);
+      var nativeQSAll = document.querySelectorAll.bind(document);
+      document.querySelector = function (sel) { return nativeQS(fixSelector(sel)); };
+      document.querySelectorAll = function (sel) { return nativeQSAll(fixSelector(sel)); };
+    })();
+
+    // Reproduces the GitHub-style heading slug these notes' own in-page
+    // tables of contents were written against (lowercase; strip punctuation
+    // and emoji but keep letters/digits/marks/underscore/hyphen; each
+    // whitespace run collapses per character to '-', not merged). Docsify's
+    // own default slugify() disagrees with this on two points -- it
+    // underscore-prefixes headings starting with a digit ("1. Foo" ->
+    // "_1-foo"), and it keeps emoji -- which would silently break every
+    // "(#n-section-name)" link in these files. Overriding the heading
+    // renderer keeps the ids identical to what's already linked, in both
+    // GitHub's own file view and this site.
+    // marked's inline renderer HTML-escapes text before this runs (e.g. a
+    // literal "&" in a heading becomes "&amp;"), so strip tags AND decode
+    // entities via a detached element -- otherwise "&amp;" collapses to the
+    // literal word "amp" once punctuation-stripping removes the "&" and ";".
+    var entityDecoder = document.createElement('div');
+    function toPlainText(html) {
+      entityDecoder.innerHTML = html;
+      return entityDecoder.textContent || '';
+    }
+    function githubSlug(str, seen) {
+      var s = str.trim().toLowerCase();
+      s = s.replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '');
+      s = s.replace(/\s/g, '-');
+      if (Object.prototype.hasOwnProperty.call(seen, s)) {
+        seen[s] += 1;
+        return s + '-' + seen[s];
+      }
+      seen[s] = 0;
+      return s;
+    }
+    var slugSeenByPage = {};
+
+    window.$docsify = {
+      name: 'Learning Hub',
+      repo: 'https://github.com/Raksam25/rakesh-learning-hub',
+      loadSidebar: true,
+      subMaxLevel: 0,
+      auto2top: true,
+      coverpage: false,
+      search: {
+        maxAge: 86400000,
+        paths: 'auto',
+        placeholder: 'Search the notes…',
+        noData: 'No results.',
+        depth: 4
+      },
+      copyCode: {
+        buttonText: 'Copy',
+        errorText: 'Error',
+        successText: 'Copied'
+      },
+      pagination: {
+        previousText: 'Previous',
+        nextText: 'Next',
+        crossChapter: true,
+        crossChapterText: true
+      },
+      plugins: [
+        function (hook) {
+          // Reset the per-page duplicate-slug counter each time a new page
+          // is parsed, mirroring docsify's own slugify.clear() on compile.
+          hook.beforeEach(function (content) {
+            slugSeenByPage = {};
+            return content;
+          });
+        }
+      ],
+      markdown: {
+        renderer: {
+          heading: function (text, level) {
+            var plain = toPlainText(text);
+            var slug = githubSlug(plain, slugSeenByPage);
+            return '<h' + level + ' id="' + slug + '">' +
+              '<a href="#' + slug + '" class="anchor"><span>' + text + '</span></a>' +
+              '</h' + level + '>';
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/plugins/search.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-copy-code@2.1.1/dist/docsify-copy-code.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-pagination@2.11.1/dist/docsify-pagination.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-sql.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js"></script>
+</body>
+</html>

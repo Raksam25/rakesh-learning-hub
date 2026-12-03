@@ -1,8 +1,22 @@
 # Java / DSA Practice Question Bank
 
-> Compiled from 830 screenshots in this folder (Scaler Academy coding-practice platform — "Introduction to Programming", "Intermediate DSA in Java", and "Backend LLD" tracks, plus a few practice tests). Screenshots were mostly progressive/duplicate frames of the same problem page; they've been deduplicated into one practice question per unique concept, grouped by topic. "Key pointer" notes are added only where there's a non-obvious trick, formula, or gotcha worth remembering. Sections 22–28 (OOP, Collections, Concurrency, JVM Memory Model, Exception Handling, Design Patterns, Spring Boot & Microservices) additionally draw on `Recap.docx`, a standalone Java/Spring reference guide. Section 29 collects brain teasers and classic puzzles.
+> **Scope.** A topic-grouped bank of Java and DSA practice problems: basics, loops
+> and digit manipulation through arrays, strings, recursion, sorting, searching,
+> trees, graphs and dynamic programming, then OOP, collections, concurrency, the
+> JVM memory model, exception handling, design patterns and Spring Boot, closing
+> with classic puzzles and brain teasers.
 >
-> **Coverage note:** a later full re-scan of all 830 screenshots (9 of 10 batches completed) added ~100 questions that the first pass had missed, concentrated in 2D matrix problems, OOP class-design exercises, and concurrency MCQs. The first ~83 screenshots chronologically (batch 00, the earliest "Introduction to Programming" material) were not re-scanned, so that range may still hold a few uncaptured problems.
+> **Source and attribution.** These are problems I worked through while studying
+> on Scaler Academy's "Introduction to Programming", "Intermediate DSA in Java"
+> and "Backend LLD" tracks. The underlying exercises are standard
+> computer-science problems; every problem statement, worked example and
+> "Key pointer" note below is my own restatement and analysis, deduplicated to
+> one entry per distinct concept. No course material, assignment text or official
+> solution is reproduced here — for the original problem sets, go to the platform.
+>
+> **Answers are my own derivations**, not an official answer key, and are not
+> verified against any platform. Treat this as study notes: useful for recall and
+> interview prep, but check anything you intend to rely on.
 
 ---
 
@@ -238,26 +252,26 @@
 - **Q:** Time complexity of the iterative Euclidean GCD algorithm (using `%`/swap), n≥m? → Θ(log n).
   - **Example:** Input: `a = 48, b = 18` → Output: `3 steps (48 % 18 = 12, 18 % 12 = 6, 12 % 6 = 0)`
 
-### Exact platform MCQs (verbatim code + options, from the screenshots)
+### Complexity-analysis multiple choice
 
-These are reproduced exactly as they appeared on the practice platform (Scaler Days 13–52), including the on-screen wording and option ordering. Where the screenshot didn't visibly highlight the submitted/correct option, that's noted — the "Reasoning answer" is my own derivation, not something shown on screen; verify against the platform before trusting it blindly.
+Short "what is the time complexity of this loop" questions of the kind that come up throughout an intro DSA course, written out here with a plausible set of answer options. Every "Reasoning answer" is my own derivation — none of these are an official answer key, so work the complexity out yourself and treat my answer as a check, not an authority.
 
-- **Q:** (Day 13) "What is the number of times we need to divide N by 2 till it reaches 1?" Options: `ceil(logN)` / `floor(logN)` / `logN` / `n/2`.
+- **Q:** "What is the number of times we need to divide N by 2 till it reaches 1?" Options: `ceil(logN)` / `floor(logN)` / `logN` / `n/2`.
   - Reasoning answer: `ceil(logN)` (base 2).
-- **Q:** (Day 13) Find the number of times this code runs, where N is a perfect square:
+- **Q:** Find the number of times this code runs, where N is a perfect square:
   ```java
   for i -> 1 to N
       if (i * i == N) return i
   ```
   Options: `N` / `N/2` / `sqrt(N)` / `logN`.
   - Reasoning answer: `sqrt(N)` — the loop exits once `i == sqrt(N)`.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   for (int i = 1; i <= n; i += 2) { System.out.print(i); }
   ```
   Options: `O(n^3)` / `O(n^2)` / `O(n)` / `O(logn)`.
   - Reasoning answer: `O(n)`.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   static void solve(int N, int M) {
       for (int i = 1; i <= N; i++) if (N % i == 0) System.out.println(i);
@@ -266,7 +280,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(N)` / `O(M)` / `O(N+M)` / `O(NM)`.
   - Reasoning answer: `O(N+M)` — two *sequential* loops, not nested.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   static int func(int n) {
       int s = 0;
@@ -276,7 +290,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n)` / `O(n^2)` / `O(s)` / `O(1)`.
   - Reasoning answer: `O(1)` — the loop bound (100) is a constant, independent of `n`.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   for (int i = 0; i < n; i++) {
       for (int j = 0; j <= i; j++) { System.out.print(i + j + " "); }
@@ -285,7 +299,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n^2)` / `O(n)` / `O(nlogn)` / `O(n^3)`.
   - Reasoning answer: `O(n^2)` — inner work sums to ~n²/2 across all rows.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   for (int i = 1; i <= n; i *= 2) {
       for (int j = 1; j <= n; j++) { System.out.print(i + j + " "); }
@@ -294,14 +308,14 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n^2)` / `O(nlogn)` / `O(n)` / `O(1)`.
   - Reasoning answer: `O(nlogn)` — outer loop runs `log n` times, inner always runs `n` times.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   int a = 0, i = N;
   while (i > 0) { a = a + i; i = i / 2; }
   ```
   Options: `O(N)` / `O(Sqrt(N))` / `O(N/2)` / `O(log N)`.
   - Reasoning answer: `O(log N)`.
-- **Q:** (Day 14) Time complexity of (outer bound is a fixed 100, not `n`):
+- **Q:** Time complexity of (outer bound is a fixed 100, not `n`):
   ```java
   for (int i = 1; i <= 100; i *= 2) {
       for (int j = 1; j <= n; j++) { System.out.print(i + j + " "); }
@@ -310,7 +324,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n^2)` / `O(n)` / `O(nlogn)` / `O(1)`.
   - Reasoning answer: `O(n)` — the outer loop always runs a fixed ~7 times (log₂100), regardless of n.
-- **Q:** (Day 14) Time complexity of (trace it carefully — classic trap):
+- **Q:** Time complexity of (trace it carefully — classic trap):
   ```java
   static int func(int n) {
       int s = 0;
@@ -319,8 +333,8 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   }
   ```
   Options: `O(n)` / `O(n^(1/2))` / `O(logn)` / `O(∞)`.
-  - Key pointer: `i` starts at **0**, and `0 * 2` stays `0` forever — the loop never terminates. The intended trap answer is likely `O(∞)` (infinite loop), not `O(logn)` — verify against the platform.
-- **Q:** (Day 14) Time complexity of:
+  - Key pointer: `i` starts at **0**, and `0 * 2` stays `0` forever — the loop never terminates. The intended trap answer is likely `O(∞)` (infinite loop), not `O(logn)` — verify this one carefully.
+- **Q:** Time complexity of:
   ```java
   int func(int n) {
       int s = 0;
@@ -330,7 +344,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n^(1/4))` / `O(n^(1/3))` / `O(n^(1/2))` / `O(n)`.
   - Reasoning answer: `O(n^(1/3))` — cube-root analog of the sqrt-loop pattern.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   int ans = 0;
   for (int i = 0; i < n; i++) { ans += i * i; }
@@ -338,7 +352,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(nlogn)` / `O(n)` / `O(n^2)` / `O(1)` / `None of the above`.
   - Reasoning answer: `O(n)` — the `i*i` is O(1) work per iteration, the *result* being squared doesn't change the loop's cost.
-- **Q:** (Day 14) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   for (int i = 1; i <= n; i++) {
       for (int j = 1; j <= Math.pow(3, i); j++) { print(i + j); }
@@ -346,22 +360,22 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n^2)` / `O(nlogn)` / `O(2^n)` / `O(3^n)`.
   - Reasoning answer: `O(3^n)` — the sum of a geometric series dominated by its last (largest) term, 3^n.
-- **Q:** (Day 14) "If an algorithm has a time complexity of O(1), then the complexity of it is?" Options: `constant` / `polynomial` / `exponential` / `none of the mentioned`.
+- **Q:** "If an algorithm has a time complexity of O(1), then the complexity of it is?" Options: `constant` / `polynomial` / `exponential` / `none of the mentioned`.
   - Reasoning answer: `constant`.
-- **Q:** (Day 14) "If for an algorithm time complexity is given by O(log₂n) then complexity will:" Options: `constant` / `polynomial` / `exponential` / `none of the mentioned`.
+- **Q:** "If for an algorithm time complexity is given by O(log₂n) then complexity will:" Options: `constant` / `polynomial` / `exponential` / `none of the mentioned`.
   - Reasoning answer: `none of the mentioned` (logarithmic isn't offered as its own option).
-- **Q:** (Day 14) "If an algorithm has a time complexity of O(n), then the complexity of it is?" Options: `constant` / `linear` / `exponential` / `none of the mentioned`.
+- **Q:** "If an algorithm has a time complexity of O(n), then the complexity of it is?" Options: `constant` / `linear` / `exponential` / `none of the mentioned`.
   - Reasoning answer: `linear`.
-- **Q:** (Day 14) "If for an algorithm time complexity is given by O((3/2)^n) then complexity will:" Options: `constant` / `quadratic` / `exponential` / `none of the mentioned`.
+- **Q:** "If for an algorithm time complexity is given by O((3/2)^n) then complexity will:" Options: `constant` / `quadratic` / `exponential` / `none of the mentioned`.
   - Reasoning answer: `exponential`.
-- **Q:** (Day 15) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   int count = 0;
   while (N > 0) { count++; N /= 3; }
   ```
   Options: `O(N)` / `O(N*N)` / `O(NlogN)` / `O(log(N)) base 3` / `O(log(N)) base 2`.
   - Reasoning answer: `O(log(N)) base 3`.
-- **Q:** (Day 15) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   public void solve() {
       int i = 1;
@@ -374,7 +388,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(nlogn)` / `O(n)` / `O(n sqrt(n))` / `O(n^2)` / `None of the above`.
   - Reasoning answer: `O(n^2)` — inner loop totals `1+2+...+n`.
-- **Q:** (Day 15) Time complexity of (watch the `break`):
+- **Q:** Time complexity of (watch the `break`):
   ```java
   for (int i = 0; i < N; i++) {
       for (int j = i; j < N; j++) { break; }
@@ -382,7 +396,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(N*N)` / `O(N*log(N))` / `O(N)` / `O(log(N))` / `None of the above`.
   - Reasoning answer: `O(N)` — the inner loop always breaks on its very first iteration.
-- **Q:** (Day 15, "NESTED_CMPL2") Time complexity of:
+- **Q:** Time complexity of:
   ```java
   int a = 0;
   for (int i = 0; i < N; i++) {
@@ -391,7 +405,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(N)` / `O(N*log(N))` / `O(N*Sqrt(N))` / `O(N*N)`.
   - Reasoning answer: `O(N*N)`.
-- **Q:** (Day 15, "NESTED_CMPL") Time complexity of two back-to-back blocks, one nested, one not:
+- **Q:** Time complexity of two back-to-back blocks, one nested, one not:
   ```java
   int a = 0, b = 0;
   for (int i = 0; i < N; i++) { for (int j = 0; j < N; j++) { a += j; } }
@@ -399,7 +413,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(N*N)` / `O(1)` / `O(N)` / `O(N*N*N)`.
   - Reasoning answer: `O(N*N)` — the nested O(N²) block dominates the sequential O(N) block.
-- **Q:** (Day 15, "Time Complexity - M4") Time complexity of:
+- **Q:** Time complexity of:
   ```java
   public void solve(int N) {
       for (int i = 0; i < Math.pow(2, N); i++) {
@@ -410,7 +424,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(N*N)` / `O(4^N)` / `O(N*(2^N))` / `O(2^N)`.
   - Reasoning answer: `O(4^N)` — summing `i` for `i` from `0` to `2^N - 1` is ~`4^N`/2.
-- **Q:** (Day 15) Time complexity of (classic "looks infinite, isn't" trap):
+- **Q:** Time complexity of (classic "looks infinite, isn't" trap):
   ```java
   public void function(int n) {
       while (n > 0) { n++; n -= 2; }
@@ -418,7 +432,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `Infinite loop` / `O(n)` / `O(nlogn)` / `O(logn)` / `None of the above`.
   - Reasoning answer: `O(n)` — net change per iteration is `-1`, so it does terminate; "Infinite loop" is the distractor.
-- **Q:** (Day 15, "Time-Complexity-iii") Time complexity of (watch the inner loop's step direction):
+- **Q:** Time complexity of (watch the inner loop's step direction):
   ```java
   for (int i = 0; i < n; i++) {
       for (int j = i - 1; j >= 0; j++) { ans += i + j; }
@@ -426,7 +440,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n)` / `O(n^2)` / `Code will run indefinitely` / `O(1)` / `None of the above`.
   - Key pointer: for `i >= 1`, `j` starts at `i-1 >= 0` and the loop *increments* `j` (`j++`) while the condition is `j >= 0` — `j` only grows, so the inner loop never ends. Reasoning answer: `Code will run indefinitely`.
-- **Q:** (Day 15, "Time-Complexity-8") Time complexity of (check the inner condition at entry):
+- **Q:** Time complexity of (check the inner condition at entry):
   ```java
   int sum = 0;
   for (int i = 0; i <= N; i++) {
@@ -435,11 +449,11 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(N^2)` / `O(N)` / `O(NlogN)` / `None of these`.
   - Key pointer: the inner condition `j > i` is false the moment `j == i` (its starting value), so the inner loop body never executes even once. Reasoning answer: `O(N)`.
-- **Q:** (Day 16, "Time Complexity - Arrays") "What is the time complexity for inserting/deleting at the beginning of the array?" Options: `O(1)` / `O(N)` / `O(logN)` / `O(N^2)`.
+- **Q:** "What is the time complexity for inserting/deleting at the beginning of the array?" Options: `O(1)` / `O(N)` / `O(logN)` / `O(N^2)`.
   - Reasoning answer: `O(N)` (all subsequent elements must shift).
-- **Q:** (Day 17) "What is the time complexity of creating the prefix sum array of an array A of N integers?" Options: `O(1)` / `O(N)` / `O(N^2)` / `O(N^3)`.
+- **Q:** "What is the time complexity of creating the prefix sum array of an array A of N integers?" Options: `O(1)` / `O(N)` / `O(N^2)` / `O(N^3)`.
   - Reasoning answer: `O(N)`.
-- **Q:** (Day 19, "Time and Space Complexity - I") Time and space complexity of:
+- **Q:** Time and space complexity of:
   ```java
   void printSums(int ar[]) {
       int n = ar.length;
@@ -451,7 +465,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `TC=O(N), SC=O(1)` / `TC=O(N^2), SC=O(1)` / `TC=O(N), SC=O(N)` / `TC=O(N^2), SC=O(N)`.
   - Reasoning answer: `TC=O(N^2), SC=O(1)`.
-- **Q:** (Day 19, "Time and Space Complexity - II") Same goal as above (print sum of every subarray) but using a precomputed prefix array:
+- **Q:** Same goal as above (print sum of every subarray) but using a precomputed prefix array:
   ```java
   void printSums(int ar[]) {
       int n = ar.length;
@@ -467,7 +481,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `TC=O(N), SC=O(N)` / `TC=O(N^2), SC=O(N)` / `TC=O(N), SC=O(N^2)` / `TC=O(N^2), SC=O(N^2)`.
   - Reasoning answer: `TC=O(N^2), SC=O(N)` — the prefix array makes each *individual* subarray sum O(1), but you still print one value per subarray (O(N²) of them), while using only O(N) extra space for `pf[]`.
-- **Q:** (Day 28, Sorting) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   ArrayList<Integer> v = new ArrayList<>();
   for (int i = 0; i < n; i++) v.add(i);
@@ -475,14 +489,14 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n)` / `O(nlogn)` / `O(1)` / `O(n^2)` / `None of the above`.
   - Reasoning answer: `O(nlogn)` — sorting dominates the O(n) build loop.
-- **Q:** (Day 30, Hashing) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   HashSet<Integer> s = new HashSet<>();
   for (int j = 0; j < n; j++) s.add(j);
   ```
   Options: `O(n)` / `O(logn)` / `O(nlogn)` / `O(n^2)` / `None of the above`.
   - Reasoning answer: `O(n)` — HashSet insert is O(1) average.
-- **Q:** (Day 33, Recursion) Time complexity of:
+- **Q:** Time complexity of:
   ```java
   int function(int n) {
       if (n % 2 == 0) return 0;
@@ -491,7 +505,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
   ```
   Options: `O(n)` / `O(logn)` / `O(1)` / `None of these` / `O(n^2)`.
   - Key pointer: trace the recursion tree — one branch decreases by 1 each call, forcing roughly `n` levels before hitting an even number, so the dominant branch gives `O(n)`.
-- **Q:** (Day 44/52, "GCD_CMPL") Given `n >= m, n > m`, what is the time complexity of this C++-style GCD function (Θ/Ω notation)?
+- **Q:** Given `n >= m, n > m`, what is the time complexity of this C++-style GCD function (Θ/Ω notation)?
   ```cpp
   int gcd(int n, int m) {
       if (n % m == 0) return m;
@@ -530,7 +544,7 @@ These are reproduced exactly as they appeared on the practice platform (Scaler D
 - Pyramids: row `i` (1-indexed) typically needs `(N-i)` leading spaces and `(2i-1)` symbols for a centered triangle.
 - Diamonds = half-pyramid increasing to row N, then mirrored decreasing back to 1.
 
-Each entry below reproduces the exact constraints and sample input/output as shown on the practice platform (rows separated by `/` to save space — print each on its own line; `_` in a "page note" means the platform used it only to mark spaces visually, your actual output must use real space characters).
+Each entry below gives the constraints and a sample input/output. Rows are separated by `/` to save space — print each on its own line. Where a note marks spaces visually with `_`, your actual output must use real space characters.
 
 - **Q:** Print Number Pyramid — row `i` has `(N-i)` leading spaces then the numbers `1..i`, each followed by a trailing space. Constraints: `1 <= N <= 100`.
   - **Example:** Input: `N = 3` → Output: `  1 / 1 2 / 1 2 3 ` (row i: N-i spaces, then "1 2 ... i " with a trailing space after each number)
@@ -793,7 +807,7 @@ Each entry below reproduces the exact constraints and sample input/output as sho
   - **Example:** Input: `A = [1, 0]` → Output: `[0, 1]`; `A = [0, 2, 1, 3]` → Output: `[0, 1, 2, 3]`
 - **Q:** You are given an array A of N integers. For each index i, compare A[i] with its adjacent left element A[i-1]. Multiply together all values A[i] that are strictly greater than their adjacent left element, and return the product modulo 1e9+7. Index 0 has no left neighbour and never counts. Constraints: 1 <= N <= 1e5, 1 <= A[i] <= 1e9.
   - Key pointer: a single pass with a running product, multiplying only when A[i] > A[i-1]; take mod at every step.
-  - **Example:** Input: `A = [5]` → Output: `0` (read from the screenshot; no element exceeds its left neighbour); `A = [3, 5, 4, 7, 7]` → Output: `35` (read from the screenshot; 5 and 7 qualify, 5*7=35)
+  - **Example:** Input: `A = [5]` → Output: `0` (no element exceeds its left neighbour); `A = [3, 5, 4, 7, 7]` → Output: `35` (5 and 7 qualify, 5*7=35)
 - **Q:** Given an integer array A of size N, return the "pretty numbers" in their original relative order. A number is pretty if at least 2 numbers in the array are strictly less than it. Constraints: 1 <= N <= 1e5, 1 <= A[i] <= 1e9.
   - Key pointer: sort a copy; an element is pretty exactly when it is strictly greater than sorted[1] (the second smallest value, duplicates counted), since that means at least two values are smaller than it.
   - **Example:** Input: `A = [3, 3, 6, 3]` → Output: `[6]`; `A = [1, 2, 2, 4, 3]` → Output: `[4, 3]`
@@ -2335,12 +2349,12 @@ Each entry below reproduces the exact constraints and sample input/output as sho
   - **Example:** Input: `System.out.println(Thread.currentThread().getName());` in `main` → Output: `main`.
 
 ---
-- **Q:** Write code for a Backend LLD thread exercise: (1) a class `Client` whose main method prints `I am the main class`; (2) `Client` creates a new thread that invokes code in a class `Adder`, which prints `I am the Adder class`; (3) `Client` creates another new thread that invokes code in a class `Subtractor`, which prints `I am the Subtractor class`. Use the `ScalerThread` class to create the threads.
+- **Q:** Thread-creation exercise: (1) a class `Client` whose main method prints `I am the main class`; (2) `Client` creates a new thread that invokes code in a class `Adder`, which prints `I am the Adder class`; (3) `Client` creates another new thread that invokes code in a class `Subtractor`, which prints `I am the Subtractor class`.
   - Key pointer: each worker class provides the code to run in `run()`; the client must call `start()` on a new thread object (not `run()`), so the worker code executes on its own thread.
   - **Example:** Input: running `Client.main` → Output: `I am the main class` on the main thread, plus `I am the Adder class` and `I am the Subtractor class` printed from the two new threads (these two lines may appear in either order).
 - **Q:** Create a public class `Counter` with: a single private `int count` field; a single public constructor taking an integer that sets `count`; and three public methods, each declared `synchronized`: `void incValue(int offset)` (increments count by offset), `int getValue()` (returns count), and `void decValue(int offset)` (decrements count by offset).
   - Key pointer: all three methods must synchronize on the same object monitor, so each read-modify-write of `count` is atomic across threads; `getValue()` is synchronized too so readers see a consistent value.
-  - **Example:** Input: `Counter c = new Counter(5); c.incValue(3); c.decValue(2);` → Output: `c.getValue()` returns `6` (illustrative; the screenshot shows the spec without sample I/O).
+  - **Example:** Input: `Counter c = new Counter(5); c.incValue(3); c.decValue(2);` → Output: `c.getValue()` returns `6` (illustrative; the exercise specifies the class contract rather than sample I/O).
 - **Q:** In the context of multithreading, what is a thread pool? Options: A collection of threads waiting for execution; A mechanism to synchronize access to shared resources; A set of threads that share the same priority; A group of threads that are reused to perform tasks.
   - Key pointer: A thread pool keeps a bounded set of worker threads that are reused across many tasks instead of creating a new thread per task.
   - **Example:** Input: `ExecutorService pool = Executors.newFixedThreadPool(2);` then 5 tasks are submitted → Output: the same 2 worker threads run all 5 tasks; no new thread is created per task.

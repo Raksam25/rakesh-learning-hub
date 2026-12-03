@@ -516,7 +516,7 @@ Seeing a skill trigger is not the same as confirming it did what you intended. M
 
 1. Collect a few realistic prompts that should trigger the skill
 2. Run each in a **fresh session** with the skill available
-3. Run each again with the skill [disabled via `skillOverrides`](#controlling-who-invokes-a-skill)
+3. Run each again with the skill [disabled via `skillOverrides`](#10-controlling-who-invokes-a-skill)
 4. Compare results
 
 Always test in a fresh session — leftover context from authoring masks gaps in the written instructions.

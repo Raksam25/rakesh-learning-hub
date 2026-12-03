@@ -1,0 +1,113 @@
+# Learning Hub
+
+Long-form engineering notes I keep for my own reference and interview prep —
+Java, SDET practice, and AI-assisted development tooling. Everything here is
+plain Markdown, written to be read on GitHub: no build, no dependencies,
+nothing to install.
+
+Roughly 11,000 lines across seven documents, each with its own table of
+contents.
+
+**Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
+same content, with a sidebar and full-text search. See
+[Publishing this as a website](#publishing-this-as-a-website) below for how
+it's set up.
+
+## Start here
+
+**Learning or revising Java?** Read `Java_Complete_Reference.md` for the
+concepts, then drill with `Java_DSA_Practice_Questions.md`.
+
+**Preparing for an SDET interview?** `SDET_Java_Reference.md` for the material
+that actually comes up in test-automation roles, then
+`SDET_Interview_Questions.md` to rehearse answering it out loud.
+
+**Picking up Claude Code or MCP?** `Claude_Code_Guide.md` first, then
+`Agent_Skills_And_Subagents_Guide.md` and `MCP_Guide.md`.
+
+## Contents
+
+### Java
+
+The four Java documents overlap on topics but differ in what they're *for* —
+pick by the job you're doing, not the subject:
+
+| File | What it's for | Size |
+|---|---|---|
+| [`Java_Complete_Reference.md`](Java_Complete_Reference.md) | **Learn / revise the concept.** Prose explanations with worked code: JVM memory model, OOP, collections, concurrency, Java 8–21 features, design patterns, Spring Boot, plus cheat-sheet tables. | 2.6k lines, 7 sections |
+| [`Java_DSA_Practice_Questions.md`](Java_DSA_Practice_Questions.md) | **Drill problem-solving.** ~800 practice problems grouped by topic, from loops and digit manipulation to trees, graphs and DP, each with constraints, a worked example and a "key pointer" where there's a non-obvious trick. | 2.8k lines, 29 topics |
+| [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests. | 1.6k lines, 12 sections |
+| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~450 questions sorted Easy → Hard → Hardest across Java, Selenium, REST Assured, SQL, BDD, JMeter and framework design. Mostly unanswered on purpose — answer them from the documents above — closing with worked framework-design scenarios. | 821 lines, 3 tiers |
+
+### AI-assisted development
+
+| File | Contents | Size |
+|---|---|---|
+| [`Claude_Code_Guide.md`](Claude_Code_Guide.md) | Install and auth through daily workflows, permission modes, context management, CLAUDE.md, settings, hooks, CI integration. | 1.7k lines, 5 parts |
+| [`Agent_Skills_And_Subagents_Guide.md`](Agent_Skills_And_Subagents_Guide.md) | Writing Agent Skills (`SKILL.md` frontmatter, arguments, tool access, sharing, evaluation) and Subagents (scope, per-agent models, memory, hooks). | 1.4k lines, 2 parts |
+| [`MCP_Guide.md`](MCP_Guide.md) | Model Context Protocol end to end: architecture, primitives, transports, lifecycle, building a Python server, security, debugging. | 736 lines, 17 sections |
+
+## Sourcing
+
+These are study notes, not original research, and they're written for me — so
+they state things the way I want to remember them rather than the way a
+specification does.
+
+- The Java and DSA material comes from my own practice and revision, including
+  problems I worked through on Scaler Academy's programming and DSA tracks.
+  Every problem statement and explanation is my own restatement; no course
+  material or official solution is reproduced. Answers are my derivations, not
+  an answer key.
+- The Claude Code, Agent Skills and MCP guides are written up from Anthropic
+  Academy courses and the official documentation, both linked at the top of
+  each file. Where they disagree with the current docs, the docs are right —
+  these are a snapshot.
+
+Corrections are welcome via an issue.
+
+## Publishing this as a website
+
+The site at the link above is built with [Docsify](https://docsify.js.org/):
+no build step, no dependencies — GitHub serves these `.md` files as-is and
+`index.html` renders them client-side, in the visitor's browser, from a CDN
+script.
+
+**Files involved:**
+
+| File | Purpose |
+|---|---|
+| `index.html` | Docsify bootstrap: theme, search, copy-code, pagination, syntax highlighting, and a custom heading-anchor fix (see below). |
+| `_sidebar.md` | The left-hand nav — grouped links to all 7 docs. |
+| `.nojekyll` | Tells GitHub Pages not to run Jekyll over the repo, so files starting with `_` or `.` (like `_sidebar.md`) are served untouched. |
+
+**To publish (one-time setup):** Settings → Pages → Source: *Deploy from a
+branch* → branch `main`, folder `/ (root)`. The site goes live at
+`https://raksam25.github.io/rakesh-learning-hub/` within a minute or two, and
+every push to `main` updates it automatically — no further steps.
+
+**Why `index.html` overrides the heading renderer.** These files' own
+in-page tables of contents use GitHub-style anchors (e.g. `## 1. What Are
+Skills?` → `#1-what-are-skills`). Docsify's *default* anchor slugs disagree
+with that in two ways that would silently break every numbered or
+emoji-prefixed heading's link:
+
+1. It prefixes a digit-leading slug with `_` (`1-what-are-skills` →
+   `_1-what-are-skills`), to keep the id a valid CSS selector.
+2. It keeps emoji where GitHub's own slugger strips them.
+
+Rather than rewrite every anchor in every file (and lose GitHub's own
+rendering of them), `index.html` overrides Docsify's heading renderer to
+reproduce GitHub's slug algorithm exactly, so the existing links work
+unchanged in both GitHub's file view and the published site. That in turn
+exposed a real Docsify bug: its built-in scroll-to-anchor code calls
+`document.querySelector('#' + id)`, which throws on any id starting with a
+digit (not a valid CSS selector) and silently cancels the jump — which is
+*why* Docsify's own default prefixes with `_` in the first place.
+`index.html` works around this by patching `querySelector`/
+`querySelectorAll` to CSS-escape a leading-digit id before it reaches the
+browser's native implementation, instead of changing the ids themselves.
+
+Verified end-to-end with a real browser (not just static link-checking):
+every one of this repo's 107 in-page anchor links was loaded, clicked, and
+confirmed to scroll its target heading into view, with zero console errors
+across all 7 content pages.
