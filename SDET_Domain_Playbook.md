@@ -1,16 +1,18 @@
-# SDET Domain Playbook: Travel, Fintech and Banking
+# SDET Domain Playbook: Travel, Fintech, Banking, E-commerce and Telecom
 
 *Last updated: 2026-12-03.*
 
-> Lead SDET / Test Architect / Principal Test Engineer interviews often ask "how would you test X in our domain?". The testing skills are the same; the **risks, vocabulary and failure modes** are domain-specific. This playbook covers three domains: **travel and booking**, **fintech and payments**, and **banking**. Each section has the vocabulary, the lifecycle, the top risks, concrete test scenarios and model answers. General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
+> Lead SDET / Test Architect / Principal Test Engineer interviews often ask "how would you test X in our domain?". The testing skills are the same; the **risks, vocabulary and failure modes** are domain-specific. This playbook covers five domains: **travel and booking**, **fintech and payments**, **banking**, **e-commerce and retail**, and **telecom**. Each section has the vocabulary, the lifecycle, the top risks, concrete test scenarios and model answers. General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
 ## Table of Contents
 1. [How to Approach an Unfamiliar Domain](#1-how-to-approach-an-unfamiliar-domain)
 2. [Travel and Booking](#2-travel-and-booking)
 3. [Fintech and Payments](#3-fintech-and-payments)
 4. [Banking](#4-banking)
-5. [Cross-Domain Themes](#5-cross-domain-themes)
-6. [Domain Interview Questions with Model Answers](#6-domain-interview-questions-with-model-answers)
+5. [E-commerce and Retail](#5-e-commerce-and-retail)
+6. [Telecom](#6-telecom)
+7. [Cross-Domain Themes](#7-cross-domain-themes)
+8. [Domain Interview Questions with Model Answers](#8-domain-interview-questions-with-model-answers)
 
 ---
 
@@ -423,61 +425,380 @@ Verify the expected values against the product's documented formula; the point i
 
 ---
 
-## 5. Cross-Domain Themes
+## 5. E-commerce and Retail
 
-| Theme | Travel | Fintech | Banking |
-|---|---|---|---|
-| **Money correctness** | Fares, taxes, ROE, refunds | Minor units, rounding, FX, fees | Balances, interest, fees, value dates |
-| **Idempotency** | Duplicate PNR on retry | Duplicate charge on retry | Duplicate posting on batch rerun |
-| **State machines** | Booking, ticket, refund | Payment, dispute | Account, payment, loan |
-| **Third-party systems** | GDS, airlines, hotels | PSPs, acquirers, schemes | Rails, mainframe, credit bureaus |
-| **Async and eventual consistency** | Supplier callbacks, schedule changes | Webhooks | Batch, file exchange |
-| **Time** | Time zones, TTL, DST | Auth expiry, settlement timing | Cut-offs, calendars, accrual |
-| **Compliance** | Passenger data, consumer refund rules | PCI-DSS, PSD2/SCA | KYC/AML, audit, SOX-style controls |
-| **Reconciliation** | Supplier invoices, BSP | PSP settlement reports | Nostro/vostro, statements, ledger vs core |
-| **Test environment pain** | Weak sandboxes | Sandbox lacks failure modes | Scarce shared environments |
-| **Peak load** | Search spikes, holiday sales | Sales events, month end | Salary day, month end, EOD window |
+### 5.1 Vocabulary
 
-**What transfers directly:** your travel experience with idempotency, reconciliation, refunds, supplier unreliability and state machines is the same skill set fintech and banking ask for. Use travel examples when answering fintech or banking questions and name the parallel explicitly.
+| Term | Meaning |
+|---|---|
+| **PIM** | Product Information Management: the master source of product data, attributes and media. |
+| **SKU** | Stock keeping unit: the sellable variant (size, colour) of a product. |
+| **OMS** | Order Management System: owns the order lifecycle, splits, routing and status. |
+| **WMS** | Warehouse Management System: picking, packing, stock locations. |
+| **ATP** | Available to promise: stock that can still be sold (on hand minus reserved, plus inbound where allowed). |
+| **Reservation** | Stock held for a cart or order. **Soft**: expires after a time. **Hard**: held until fulfilment or release. |
+| **Promotion / coupon** | A price rule: percent off, amount off, BOGO, bundle, free shipping, with eligibility and stacking rules. |
+| **Tax inclusive / exclusive** | Whether displayed prices contain VAT or sales tax. Destination-based tax depends on the delivery address. |
+| **Split shipment** | One order shipped in several parcels, from several warehouses or sellers. |
+| **RMA** | Return merchandise authorization: the return and refund process. |
+| **Marketplace** | A platform with third-party sellers: split orders, split payments, seller payouts and commissions. |
+| **Waiting room** | A queue that admits users gradually during a traffic spike. |
+
+### 5.2 Order lifecycle
+
+```
+Browse/Search -> Cart -> Checkout (address, shipping, tax, promo, payment)
+  -> Order placed -> Payment authorized/captured -> Stock reserved -> Routed to warehouse/seller
+  -> Picked -> Packed -> Shipped (tracking) -> Delivered
+  -> Return requested -> Received -> Refunded / Exchanged
+```
+
+Typical states: `Placed -> Paid -> Allocated -> Partially shipped -> Shipped -> Delivered`, with `Cancelled`, `Returned` and `Partially refunded` branches.
+
+### 5.3 Top risks
+
+| Risk | Why it happens |
+|---|---|
+| **Overselling** | Two buyers take the last unit, a stock sync is late, or reservations never expire. |
+| **Wrong price at checkout** | Price caches, promotion rules applied in the wrong order, rounding differences between cart, order and invoice. |
+| **Promotion bugs** | Stacking, exclusions, minimum spend, expired codes, a coupon used twice, and negative totals. Marketing logic changes weekly. |
+| **Tax and shipping errors** | Destination-based tax, tax-inclusive vs exclusive display, free-shipping thresholds, and region exclusions. |
+| **Payment and order divergence** | Payment taken but the order was not created (or the reverse) after a timeout. |
+| **Partial fulfilment** | Some items shipped, some cancelled; partial refunds must match the items, taxes and promotions they carried. |
+| **Search and discovery** | Wrong ranking, missing synonyms, empty results, broken filters and facets, stale indexes after catalog changes. |
+| **Peak load** | Flash sales, Black Friday, a viral product. Caches, the database and third-party calls (payment, tax, shipping) all fail at once. |
+| **Bots and abuse** | Scalpers, card testing, coupon scraping, account takeover. |
+| **Catalog data quality** | Missing images, wrong attributes, price or currency errors from the PIM or a supplier feed. |
+| **Marketplace complexity** | Seller-specific shipping and returns, split payments and payout reconciliation. |
+
+### 5.4 Test scenarios worth having
+
+**Cart and pricing**
+- Cart totals recalculate on every change: quantity, variant, coupon added or removed, address change (tax and shipping), currency change.
+- The price shown on the product page, the cart, the order confirmation and the invoice are identical, or a defined price-change message is shown.
+- Promotion decision table (see 5.6): stacking, exclusions, minimum spend, per-customer limits, date windows and time zones.
+- Rounding: per-line vs per-order tax produces the documented total and refunds reverse the same amounts.
+
+**Inventory**
+- Last-item race: N concurrent buyers, exactly one succeeds, nobody is charged for an item that can't ship.
+- Reservation expiry: an abandoned cart or a failed payment releases the stock.
+- Multi-warehouse allocation, backorders and pre-orders, and stock sync delays between the OMS, WMS and storefront.
+
+**Checkout and payment**
+- Idempotent order creation: a double click or a retry after a timeout creates one order and one charge (see [section 3.7](#37-example-idempotency-and-webhook-tests)).
+- Payment fails after the stock is reserved: stock is released. Payment succeeds but order creation fails: the system reconciles and does not lose the order.
+- Guest checkout, saved cards, wallets, buy-now-pay-later, gift cards and store credit applied in the documented order.
+
+**Fulfilment and returns**
+- Split shipments: the right items, tracking numbers and customer messages for each parcel.
+- Cancellation at each stage (before pick, after pack, after ship) behaves as designed.
+- Return and refund: full, partial, a single item from a multi-item order, with promotion and tax reversed proportionally, and a refund to the original payment method.
+
+**Search and discovery**
+- Relevance: a fixed set of queries with expected top results (a **golden query set**), synonyms, typos, plurals, zero-result handling and facet counts.
+- Index freshness: a new product, a price change or an out-of-stock item shows up within the agreed time.
+- Sort and filter combinations and pagination (no duplicates or gaps across pages).
+
+**Non-functional**
+- Load: realistic mix (browse heavy, few checkouts), cache hit ratios, a flash-sale spike with a waiting room, graceful degradation when tax, shipping or recommendation services are slow (checkout still works, optional widgets drop out).
+- Security: coupon and gift-card brute force, price tampering in the request, access to other customers' orders, card testing against the payment form, bot protection.
+- Accessibility and mobile: checkout works with a keyboard and a screen reader, and on slow mobile networks.
+
+### 5.5 Test strategy
+
+| Layer | Approach |
+|---|---|
+| **Pricing and promotion engine** | Unit and table-driven tests as pure functions. This is where most defects live, and where it is cheapest to test. |
+| **API** | Cart, checkout and order APIs with controlled stock and promotion fixtures. Cover idempotency and concurrency here. |
+| **Contract** | Between storefront, cart, OMS, payment, tax and shipping services. See contract testing in [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md). |
+| **UI end to end** | A few critical journeys only: search to purchase, guest and logged in, a return. Keep them stable and fast. |
+| **Search** | Golden query set, run on every relevance or index change. |
+| **Load** | Separate profiles for browse, search and checkout. Rehearse peak events well before they happen. |
+| **Production** | Synthetic checkout with a test product that is excluded from reporting, and real-time monitoring of conversion, error rate and payment success during campaigns. |
+
+### 5.6 Example: promotion stacking as a decision table
+
+```java
+@ParameterizedTest(name = "{0}")
+@CsvSource(delimiter = '|', textBlock = """
+    # case                            | subtotal | coupons               | expectedTotal
+    10pct only                        | 100.00   | SAVE10                | 90.00
+    5 off only                        | 100.00   | FIVEOFF               | 95.00
+    both, percent first (policy)      | 100.00   | SAVE10,FIVEOFF        | 85.00
+    free shipping + percent           | 100.00   | FREESHIP,SAVE10       | 90.00
+    below minimum spend               | 20.00    | SAVE10_MIN50          | 20.00
+    exclusive code blocks others      | 100.00   | VIP50,SAVE10          | 50.00
+    discount cannot go below zero     | 3.00     | FIVEOFF               | 0.00
+    """)
+void promotionRulesFollowPolicy(String name, BigDecimal subtotal, String coupons, BigDecimal expected) {
+    Cart cart = cartWith(subtotal);
+    for (String code : coupons.split(",")) { cart.apply(code); }
+    assertThat(cart.total()).isEqualByComparingTo(expected);
+}
+```
+
+The order of application (percent before amount, or the reverse) is a business rule that must be written down; the test makes it executable.
+
+### 5.7 Example: the last-item race
+
+```java
+@Test
+void lastItemCanOnlyBeSoldOnce() throws Exception {
+    stock.set("SKU-1", 1);
+    int buyers = 20;
+    var pool = Executors.newFixedThreadPool(buyers);
+    var start = new CountDownLatch(1);
+
+    List<Future<Boolean>> results = new ArrayList<>();
+    for (int i = 0; i < buyers; i++) {
+        results.add(pool.submit(() -> { start.await(); return checkout("SKU-1").succeeded(); }));
+    }
+    start.countDown();                                    // release everyone at once
+
+    long sold = 0;
+    for (var f : results) { if (f.get(10, TimeUnit.SECONDS)) sold++; }
+
+    assertThat(sold).isEqualTo(1);
+    assertThat(stock.available("SKU-1")).isEqualTo(0);    // never negative
+    assertThat(orders.countFor("SKU-1")).isEqualTo(1);
+}
+```
 
 ---
 
-## 6. Domain Interview Questions with Model Answers
+## 6. Telecom
 
-### 6.1 How would you test a booking flow that depends on several unreliable suppliers?
+### 6.1 Vocabulary
+
+| Term | Meaning |
+|---|---|
+| **BSS** | Business Support Systems: CRM, product catalog, order management, charging and billing, customer care. |
+| **OSS** | Operations Support Systems: provisioning, network inventory, service assurance, fault and performance management. |
+| **MSISDN / IMSI / ICCID** | The phone number / the subscriber identity on the SIM / the SIM card serial number. |
+| **eSIM** | A downloadable SIM profile; activation and transfer flows are a test area on their own. |
+| **CDR / xDR** | Call (or usage) Detail Record: one record of usage (voice, SMS, data session) used for charging. |
+| **Mediation** | Collects, normalizes, de-duplicates and enriches raw network records before rating. |
+| **Rating** | Pricing a usage record: tariffs, tiers, bundles, free units, roaming rates. |
+| **Online charging (OCS)** | Real-time charging with credit control, used for prepaid and for quota enforcement during a session. |
+| **Offline charging** | Records collected and rated later in batch, typical for postpaid. |
+| **Policy (PCRF/PCF)** | Controls quality of service, throttling and fair-use limits per subscriber. |
+| **Bill run / bill cycle** | The periodic job that aggregates charges into invoices. |
+| **Proration** | Charging part of a period when a plan starts, ends or changes mid-cycle. |
+| **MNP** | Mobile number portability: moving a number between operators, within regulated time windows. |
+| **Roaming** | Using another operator's network; usage arrives as files (for example TAP) later, often days after the event. |
+| **TM Forum** | The industry body behind the Open APIs, eTOM process map and SID data model. |
+| **SIP / Diameter / SMPP** | Signalling for voice and IMS / charging and policy / SMS messaging. |
+| **Revenue assurance** | The function that finds leakage: usage that is not billed, billed wrongly or billed twice. |
+
+### 6.2 Order-to-activate and usage-to-cash
+
+```
+Order-to-activate:
+  Catalog (plan + bundle) -> Order captured -> Order decomposed into technical tasks
+  -> Provisioning across systems (HLR/HSS, billing, network, SIM/eSIM, CRM)
+  -> Service active -> Customer notified
+
+Usage-to-cash:
+  Network event -> Mediation (collect, dedupe, enrich) -> Rating / online charging
+  -> Balance or bill -> Bill run -> Invoice -> Payment -> Collections
+  -> Reconciliation and revenue assurance
+```
+
+Both flows cross many systems from different vendors, so most defects are in the **hand-offs** and in **time**.
+
+### 6.3 Top risks
+
+| Risk | Why it happens |
+|---|---|
+| **Incorrect rating or billing** | Tiered tariffs, free units, rollover, expiry, time-of-day rates, bundles that combine, and rounding of seconds and bytes. |
+| **Revenue leakage and over-billing** | Usage missing from mediation, dropped or duplicated CDRs, rated at the wrong tariff. Over-billing is a regulatory and reputation problem. |
+| **Order fallout** | A multi-system order succeeds in billing but fails in the network, leaving a customer who is billed without service. |
+| **Provisioning inconsistencies** | Systems disagree about a subscriber's state after partial failures or retries. |
+| **Mid-cycle changes** | Plan change, add-on, suspension or SIM swap during a billing period (proration). |
+| **Real-time charging under load** | Quota reservation, concurrent sessions on one balance, and what happens when the balance runs out mid-session. |
+| **Late and duplicate usage** | Roaming files arrive days later; mediation sees the same record twice. |
+| **Number portability and SIM swap** | Regulated time windows, and security risk from fraudulent SIM swaps. |
+| **Scale** | Millions of subscribers and billions of records; bill runs must finish inside a window. |
+| **Regulation** | Emergency calls must always work, data retention, lawful intercept, consumer protection, and privacy rules. |
+| **Legacy and vendor lock** | Many vendor products with proprietary interfaces, and test environments that are costly to replicate. |
+
+### 6.4 Test scenarios worth having
+
+**Catalog and ordering**
+- A new plan or bundle is created once in the catalog and appears correctly in the ordering channels, billing and provisioning.
+- Order decomposition: every product maps to the right technical tasks and dependencies.
+- **Fallout and compensation:** fail each step in turn (billing, network, SIM) and verify the order is rolled back or flagged, not left half done. Retries must be idempotent.
+- Plan change, add-on, suspension, reactivation, cancellation and SIM replacement at each subscriber state.
+
+**Rating and charging**
+- Table-driven rating tests per tariff element: tiers, free units, rollover, expiry, time-of-day, destination, roaming zone, minimum charge and rounding rules (per second, per minute, per KB or MB).
+- Bundles combining: a plan allowance plus an add-on plus a one-off top-up, consumed in the documented order.
+- **Prepaid:** quota reservation, balance running out mid-call or mid-session, top-up during a session, concurrent sessions on the same balance, and negative balance rules.
+- Policy: throttling after the fair-use limit, spend caps and bill-shock alerts at the right thresholds.
+
+**Mediation and records**
+- Duplicate CDRs are dropped, late CDRs go to the right period, malformed records are rejected and reprocessed, and record counts reconcile between the network, mediation and rating.
+- Roaming files: arrive late, out of order and for a previous cycle.
+
+**Billing**
+- Bill run on a controlled population: charges, taxes, discounts, proration, credit notes, rounding and invoice totals.
+- Run the bill twice and verify idempotency, then restart a run that failed halfway.
+- Mid-cycle events produce the expected prorated amounts in every case.
+- Compare invoice results with an independent reference calculation or a previous release (regression by diff).
+
+**Customer-facing**
+- App and portal show balances and usage that match the charging system within the agreed delay.
+- Number porting end to end, including the rejection and the cancellation paths, within regulated timelines.
+- eSIM download, activation and transfer, and SIM-swap authentication checks.
+
+**Network-facing**
+- Use **network simulators and traffic generators** to create calls, sessions and messages at scale, and **test SIMs** on a lab network for end-to-end checks.
+- Protocol-level checks (SIP, Diameter, SMPP) with message-level assertions for the interfaces you own.
+- Emergency-call routing is never blocked by a charging or policy failure.
+
+**Non-functional**
+- Volume: production-sized CDR volumes through mediation and rating, and a bill run inside its window.
+- Real-time charging: transactions per second, latency percentiles, and behaviour during failover.
+- Resilience: loss of a charging node or a slow downstream system does not stop calls, and records are not lost.
+
+### 6.5 Test strategy
+
+| Layer | Approach |
+|---|---|
+| **Rating and billing logic** | Table-driven tests with controlled usage records and a **controllable clock**. This is where precision matters most. |
+| **Interface and contract** | TM Forum Open APIs and vendor interfaces under contract tests; schema and mandatory-field checks on files and records. |
+| **Order flows** | End-to-end through a test environment that includes the vendor systems, plus fault injection at each hand-off. |
+| **Data** | Synthetic subscribers in named states (prepaid, postpaid, suspended, roaming, ported-in, eSIM) and a CDR generator that produces edge cases. |
+| **Reconciliation** | Automated comparison of counts and amounts between network, mediation, rating, billing and the general ledger. |
+| **Volume and performance** | Dedicated production-like environment for bill runs and online charging. |
+| **Regression by comparison** | Run the same inputs through the old and the new release and diff the results. |
+
+### 6.6 Example: table-driven rating
+
+```java
+@ParameterizedTest(name = "{0}")
+@CsvSource(delimiter = '|', textBlock = """
+    # case                      | allowanceMb | usedBeforeMb | sessionMb | ratePerMb | expectedCharge
+    inside allowance            | 1000        | 0            | 300       | 0.02      | 0.00
+    crosses allowance           | 1000        | 900          | 300       | 0.02      | 4.00
+    already exhausted           | 1000        | 1000         | 300       | 0.02      | 6.00
+    exact boundary              | 1000        | 700          | 300       | 0.02      | 0.00
+    """)
+void dataUsageIsRatedAgainstRemainingAllowance(String name, long allowance, long used, long session,
+                                               BigDecimal rate, BigDecimal expected) {
+    Subscriber s = subscriberWithAllowance(allowance, used);
+    BigDecimal charge = rating.rateData(s, Megabytes.of(session), rate);
+    assertThat(charge).isEqualByComparingTo(expected);
+    assertThat(s.usedMb()).isEqualTo(used + session);
+}
+```
+
+### 6.7 Example: mediation de-duplication and late records
+
+```java
+@Test
+void duplicateAndLateRecordsAreHandled() {
+    CallRecord original = cdr("A->B", "2026-11-30T23:59:50Z", 30);
+    mediation.ingest(original);
+    mediation.ingest(original);                                   // exact duplicate from the network element
+    mediation.ingest(cdr("A->C", "2026-11-12T10:00:00Z", 60));    // arrives late, belongs to an earlier cycle
+
+    assertThat(rating.recordsFor("A->B")).hasSize(1);             // duplicate dropped
+    assertThat(rating.periodOf("A->C")).isEqualTo("2026-11");     // rated into the right period
+    assertThat(mediation.rejected()).isEmpty();
+    assertThat(mediation.counts().in()).isEqualTo(mediation.counts().rated() + mediation.counts().dropped());   // nothing lost
+}
+```
+
+The last assertion is the **reconciliation invariant**: every record in is either rated, dropped as a duplicate, or rejected. Nothing disappears silently.
+
+---
+
+## 7. Cross-Domain Themes
+
+| Theme | Travel | Fintech | Banking | E-commerce | Telecom |
+|---|---|---|---|---|---|
+| **Money correctness** | Fares, taxes, ROE, refunds | Minor units, rounding, FX, fees | Balances, interest, fees, value dates | Promotions, tax, partial refunds | Rating, proration, bundles, rounding of usage |
+| **Idempotency** | Duplicate PNR on retry | Duplicate charge on retry | Duplicate posting on batch rerun | Duplicate order on double click | Duplicate CDR, duplicate provisioning |
+| **State machines** | Booking, ticket, refund | Payment, dispute | Account, payment, loan | Order, shipment, return | Order, subscriber, service |
+| **Third-party systems** | GDS, airlines, hotels | PSPs, acquirers, schemes | Rails, mainframe, credit bureaus | Payment, tax, shipping, sellers | Vendor BSS/OSS, network elements |
+| **Async and eventual consistency** | Supplier callbacks, schedule changes | Webhooks | Batch, file exchange | Stock sync, carrier tracking | Mediation, late roaming files |
+| **Time** | Time zones, TTL, DST | Auth expiry, settlement timing | Cut-offs, calendars, accrual | Promotion windows, reservation expiry | Bill cycles, proration, late usage |
+| **Compliance** | Passenger data, consumer refund rules | PCI-DSS, PSD2/SCA | KYC/AML, audit, SOX-style controls | Consumer law, tax, privacy | Emergency calls, retention, porting, privacy |
+| **Reconciliation** | Supplier invoices, BSP | PSP settlement reports | Nostro/vostro, statements, ledger vs core | Payment vs order vs shipment, seller payouts | Network vs mediation vs billing vs ledger |
+| **Test environment pain** | Weak sandboxes | Sandbox lacks failure modes | Scarce shared environments | Production-like catalog and traffic | Costly vendor stack, lab network |
+| **Peak load** | Search spikes, holiday sales | Sales events, month end | Salary day, month end, EOD window | Flash sales, Black Friday | Bill runs, events, network incidents |
+
+**What transfers directly:** your travel experience with idempotency, reconciliation, refunds, supplier unreliability and state machines is the same skill set fintech and banking ask for. Use travel examples when answering fintech or banking questions and name the parallel explicitly. E-commerce is the closest relative of travel (carts, inventory, promotions, partial refunds), and telecom is the closest relative of banking (rating and billing over time, batch, reconciliation).
+
+---
+
+## 8. Domain Interview Questions with Model Answers
+
+### 8.1 How would you test a booking flow that depends on several unreliable suppliers?
 **Model answer:** I split it by layer. Contract tests pin each supplier's API shape, so a change fails in CI and not in production. Service virtualization simulates what the sandbox cannot produce: timeouts, duplicate responses, rare fare rules and price changes between search and book. A small curated set runs against the real sandbox to catch integration drift. The risky behaviours get explicit tests: idempotent retry so a timeout never creates a second booking, compensation when one leg of a multi-leg booking fails, and the price-change path. Production synthetic checks and reconciliation against supplier invoices catch what pre-production cannot.
 
-### 6.2 What are the hardest things to test about flights and refunds?
+### 8.2 What are the hardest things to test about flights and refunds?
 **Model answer:** The combinatorics and the money. Refunds depend on fare rules, taxes that are refundable or not, partial refunds across passengers and segments, currency conversion and timing. I build a decision table from the fare rules, add replayed real supplier responses for the tricky cases, and assert on the ledger and not only the screen. Dates and time zones need their own cases: overnight flights, the date line and DST. Then I reconcile to supplier or BSP settlement files so errors that only show up in money are caught.
 
-### 6.3 How do you make sure a customer is never charged twice?
+### 8.3 How do you make sure a customer is never charged twice?
 **Model answer:** Idempotency end to end. The client sends an idempotency key; the server stores the key with the request fingerprint and the result, returns the stored result for a repeat, and rejects the same key with a different body. I test the cases that cause real double charges: double click, client retry after a timeout, a webhook delivered twice, and a retry racing the original. After an unknown outcome the system must query the PSP for the truth before retrying. A reconciliation job is the safety net, and I would alert on any duplicate in it.
 
-### 6.4 How do you test webhooks?
+### 8.4 How do you test webhooks?
 **Model answer:** I treat them as at-least-once, unordered and possibly forged. Tests cover duplicates, out-of-order events (a refund before the capture), delayed delivery, unknown payment IDs, and invalid signatures, which must be rejected. The invariant is that the final state follows the lifecycle model and not the arrival order, and that the ledger has exactly one entry per real event. I use a mock PSP to send these on demand, since the sandbox can't.
 
-### 6.5 Why not use `double` for money, and what do you use?
+### 8.5 Why not use `double` for money, and what do you use?
 **Model answer:** Binary floating point cannot represent most decimal fractions exactly, so errors creep into sums and comparisons. I store money as integers in minor units, or as `BigDecimal` with an explicit scale and rounding mode, plus the currency. Currencies have different exponents (JPY 0, USD 2, KWD 3), so scale comes from the currency. I test the rounding rule the business documents (often half-even or half-up), allocation that never loses a cent, and that totals equal the sum of the parts.
 
-### 6.6 How do you test a system you cannot call in production, such as a payment gateway?
+### 8.6 How do you test a system you cannot call in production, such as a payment gateway?
 **Model answer:** A test pyramid for the integration. Contract tests and a virtualized PSP cover the logic and failure modes: timeouts, declines, duplicate and reordered webhooks. The vendor sandbox covers a few happy-path and 3DS flows, knowing it differs from production in timing and rare errors. In production I run a tightly controlled synthetic transaction with a small amount and an immediate void or refund where the policy allows, plus monitoring on success rate, latency and decline reasons.
 
-### 6.7 What does test strategy look like for a core banking migration?
+### 8.7 What does test strategy look like for a core banking migration?
 **Model answer:** The risk is silent data change, so the strategy is comparison. First, reconcile counts, balances and key attributes between old and new for the migrated population. Second, run both systems in parallel on the same inputs and diff the outputs daily, including interest and fees. Third, rehearse the cut-over end to end with the actual runbook, including rollback. Fourth, rely on a controllable clock to test month end, year end and leap days without waiting. Evidence for each step is kept for audit.
 
-### 6.8 How do you test batch and end-of-day processing?
+### 8.8 How do you test batch and end-of-day processing?
 **Model answer:** I treat the batch as a product. Cases: normal run, empty input, malformed record, failure halfway and **restart without double posting** (idempotent by design), dependencies between jobs, and volume inside the processing window. I check results with invariants, for example that total debits equal total credits and that a rerun produces no new postings. The clock is controllable so I can run several business days in minutes, including weekends and holidays.
 
-### 6.9 How do you test interest and fee calculations?
+### 8.9 How do you test interest and fee calculations?
 **Model answer:** I start from the documented formula and write table-driven tests per day-count convention (Actual/360, Actual/365, 30/360), covering leap years, month ends and rate changes mid-period. I compare against an independent reference calculation, such as a separate implementation or a spreadsheet the business trusts. Rounding gets its own tests since a one-cent difference per account becomes a real amount over millions of accounts.
 
-### 6.10 What compliance concerns affect how you test?
+### 8.10 What compliance concerns affect how you test?
 **Model answer:** Three groups. Data: customer and card data must not reach test environments unmasked, and PAN or CVV must never appear in logs or fixtures. Control: maker-checker, access control and audit trails are testable features, and I test that they work. Evidence: regulated domains need traceable results, so requirement to test to result is kept in a form an auditor can read. Screening (KYC/AML, sanctions) needs tests for hits, near matches and clean names, since a missed hit is a legal problem.
 
-### 6.11 What is the same, and what differs, between testing travel, fintech and banking?
+### 8.11 How would you test promotions and coupons?
+**Model answer:** As a pricing engine, not as UI. I get the business to write down the rules that are usually implicit: eligibility, minimum spend, per-customer limits, stacking, exclusions and the **order of application** (percent before or after amount-off). Then I turn them into a decision table and run it as table-driven tests on the engine, so there are hundreds of cases at unit speed. API tests check that cart, order confirmation and invoice show the same total. Edge cases: expired or not-yet-active codes in the right time zone, a coupon reused concurrently, the total never going below zero, and refunds that reverse the discount proportionally.
+
+### 8.12 How do you prevent and test for overselling?
+**Model answer:** Overselling is a concurrency and consistency problem. The design needs an atomic reservation (a conditional update or a reservation service), expiry for abandoned carts, and release when payment fails. I test the last-item race with many concurrent buyers released at once and assert that exactly one succeeds and stock never goes negative. I also test reservation expiry, stock-sync delay between the storefront, OMS and warehouse, and multi-warehouse allocation. Monitoring of oversold orders in production is the backstop.
+
+### 8.13 How would you prepare an e-commerce site for Black Friday?
+**Model answer:** Start from the business forecast and turn it into load profiles: browse-heavy, search-heavy and a smaller checkout spike. Load-test each, with realistic cache behaviour, and find the first bottleneck, which is usually a database, a cache stampede or a slow third party (tax, payment, shipping). Verify degradation: checkout must keep working when recommendations or reviews are slow. Add a waiting room, rate limits and bot protection. Run a game day with failure injection (a payment provider slowing down, a node lost), freeze risky changes, and agree on monitoring dashboards, alert thresholds and a rollback plan with the people on call.
+
+### 8.14 How do you test search relevance?
+**Model answer:** With a **golden query set**: real queries from analytics, each with expected results or at least expected top positions, covering synonyms, typos, plurals, brand and model searches, and zero-result cases. I run it on every index, ranking or synonym change and track a metric such as precision at N, so regressions show up as numbers. Freshness is tested separately: a new product, a price change and an out-of-stock item must appear in the agreed time. Facets, sorting and pagination get functional tests (no duplicates or gaps between pages).
+
+### 8.15 A customer was refunded the wrong amount on a partially returned order. How do you test to prevent it?
+**Model answer:** The refund must reverse exactly what was charged for the returned items: item price, the share of any order-level discount, tax and shipping rules. I build a decision table over multi-item orders with item-level and order-level promotions, tax-inclusive and exclusive prices, partial and multiple returns, and assert on the ledger entries and not only on the screen. Rounding is checked so that the refunds across all partial returns add up to the original charge and never exceed it.
+
+### 8.16 How would you test a telecom billing system?
+**Model answer:** I separate the logic from the pipeline. The rating and billing logic gets table-driven tests with controlled usage records and a controllable clock: tiers, free units, rollover, expiry, time-of-day, roaming and rounding. Proration for mid-cycle changes gets its own cases. The pipeline is tested with synthetic subscribers in named states and a CDR generator: duplicates, late records, malformed records, and reconciliation of counts and amounts from network to mediation to rating to invoice. Bill runs are tested for idempotency, restart after a mid-run failure, and finishing inside the window at production volume. Finally I regression-test by diffing the output of the new release against the old on the same inputs.
+
+### 8.17 What is revenue assurance, and how does testing relate to it?
+**Model answer:** Revenue assurance finds leakage: usage that is not billed, billed at the wrong rate, or billed twice. Testing and revenue assurance share the same tools: reconciliation between layers and independent recalculation. I would build automated reconciliation checks that run both in test and in production, comparing record counts and amounts between the network, mediation, rating and billing, with alerts on any gap above a threshold. Tests that fail when a record disappears silently are the pre-production version of the same control.
+
+### 8.18 How do you test a multi-system order-to-activate flow?
+**Model answer:** The risk is the hand-offs. I map the order decomposition and the dependency between steps (billing, network, SIM or eSIM, CRM). Then I fail each step in turn and check the outcome: compensation or rollback, a clear fallout queue for manual repair, no billing without service and no service without billing. Retries must be idempotent. I test the state of each system after every failure, since the defect is usually that systems disagree. End to end, I use test SIMs and a lab network where possible, and contract tests on the interfaces between vendor systems.
+
+### 8.19 How do you test real-time charging, such as a prepaid balance?
+**Model answer:** Cases around the balance: quota reservation per session, running out mid-call or mid-session, top-up during a session, concurrent sessions on one balance, and the rule for a negative balance. Then performance: transactions per second, latency percentiles and behaviour on node failure, since this path blocks the customer's service. Correctness under concurrency is checked with an invariant: initial balance minus charged amounts equals the final balance, whatever the interleaving. Emergency calls must never be blocked by a charging failure.
+
+### 8.20 How do you get realistic test data and environments in telecom?
+**Model answer:** Synthetic, not copied: named subscriber profiles in each state (prepaid, postpaid, suspended, roaming, ported-in, eSIM) and a CDR generator for edge cases, so tests are reproducible and free of personal data. For the network side I use simulators and traffic generators, test SIMs on a lab network, and virtualized interfaces for vendor systems that are expensive to replicate. A controllable clock lets me run several billing cycles in minutes. Environment cost and availability are part of the strategy, so I decide which tests need the full vendor stack and keep the rest on simulators.
+
+### 8.21 What is the same, and what differs, between testing travel, fintech and banking?
 **Model answer:** The shared core is money correctness, idempotency, state machines, third-party integration, reconciliation and time. What differs is the dominant risk. Travel: unreliable suppliers and complex pricing rules. Fintech: duplicate or lost money movements in an asynchronous world, and security standards like PCI. Banking: correctness over time (interest, cut-offs, batch), legacy integration, audit and regulation. So the tooling is similar, but the emphasis shifts: virtualization and contract testing for travel, idempotency and webhook handling for fintech, clock control, batch and reconciliation for banking.
 
-### 6.12 You join a company in a domain you don't know. What do you do in the first 30 days?
+### 8.22 You join a company in a domain you don't know. What do you do in the first 30 days?
 **Model answer:** See [section 1](#1-how-to-approach-an-unfamiliar-domain). In short: learn the glossary, draw the lifecycle as a state machine, find where money and compliance risk sit, map integrations and what their sandboxes miss, collect the incident history from support and finance, then turn that into a ranked risk list and a strategy. I share the draft with domain experts early and let them correct it, since that also builds trust.
 
 ---
