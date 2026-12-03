@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium, SQL, BDD, API testing, Playwright and JMeter are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover CI/CD and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation topics. **Work in progress:** Selenium, SQL, BDD, API testing, CI/CD, Playwright and JMeter are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -1134,24 +1134,192 @@ verify(2, getRequestedFor(urlEqualTo("/inventory/42")));
 ---
 
 ## 5. CI/CD Integration
-```yaml
-# GitHub Actions example
-jobs:
-  regression:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-java@v3
-        with: { java-version: '17' }
-      - name: Run tests
-        run: mvn test -Pbrowser=CHROME -Dheadless=true -Denv=QA -Dgroups=regression
-      - name: Publish Allure Report
-        uses: simple-irobot/allure-report-action@v1
+
+> Running automation in a pipeline: Jenkins and GitHub Actions, Docker, parallel jobs, environments, secrets, reports
+> and quality gates. Answers the CI/CD questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) (framework,
+> Selenium, API, JMeter and hybrid-framework sections). Tool-specific detail is in
+> [section 1](#1-selenium-webdriver-java), [section 4](#4-api-testing--rest-assured),
+> [section 7](#7-performance-testing-with-jmeter) and [section 8](#8-playwright-typescript).
+
+### 5.1 What a Test Pipeline Does
+
+**CI** (continuous integration) builds and tests every change automatically. **CD** (continuous delivery or deployment) promotes a passing build towards release. Automation tests are the **feedback and gate** in that flow.
+
 ```
-- Maven profiles for environment-specific config
-- Parallel execution configuration in TestNG XML / Surefire plugin
-- Test result gates: fail pipeline if pass rate drops below threshold
-- Flaky test detection: retry plugin + tagging flaky tests
+commit/PR ─▶ build ─▶ unit tests ─▶ deploy to test env ─▶ smoke ─▶ API/integration ─▶ UI regression ─▶ (perf) ─▶ gate / promote
+              fast ◀────────────────────────────── feedback gets slower and broader ──────────────────────────────▶ slow
+```
+
+Principles:
+- **Fast feedback first:** cheap, stable checks run early and on every change; slow, broad suites run later, nightly or on release candidates.
+- **Same command everywhere:** the pipeline runs exactly what a developer runs locally, parameterised by flags, so a CI failure can be reproduced.
+- **Isolated and repeatable:** clean environment per run (container or fresh agent), pinned versions, no dependence on a developer machine.
+- **Visible results:** a failure should show a report, screenshot, trace or log without anyone re-running it.
+
+| Trigger | Typical suite |
+|---|---|
+| Pull request / every push | Unit + smoke (`@smoke` / `@sanity`) |
+| Merge to main | Smoke + API + a core UI subset |
+| Nightly (cron) | Full regression, cross-browser |
+| Release candidate | Full regression + performance baseline |
+| Manual with parameters | Targeted run (browser, environment, tag) |
+
+### 5.2 Running UI Tests in CI
+
+- **Headless:** no display on a CI agent, so run headless (`--headless=new` for Chrome in Selenium; Playwright is headless by default). Set a fixed window size (`--window-size=1920,1080`) because headless defaults differ and cause layout-dependent failures.
+- **Browsers and drivers:** Selenium Manager (4.6+) downloads the driver, but a **container image with the browser pre-installed** is faster and more repeatable: `selenium/standalone-chrome`, or for Playwright `mcr.microsoft.com/playwright:<version>-jammy`, or `npx playwright install --with-deps`.
+- **Docker agents:** the pipeline runs inside a container so every run starts clean; Linux-container problems to know: shared memory (`--shm-size=2g` or `--disable-dev-shm-usage` for Chrome crashes), running as root (`--no-sandbox` may be needed for Chrome), missing fonts, and time zone or locale defaults.
+- **Selenium Grid in CI:** start the hub and nodes as services (`docker compose up -d selenium-hub chrome firefox`), point `RemoteWebDriver` at `http://selenium-hub:4444`, and wait for readiness before running (poll `/status`).
+- **Downloads and files in headless:** set the browser's download directory and assert on the file system (see [1.5](#15-element-interactions)); never rely on an OS dialog.
+- **Artifacts on failure:** screenshots, videos, traces (Playwright), browser console logs, and the server logs if reachable.
+
+### 5.3 GitHub Actions
+
+```yaml
+name: ui-regression
+on:
+  pull_request:
+  schedule:
+    - cron: '0 2 * * *'                     # nightly, 02:00 UTC
+  workflow_dispatch:                         # manual run with inputs
+    inputs:
+      env:  { description: 'Target environment', default: 'qa' }
+      tags: { description: 'Cucumber/TestNG tags', default: '@regression' }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false                       # let other browsers finish
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: maven }
+      - name: Run tests
+        run: mvn -B test -Dbrowser=${{ matrix.browser }} -Dheadless=true -Denv=${{ inputs.env || 'qa' }} -Dgroups=regression
+        env:
+          APP_USER:     ${{ secrets.APP_USER }}        # never hard-code credentials
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+      - name: Upload report
+        if: always()                                   # also when tests failed
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.browser }}
+          path: |
+            target/surefire-reports
+            target/allure-results
+            target/screenshots
+```
+
+- **`matrix`** fans the same job out across browsers, environments or shards, in parallel.
+- **`if: always()`** is what makes reports upload even when tests fail.
+- **Pin action versions** (a tag or, safer, a commit SHA) and keep them updated.
+- **Playwright** has an equivalent: `npx playwright install --with-deps`, `npx playwright test --shard=${{ matrix.shard }}/4`, and upload `playwright-report/`; merge shard reports afterwards with the blob reporter and `merge-reports`.
+
+### 5.4 Jenkins
+
+```groovy
+pipeline {
+    agent { docker { image 'maven:3.9-eclipse-temurin-17' } }
+    parameters {
+        choice(name: 'ENV',     choices: ['qa', 'staging'], description: 'Environment')
+        choice(name: 'BROWSER', choices: ['chrome', 'firefox'])
+        string(name: 'TAGS',    defaultValue: '@regression')
+    }
+    options { timestamps(); timeout(time: 45, unit: 'MINUTES') }
+    triggers { cron('H 2 * * *') }                       // nightly
+
+    stages {
+        stage('Test') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'app-login',
+                        usernameVariable: 'APP_USER', passwordVariable: 'APP_PASSWORD')]) {
+                    sh "mvn -B test -Dbrowser=${params.BROWSER} -Dheadless=true -Denv=${params.ENV} -Dgroups=${params.TAGS}"
+                }
+            }
+        }
+    }
+    post {
+        always {
+            junit 'target/surefire-reports/*.xml'                 // trend + pass/fail counts
+            archiveArtifacts artifacts: 'target/screenshots/**', allowEmptyArchive: true
+            publishHTML([reportDir: 'target/site', reportFiles: 'index.html', reportName: 'Test Report',
+                         keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
+        }
+        failure { mail to: 'qa-team@example.com', subject: "FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}", body: env.BUILD_URL }
+    }
+}
+```
+
+- **Parameters** give a manual "run with these options" form; **`triggers`** schedules the job; **`withCredentials`** injects secrets and masks them in the log (note it **fails the stage if the credential id does not exist**).
+- **Parallel stages:** `parallel { stage('Chrome') { ... } stage('Firefox') { ... } }`, each on its own agent. **Agents/labels** (`agent { label 'linux-docker' }`) choose where it runs.
+- **Reports:** the `junit` step parses XML for trends and a test tab; **HTML Publisher** shows an HTML report; the **Allure** plugin renders Allure results; **archiveArtifacts** keeps screenshots and traces.
+- **A complete Playwright example** is the `Jenkinsfile` in the Playwright port described in [8.11](#811-worked-example-seleniumtestng-framework-ported-to-playwright): separate Sanity and Regression stages, a separate report folder per stage (`PLAYWRIGHT_HTML_REPORT`, `--output`), `catchError` to mark the build unstable instead of aborting, and `--grep-invert @sanity` so the sanity tests do not run twice.
+- **Pipeline as code:** keep the `Jenkinsfile` in the repository, review it like code, and avoid configuring jobs by hand in the UI.
+
+### 5.5 Parallel Execution and Scaling
+
+Two layers of parallelism, and you usually combine them:
+
+1. **Inside one job:** TestNG `parallel="methods"` with `thread-count`, or the Surefire plugin (`<parallel>`/`<threadCount>`), JUnit 5 parallel properties, Cucumber parallel scenarios, Playwright `workers`. Requires **thread-safe tests**: one driver per thread (`ThreadLocal`), no shared mutable state, unique test data.
+2. **Across jobs/machines:** a CI **matrix** or **sharding** splits the suite (`--shard=1/4`, or by tag or package) and runs the shards on separate agents, then merges the reports.
+
+**To scale to ~1000 UI tests:** shard across machines, run headless in containers, use Selenium Grid or a cloud grid for browser capacity, keep tests independent and self-seeding, push logic checks down to API and unit levels (the test pyramid), and track the slowest tests so they can be split or removed. Measure wall-clock time per stage.
+
+A **thread count the system under test cannot handle** causes timeouts that look like flakiness. Size parallelism to the application and test environment, not just the agent's CPU count.
+
+### 5.6 Environments, Configuration and Secrets
+
+- **Select the environment by parameter**, never by editing code: `-Denv=qa` (Maven/Java), `BASE_URL=...` (Node), a Jenkins/Actions input. The framework loads `qa.properties` or `staging.properties`. Maven profiles (`-Pqa`) can bundle these settings.
+- **One build, many environments:** build and package once, then run the same artifact against each environment.
+- **Secrets:** use the CI secret store (Jenkins credentials, GitHub `secrets`), inject as environment variables, **never commit** them, never echo them, and rely on log masking. Use a **dedicated test account** with least privilege, and rotate it. Pull request builds from forks must not receive secrets.
+- **Test data:** create what the run needs through the API or a seed script, tag it with the run id, and clean it up; do not depend on a shared, drifting dataset (see [2.7](#27-cross-layer-and-test-data-queries)).
+
+### 5.7 Reporting, Gates and Flaky Tests
+
+- **Reports** to publish: JUnit XML (universal, powers trend graphs), Allure or Extent (rich HTML with attachments), Cucumber HTML, Playwright HTML. Always archive screenshots, traces and logs for failures.
+- **Quality gates:** fail the pipeline on test failures; on a **minimum pass rate** for non-blocking suites; on **new failures vs a baseline**; on coverage drops; and, for performance, on **p95 and error-rate thresholds** (see [7.6](#76-jmeter-in-cicd-and-with-functional-tests)). Make the gate rule explicit so a red build means something.
+- **Flaky tests:** a test that passes and fails on the same code. Handle them deliberately: allow a **bounded retry** (TestNG `IRetryAnalyzer`, Surefire `rerunFailingTestsCount`, Playwright `retries`) but **report retried tests as flaky**, tag and **quarantine** repeat offenders into a non-blocking suite, and fix or delete them on a schedule. Never let retries hide a real bug (see [1.7](#17-flaky-tests)).
+- **Notifications:** Slack or email on failure with a link to the report, the failing test names, and the commit author. Alert on trends (rising flake rate, slowing suite), not only on single failures.
+- **Metrics worth tracking:** pass rate, flake rate, suite duration, time to feedback, and mean time to fix a red build.
+
+### 5.8 Hybrid and Multi-Type Pipelines
+
+A pipeline for a hybrid framework (BDD + REST Assured + Selenium) typically runs stages in this order, each gating the next:
+
+1. **Build and unit tests**
+2. **Deploy** to the test environment, then a **health check**
+3. **API tests** (fast, stable)
+4. **UI smoke**, then **UI regression** in parallel shards
+5. **Performance baseline** (scheduled or release only)
+6. **Publish** the combined report and **promote** or stop
+
+Pass the same environment parameter to every stage, share one reporting format, and fail early at the cheapest stage.
+
+### 5.9 Failure Analysis Workflow
+
+1. Open the report and the failing scenario's attachments (screenshot, trace, request and response).
+2. Decide: **product bug, test bug, environment issue, or flaky**. Check whether the same test fails on other branches and whether the environment was healthy.
+3. Re-run the failing test **locally with the same command and parameters**; a trace or a recorded video usually shows what a log cannot.
+4. Record the outcome: file the defect, fix the test, or quarantine it, and do not simply re-run until green.
+
+### 5.10 LLMs in CI/CD
+
+An LLM can help in the pipeline by **summarising failures** (grouping the failures by likely root cause from logs and traces), **drafting a bug report**, suggesting which tests to run for a diff (change-based selection), or proposing a locator fix. Keep it **advisory**: the model's output goes to a person (a PR comment, a ticket draft) and never silently edits tests or overrides a gate; send only data you are allowed to share, with secrets and personal data stripped. See the AI section for the broader integration questions.
+
+### 5.11 Question Index
+
+| Interview question | Covered in |
+|---|---|
+| How does the framework integrate with Jenkins/GitHub Actions; parallel jobs; publishing results | 5.1, 5.3 to 5.5, 5.7 |
+| Selenium in CI/CD (Docker, headless, Allure, failure gates) | 5.2, 5.4, 5.7 |
+| API tests in CI/CD (parallel jobs, environment selection, reporting) | 5.3 to 5.7, 5.8 |
+| JMeter in CI/CD and combining functional and performance in one pipeline | 5.8, [7.6](#76-jmeter-in-cicd-and-with-functional-tests) |
+| Hybrid BDD + REST Assured + Selenium CI/CD | 5.8, [3.8](#38-project-structure-for-a-large-suite) |
+| Scale UI tests to 1000; headless file downloads | 5.2, 5.5 |
+| LLMs in CI/CD | 5.10 |
 
 ---
 
