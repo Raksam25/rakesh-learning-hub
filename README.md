@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 14,400 lines across thirteen documents, each with its own table of
+Roughly 14,600 lines across thirteen documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -39,7 +39,7 @@ pick by the job you're doing, not the subject:
 | [`Java_Concept_Questions.md`](Java_Concept_Questions.md) | **Drill the concepts.** Question-style practice on the JVM, exceptions, design patterns and Spring Boot, plus brain teasers (split out of the DSA bank). | 450 lines, 5 topics |
 | [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests. | 1.4k lines, 12 sections |
 | [`SDET_Automation_Reference.md`](SDET_Automation_Reference.md) | **Tool-level automation.** Selenium (Java) and Playwright (TypeScript); Grid, cloud and mobile testing; REST Assured API testing; SQL/database testing; BDD (Cucumber); CI/CD; JMeter performance testing; and AI/LLM in testing. Maps the Selenium, SQL, API, BDD, JMeter, CI/CD and AI interview questions to sections. | 2.1k lines, 9 sections |
-| [`SDET_Framework_Design.md`](SDET_Framework_Design.md) | **Lead SDET / architect level.** Test strategy (levels, risk-based testing, gates), test data, Testcontainers, observability, test code quality, microservices and Pact contract testing, test environments and test data at scale, shift-right (flags, canary, synthetic monitoring, chaos), framework design principles. | 521 lines, 10 sections |
+| [`SDET_Framework_Design.md`](SDET_Framework_Design.md) | **Lead SDET / architect level.** Test strategy (levels, risk-based testing, gates), test data, Testcontainers, observability, test code quality, microservices and Pact contract testing, test environments and test data at scale, shift-right (flags, canary, synthetic monitoring, chaos), multi-team framework architecture (layering, shared libraries, extension points, governance). | 698 lines, 10 sections |
 | [`SDET_NonFunctional_Testing.md`](SDET_NonFunctional_Testing.md) | **Beyond functional.** Testable non-functional requirements, security testing (OWASP, SAST/DAST/SCA, authorization tests, ZAP in CI), accessibility (WCAG, axe), visual regression, performance with k6/Gatling/Locust, other quality attributes, and a pipeline placement table. | 408 lines, 7 sections |
 | [`SDET_Quality_Leadership.md`](SDET_Quality_Leadership.md) | **Lead / architect / principal leadership.** Role scope, quality metrics (DORA, escape rate, flake rate, mutation score), tool selection and build vs buy, maturity model and roadmap, team models, mentoring and hiring, stakeholder communication, test debt and migrations, and model answers to leadership questions. | 404 lines, 9 sections |
 | [`JavaScript_Reference.md`](JavaScript_Reference.md) | **JavaScript for SDETs.** Scope, `this`, closures, prototypes, async/await and the event loop, JavaScript in Selenium/Playwright/Cypress, and TypeScript essentials. | 380 lines, 7 sections |

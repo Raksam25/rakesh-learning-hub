@@ -1,6 +1,6 @@
 # SDET Framework Design
 
-> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, and framework design principles. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §12.
+> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, and multi-team framework architecture. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §12.
 
 ## Table of Contents
 1. [Test Strategy](#1-test-strategy)
@@ -512,10 +512,187 @@ Common experiments: kill an instance, add latency or errors to a dependency, exh
 ---
 
 ## 10. Framework Design Principles (Lead SDET / Architect Level)
-- **Modularity:** Core module (driver, config, reporting) separate from test modules (UI, API, DB)
-- **Configuration hierarchy:** `default.properties` → `env-specific.properties` → system properties (CI) — later overrides earlier
-- **Reporting strategy:** Screenshots + logs + videos on failure; Allure/ExtentReports dashboard integrated with CI
-- **Retry mechanism:** TestNG `IRetryAnalyzer` for known flaky scenarios — max 1 retry, log each retry
-- **Fail-fast vs Fail-safe:** For smoke tests, fail suite on first failure; for regression, collect all failures
-- **Version control:** Test code in same repo as application code (shift-left) OR separate repo with agreed contract
-- **Framework documentation:** Onboarding guide, architecture diagram, contribution standards
+
+A framework for one team is a codebase. A framework for several teams is a **product with users**, and most of the design work is about boundaries, change and adoption. This section covers both, starting with the core principles.
+
+### 10.1 Core Principles
+
+- **Modularity:** core module (driver, config, reporting) separate from test modules (UI, API, DB).
+- **Configuration hierarchy:** `default.properties` → `env-specific.properties` → system properties (CI); later overrides earlier.
+- **Reporting strategy:** screenshots, logs and traces on failure; an Allure or ExtentReports dashboard integrated with CI.
+- **Retry mechanism:** TestNG `IRetryAnalyzer` for known flaky scenarios, at most one retry, with every retry logged and counted (a retry that hides a flaky test is a defect, not a fix).
+- **Fail-fast vs fail-safe:** for smoke tests, stop on the first failure; for regression, collect all failures.
+- **Version control:** test code in the same repository as the application (shift-left, one pull request changes both) or a separate repository with an agreed contract (see 10.3).
+- **Framework documentation:** onboarding guide, architecture diagram, contribution standards (see 10.10).
+
+### 10.2 Layered Architecture
+
+```
+  ┌───────────────────────────────────────────────┐
+  │ Tests            what to verify (scenarios)   │  owned by product teams
+  ├───────────────────────────────────────────────┤
+  │ Domain layer     page objects, API clients,   │  owned by product teams
+  │                  business flows, data builders│  (some shared)
+  ├───────────────────────────────────────────────┤
+  │ Core layer       browser/driver, HTTP, DB     │  owned by the platform team
+  │                  access, waits, auth          │
+  ├───────────────────────────────────────────────┤
+  │ Infrastructure   config, logging, reporting,  │  owned by the platform team
+  │                  test data, CI integration    │
+  └───────────────────────────────────────────────┘
+        dependencies point DOWN only
+```
+
+- **Dependency rule:** a layer may use the layers below it, never above. Tests never touch the driver directly; they call the domain layer, which calls the core layer.
+- **Why it matters:** the technology (Selenium, Playwright, REST Assured) sits in the core layer, so a change of tool or a version upgrade stays out of thousands of tests.
+- **Be honest about abstraction.** Wrapping a tool completely so you could swap it later usually produces a leaky lowest-common-denominator API that hides the tool's best features (Playwright's auto-waiting and tracing, for example) and costs more than a migration would. Isolate the tool **where it is used** (page objects and the core layer) and keep that surface small, instead of building a universal browser interface.
+- **Enforce the rule with a test**, otherwise it erodes:
+
+```java
+// ArchUnit (archunit-junit5): the build fails if a test class imports Selenium directly
+@AnalyzeClasses(packages = "com.acme")
+class ArchitectureTest {
+    @ArchTest
+    static final ArchRule tests_do_not_use_selenium_directly =
+        noClasses().that().resideInAPackage("..tests..")
+                   .should().dependOnClassesThat().resideInAPackage("org.openqa.selenium..");
+}
+```
+
+In TypeScript, an ESLint `no-restricted-imports` rule or the dependency-cruiser tool does the same job.
+
+### 10.3 Repository Strategy
+
+| Option | Strengths | Weaknesses | Fits |
+|---|---|---|---|
+| **Tests live with the application** | One pull request changes code and tests; owners are the same people; versions always match | Hard to share code across services; many copies of helpers | Service-level tests, unit and component tests |
+| **One central test repository** | Easy sharing and consistent tooling | Tests lag the code they test; ownership blurs; one team becomes a bottleneck | End-to-end suites that span many services |
+| **Monorepo for all code and tests** | Atomic changes, shared tooling, one version | Needs good build tooling (caching, affected-only runs) and access control | Large organizations that already use a monorepo |
+| **Shared framework library plus tests in each repo** | Reuse with local ownership | You must version and release the library carefully (see 10.4) | The usual choice for several teams |
+
+A common, practical arrangement is: **service tests next to the service, a shared framework library published as a versioned package, and a small separate repository for cross-service end-to-end tests.**
+
+### 10.4 Designing a Shared Framework Library
+
+**What goes in:** authentication helpers, configuration loading, HTTP and browser setup, waits and retries, data builders and data-service clients, reporting and logging, base fixtures, and CI helpers. These are needed by every team and have no product knowledge.
+
+**What stays out:** product-specific page objects and flows. They belong to the team that owns the product; putting them in the shared library makes the platform team a bottleneck for every UI change.
+
+**Treat it as a published API:**
+
+| Practice | Detail |
+|---|---|
+| **Semantic versioning** | Breaking change means a major version; new features a minor; fixes a patch. Publish to your package registry (Maven repository, npm registry) |
+| **Public vs internal** | Mark what consumers may use. In Java, keep implementation in non-exported packages or Java modules; in TypeScript, export only from the package entry point. Anything public becomes a promise |
+| **Deprecation policy** | Deprecate first with a replacement and a migration note, keep the old API for an agreed number of releases, then remove |
+| **Changelog and upgrade guides** | Each release says what changed and how to upgrade |
+| **Compatibility checks** | A sample consumer project in the library's own CI proves that a release still works for typical use |
+| **Automated upgrades** | Renovate or Dependabot opens upgrade pull requests in consuming repositories, so teams do not drift onto old versions |
+| **Support rota and feedback channel** | Someone answers questions; recurring questions become documentation or API changes |
+| **Contribution path** | Clear rules for adding a feature (see 10.10), so the library does not depend on one team |
+
+**Avoid the dumping ground:** one `Utils` class that grows forever. Group by purpose (`auth`, `data`, `waits`, `reporting`) and give each module an owner.
+
+### 10.5 Extension Points
+
+The framework should let teams add behavior **without editing the framework**:
+
+- **Interfaces plus discovery.** A Java service interface found through `ServiceLoader`, so a team can add a result publisher or data source by adding a jar:
+
+```java
+public interface ResultPublisher { void publish(TestResult result); }
+
+// framework code: finds every implementation listed in META-INF/services
+ServiceLoader.load(ResultPublisher.class).forEach(p -> p.publish(result));
+```
+
+- **Test framework hooks.** TestNG listeners, JUnit 5 extensions, Cucumber plugins and hooks.
+- **Composable fixtures in Playwright.** Teams combine the shared fixtures with their own:
+
+```ts
+import { mergeTests } from '@playwright/test';
+import { test as apiTest } from '@acme/test-core/api';     // shared: authenticated API client
+import { test as uiTest }  from '@acme/test-core/ui';      // shared: logged-in page
+import { test as shopTest } from './fixtures/shop';        // team-specific: shop data
+
+export const test = mergeTests(apiTest, uiTest, shopTest);
+```
+
+- **Configuration, not code.** Behavior that varies per team or environment (base URLs, browser lists, timeouts, enabled reporters) comes from configuration.
+- **Composition over inheritance.** A deep `BaseTest` hierarchy forces every team into one shape. Prefer small collaborating objects and fixtures that a test requests as needed.
+
+### 10.6 Configuration Management
+
+- Load configuration **once, at startup, into a typed object**, validate it and **fail immediately with a clear message** if a required value is missing, instead of failing later in a test with a null.
+- Layer it: defaults, environment profile, then overrides from the CI environment or command line.
+- **Secrets never live in configuration files**; read them from environment variables or the CI secret store (see [Automation Reference 7.6](SDET_Automation_Reference.md#76-environments-configuration-and-secrets)).
+- **Do not read configuration from scattered places** (`System.getProperty` all over the codebase). One class owns it.
+- Log the effective configuration (with secrets masked) at the start of a run so failures are reproducible.
+
+### 10.7 Reporting and Test Analytics
+
+For one team a report per run is enough. Across teams you want **history and trends**:
+
+- Use **one result schema** across UI, API and performance suites (test identity, suite, environment, build, duration, status, failure category, links to traces and logs).
+- Send results to a **central store or analytics tool** (ReportPortal, Allure TestOps, or a simple database with a dashboard) so you can compute flake rate, slowest tests, failure clusters and pass rate by team.
+- **Classify failures automatically** where possible (environment, test code, product, unknown), so dashboards show where effort should go (see [Automation Reference 7.9](SDET_Automation_Reference.md#79-failure-analysis-workflow)).
+- Attach evidence by default: logs with correlation IDs (section 4), screenshots, traces and API request/response pairs.
+
+### 10.8 Execution Architecture
+
+- **Isolation by design:** each test creates and owns its data, and nothing is shared across threads (see [SDET Java Reference section 2](SDET_Java_Reference.md#2-static-threadlocal--parallel-test-safety)). Parallelism is only possible if this is true.
+- **Sharding and selection:** split the suite across runners, and select tests by tag, risk or the files a change touched, so the pull request stage stays fast.
+- **Pinned, containerized runners:** one image with the browsers, drivers and tools at known versions, used on laptops and in CI, so results and visual baselines agree.
+- **Retries as a policy:** configured centrally, limited, visible in reports, and counted into the flake metric.
+- **Timeouts and budgets** set centrally so that one slow test cannot stall a pipeline.
+- **Remote execution:** grid or cloud selection is configuration (see [Automation Reference section 3](SDET_Automation_Reference.md#3-grid-cloud-and-mobile-testing)).
+
+### 10.9 Testing the Framework Itself
+
+A shared framework that breaks takes every team down, so it is held to production standards:
+
+- **Unit tests** for utilities, configuration loading and data builders.
+- A **sample application test suite** in the framework's own CI that exercises each feature end to end.
+- **Compatibility matrix** for supported language, browser and tool versions.
+- **Canary adoption:** release to one or two friendly teams first, then everyone.
+- **Performance of the framework:** start-up time and overhead per test are measured, not assumed.
+
+### 10.10 Governance and Documentation
+
+- **Ownership:** a `CODEOWNERS` file and a named maintainer group for each module.
+- **Decisions in writing:** significant changes go through a short RFC; the outcome is recorded as an **architecture decision record (ADR)**:
+
+```markdown
+# ADR-007: Use contract tests instead of cross-service E2E for service integration
+Status: Accepted (2026-03)        Review date: 2027-03
+Context:  E2E suite takes 90 minutes, fails for environment reasons, and does not show which change broke which team.
+Decision: Consumer-driven contracts (Pact) gate deployments; E2E limited to five revenue-critical journeys.
+Options considered: keep E2E only (rejected: slow, flaky); OpenAPI diff only (rejected: does not know consumers' usage).
+Consequences: Each provider runs verification in CI; a Pact broker is required; teams need training.
+```
+
+- **Documentation set:** a short README with a five-minute quick start, an architecture overview with the layer diagram, how-to guides ("add a page object", "add an API client", "run against staging"), the contribution guide, the release and deprecation policy, and a troubleshooting page.
+- **Adoption is measured:** teams using the framework, time to first merged test, support questions per month, and satisfaction. If teams fork or bypass it, treat that as feedback about the framework.
+
+### 10.11 Anti-Patterns
+
+| Anti-pattern | Why it hurts | Better |
+|---|---|---|
+| **God `BaseTest`** holding setup for everything | Every test inherits what it does not need; changes ripple everywhere | Composable fixtures or small helpers |
+| **Static singletons** for driver, config or state | Breaks parallel runs | Per-test instances, `ThreadLocal` only at the boundary |
+| **Utility dumping ground** | Nobody owns it, and it becomes a hidden dependency | Purpose-based modules with owners |
+| **Over-abstraction** (wrapping the tool so completely nothing can be used directly) | Hides useful features and adds a layer to learn | Thin isolation at the page-object and core layers |
+| **Framework as gatekeeper** (teams must ask the platform team for every change) | Bottleneck; teams route around it | Clear extension points and a contribution path |
+| **Forked copies** of the framework per team | Fixes and upgrades never reach everyone | One library, versioned, with extension points |
+| **One framework for every need** | UI, API and performance have different needs | A shared core with specialized modules |
+| **No removal path** | Dead features accumulate | Deprecation policy and periodic cleanup |
+| **Framework outlives its reason** | Cost continues after the value has gone | Review the framework against metrics and ADR review dates |
+
+### 10.12 Common Interview Questions
+
+- *Design a test framework that five teams will share.* Layered architecture with the tool isolated in the core layer; a shared, versioned library with a small public API and extension points; product-specific page objects owned by the product teams; typed, validated configuration; a central result schema and analytics; containerized runners; docs, ownership and a contribution path; measure adoption.
+- *How do you version and release a shared test library?* Semantic versioning, a changelog, a deprecation policy, a sample consumer in the library's CI, canary release to one team, and automated upgrade pull requests.
+- *Should I abstract Selenium so I can switch to Playwright later?* Not completely. A full abstraction is expensive and leaky. Isolate the tool in page objects and the core layer, enforce that boundary with an architecture test, and treat a migration as a planned project (see [SDET_Quality_Leadership.md 8.2](SDET_Quality_Leadership.md#82-migrating-a-framework-safely)).
+- *Monorepo or multi-repo for tests?* Keep service tests with the service, publish the shared framework as a versioned package, and keep a small separate repository for cross-service end-to-end tests. A monorepo is fine if your organization already has the tooling.
+- *Teams are not adopting the framework. Why, and what do you do?* Ask them. Usual causes: it is hard to extend, slow to start, poorly documented, or owned by a team that does not respond. Fix the experience, add extension points and docs, and measure time to first test. Mandating it without fixing the cause creates forks.
+- *How do you stop a framework from becoming legacy?* Ownership, ADRs with review dates, deprecation and removal, metrics on cost and adoption, and regular upgrades.
