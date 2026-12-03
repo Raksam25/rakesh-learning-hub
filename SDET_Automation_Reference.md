@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium, SQL and API testing are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover BDD, JMeter, CI/CD, Playwright and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation topics. **Work in progress:** Selenium, SQL, API testing and Playwright are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover BDD, JMeter, CI/CD and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -10,6 +10,7 @@
 5. [CI/CD Integration](#5-cicd-integration)
 6. [Cloud & Grid Testing](#6-cloud--grid-testing)
 7. [Performance & Load Testing Basics](#7-performance--load-testing-basics)
+8. [Playwright (TypeScript)](#8-playwright-typescript)
 
 ---
 
@@ -933,3 +934,228 @@ jobs:
 - **Gatling (Scala/Java DSL):** Code-based load tests, integrated with CI
 - **Key metrics:** Response time (p50, p95, p99), throughput (TPS), error rate, concurrent users
 - **Non-functional test types:** Load, Stress, Soak, Spike testing
+
+---
+
+## 8. Playwright (TypeScript)
+
+> Playwright Test with TypeScript. Compared throughout with Selenium
+> ([section 1](#1-selenium-webdriver-java)). Answers the Playwright and Cypress questions in
+> [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The worked example in 8.11 is a real port of the
+> Selenium/TestNG OpenCart framework to Playwright.
+
+### 8.1 What Playwright Is
+
+Playwright is a browser automation library with its own test runner (`@playwright/test`). One API drives **Chromium, Firefox and WebKit** (plus branded Chrome/Edge through `channel`), in TypeScript/JavaScript, Python, Java and .NET. Each test gets a fresh **browser context** (an isolated, cheap, incognito-like profile), so tests do not share cookies or storage.
+
+### 8.2 Selenium vs Playwright vs Cypress
+
+| | Selenium | Playwright | Cypress |
+|---|---|---|---|
+| Architecture | Out-of-process: each command is a WebDriver (HTTP) call to a driver binary | Out-of-process over a persistent WebSocket/DevTools connection, so lower latency | Runs **inside the browser**, in the same run loop as the app |
+| Languages | Java, Python, C#, JS, Ruby | TS/JS, Python, Java, .NET | JavaScript/TypeScript only |
+| Browsers | All major, incl. Safari via SafariDriver | Chromium, Firefox, WebKit | Chromium family, Firefox, WebKit (experimental) |
+| Waiting | You write explicit waits | **Auto-waits** for actionability, and assertions retry | Automatic retries on commands and assertions |
+| Tabs, origins, multiple users | Handles windows and any origin | Multiple tabs, contexts and origins in one test | Single tab; historically restrictive across origins |
+| Parallel | You wire it up (TestNG, Grid) | Built in (workers, sharding) | Parallelisation via paid cloud or CI splitting |
+| Debugging | Logs, screenshots | **Trace viewer** (DOM snapshots, network, console), UI mode, codegen | Time-travel debugger |
+| Test runner | None, bring TestNG/JUnit | Built in | Built in |
+
+**Cypress vs Selenium JS execution** (a common question): Selenium sends commands **from outside** the browser, so test code and the app run in different processes and the test cannot touch the page's JavaScript directly (it uses `executeScript`). Cypress runs the test code **in the browser alongside the app**, which gives fast, direct access but ties you to JavaScript and to Cypress's single-tab, same-origin heritage. Playwright is out-of-process like Selenium, but with a richer, faster protocol and a modern auto-wait model.
+
+### 8.3 Setup and Project Layout
+
+```bash
+npm init playwright@latest        # config, example test, browser download
+npx playwright install chromium   # browsers (add --with-deps in a fresh Linux CI image)
+```
+
+```
+playwright.config.ts      # projects, timeouts, reporters, baseURL, retries, workers
+src/fixtures.ts           # custom fixtures (page objects, logged-in state)
+src/pages/*.ts            # page objects
+tests/*.spec.ts           # tests, tagged @sanity / @regression
+test-data/*.json          # data for data-driven tests
+```
+
+Key config: `testDir`, `fullyParallel`, `retries`, `workers`, `timeout` (per test), `expect.timeout` (per assertion), `use.baseURL`, `use.trace`, `use.screenshot`, and `projects` (one per browser or device, for example `devices['Desktop Chrome']`, `devices['iPhone 14']`).
+
+### 8.4 Locators and Auto-Waiting
+
+Playwright **locators are lazy and re-evaluated on every action**, so there is no stale-element problem. Prefer user-facing locators over CSS/XPath:
+
+```ts
+page.getByRole('button', { name: 'Add to Cart' });   // accessibility role + name (preferred)
+page.getByLabel('Email');   page.getByPlaceholder('Search');
+page.getByText('Order confirmed');   page.getByTestId('checkout');   // data-testid by default
+page.locator('#input-email');                        // CSS still works; XPath via 'xpath=//...'
+page.locator('li').filter({ hasText: 'iMac' }).getByRole('button');   // chain and filter
+page.locator('.row').nth(2);   page.locator('.row').first();
+```
+
+Before an action such as `click()` or `fill()`, Playwright waits for the element to be **attached, visible, stable (not animating), enabled, and able to receive events (not covered)**. This replaces most of the explicit-wait code in Selenium. A locator that matches several elements throws in strict mode when you act on it, which catches ambiguous selectors early.
+
+**Assertions are web-first and retry** until the condition holds or the timeout expires:
+
+```ts
+await expect(page).toHaveTitle(/My Account/);
+await expect(page.locator('.alert')).toContainText('Warning');
+await expect(page.getByRole('listitem')).toHaveCount(3);
+await expect(button).toBeEnabled();
+```
+
+Always `await` these. Do **not** write `expect(await el.isVisible()).toBe(true)`, because that checks once with no retry. Use `expect.soft(...)` to record a failure and keep going, and `expect.poll(() => fetchStatus()).toBe('DONE')` to retry a non-DOM value.
+
+### 8.5 Interactions
+
+```ts
+await page.goto('index.php?route=account/login');          // relative to baseURL
+await locator.fill('text');   await locator.click();   await locator.dblclick();
+await locator.click({ button: 'right' });   await locator.hover();
+await locator.press('Enter');   await locator.selectOption('IN');   // native <select>
+await locator.check();   await locator.setInputFiles('report.pdf');   // file upload
+await source.dragTo(target);
+```
+
+- **Frames:** `page.frameLocator('#payment').getByLabel('Card number').fill('...')`. No `switchTo`, no switching back.
+- **Shadow DOM:** CSS and role locators **pierce open shadow roots automatically**; no special API.
+- **Dialogs (alerts):** register a handler **before** the action that opens it: `page.once('dialog', d => d.accept());`.
+- **New tab or popup:**
+
+```ts
+const [popup] = await Promise.all([
+  page.waitForEvent('popup'),
+  page.getByRole('link', { name: 'Help' }).click(),
+]);
+await popup.waitForLoadState();
+```
+
+- **Downloads:**
+
+```ts
+const [download] = await Promise.all([page.waitForEvent('download'), page.getByText('Export').click()]);
+await download.saveAs('out/report.csv');   // check download.suggestedFilename()
+```
+
+- **Scrolling:** `locator.scrollIntoViewIfNeeded()`, though actions scroll for you. **JavaScript:** `page.evaluate(() => ...)`.
+- **Screenshots:** `page.screenshot({ path, fullPage: true })`, `locator.screenshot()`, and `use.screenshot: 'only-on-failure'` in config.
+
+### 8.6 Fixtures and Page Objects
+
+**Fixtures** replace `@BeforeMethod`/`@AfterMethod` and `BaseTest`. A test declares what it needs and Playwright sets it up and tears it down, only for tests that use it:
+
+```ts
+type Fixtures = { loginPage: LoginPage; accountsPage: AccountsPage };
+
+export const test = base.extend<Fixtures>({
+  loginPage: async ({ page }, use) => {
+    const loginPage = new LoginPage(page);
+    await loginPage.goto();
+    await use(loginPage);            // test runs here; code after `use` is teardown
+  },
+});
+export { expect } from '@playwright/test';
+```
+
+```ts
+test('forgot password link exists @sanity', async ({ loginPage }) => {
+  await expect(loginPage.forgotPwdLink).toBeVisible();
+});
+```
+
+**Page objects** are still useful, and here they hold `Locator`s (not `By`) built in the constructor:
+
+```ts
+export class LoginPage {
+  readonly username: Locator;
+  constructor(readonly page: Page) { this.username = page.locator('#input-email'); }
+  async doLogin(user: string, pwd: string) { /* fill, fill, click */ }
+}
+```
+
+**Worker isolation replaces `ThreadLocal`:** each parallel worker is a separate process with its own `page`, so there is no shared static driver to leak.
+
+### 8.7 Tags, Data-Driven Tests, Test Control
+
+```ts
+test('title @sanity @regression', async ({ page }) => { /* ... */ });   // npx playwright test --grep @sanity
+test.describe('Search', () => {
+  for (const { term, count } of searchData) {                          // data-driven: loop over JSON
+    test(`search "${term}" returns ${count}`, async ({ page }) => { /* ... */ });
+  }
+});
+test.skip(!process.env.OPENCART_USERNAME, 'needs credentials');          // conditional skip
+test.fixme(); test.slow(); test.describe.configure({ mode: 'serial' }); // other controls
+```
+
+`--grep`/`--grep-invert` filter by tag, `--project=chromium` picks a browser, `--headed` shows it, `--debug` opens the inspector, `-g "title"` filters by name.
+
+### 8.8 API Testing and Network Control
+
+Playwright includes an HTTP client and can intercept browser traffic.
+
+```ts
+test('API + UI', async ({ request, page }) => {                  // `request` fixture = APIRequestContext
+  const res = await request.post('/api/users', { data: { name: 'A' } });
+  expect(res.ok()).toBeTruthy();
+  const id = (await res.json()).id;
+  await page.goto(`/users/${id}`);                               // set up state by API, verify in UI
+});
+
+await page.route('**/api/orders', route =>
+  route.fulfill({ status: 503, json: { error: 'down' } }));      // mock a failure
+await page.route('**/analytics/**', r => r.abort());             // block noise
+const resp = await page.waitForResponse('**/api/search*');       // wait for a real call
+```
+
+This is how you test error handling that is hard to trigger for real, and how you replace a slow third-party dependency.
+
+### 8.9 Authentication, Contexts and State
+
+- **Reuse a login:** log in once in a **setup project**, save `storageState` (cookies and local storage) to a file, and have other projects start from it. This is faster than logging in per test (but not suitable if tests must log in themselves, as with this repo's credential-locking demo site).
+- **Multiple users in one test:** `browser.newContext()` twice gives two isolated sessions, such as buyer and seller or two chat users.
+- **Emulation:** `devices['iPhone 14']`, `viewport`, `locale`, `timezoneId`, `geolocation`, `colorScheme` in `use` or per context.
+
+### 8.10 Parallelism, CI and Debugging
+
+- **Parallelism:** files run in parallel by default; `fullyParallel: true` also parallelises tests within a file. `workers` sets the count (fewer on CI). **Sharding** splits a suite across machines: `npx playwright test --shard=1/4`.
+- **Retries:** `retries: 2` on CI. A test that fails then passes is marked **flaky** in the report, which is more honest than hiding it.
+- **Trace viewer:** `trace: 'on-first-retry'` records DOM snapshots, actions, network and console for a failing run; open with `npx playwright show-trace trace.zip` or from the HTML report. This replaces much of the log-and-screenshot guesswork.
+- **Other debugging:** `npx playwright codegen <url>` records a test, `--ui` (UI mode) gives a watch/time-travel view, `PWDEBUG=1` / `--debug` opens the inspector, `page.pause()` stops mid-test.
+- **Reporting:** built-in `list`, `html` (open with `npx playwright show-report`), `junit`, `json`, or Allure through a plugin.
+- **CI:** use the official image (for example `mcr.microsoft.com/playwright:v1.49.0-jammy`) or `npx playwright install --with-deps`; set `forbidOnly: true` and run headless. See [section 5](#5-cicd-integration).
+
+### 8.11 Worked Example: Selenium/TestNG Framework Ported to Playwright
+
+The OpenCart UI framework (Java, Maven, TestNG, Selenium, Extent/Allure, Excel/CSV data) was ported to Playwright with TypeScript. The mapping:
+
+| Selenium/TestNG framework | Playwright version |
+|---|---|
+| `BaseTest` with `@BeforeMethod` / `@AfterMethod` | **Fixtures** (`loginPage`, `registerPage`, and a logged-in `accountsPage`) |
+| `DriverFactory` + `ThreadLocal<WebDriver>` | Not needed: a fresh `page` per test per worker |
+| `ElementUtil` with explicit waits | Removed: locators auto-wait and assertions retry |
+| TestNG groups (sanity, regression) | `@sanity` / `@regression` tags with `--grep` |
+| `@DataProvider` over Excel/CSV | JSON files looped over in the spec |
+| Extent / Allure reports | Built-in HTML report, screenshot on failure, trace on first retry |
+| Selenium Grid / remote | Playwright `projects` for Chromium and Firefox; sharding for scale |
+| `testng.xml` thread count | `workers` in `playwright.config.ts` |
+| Maven + Jenkins pipeline | `npm` scripts + a Jenkinsfile with separate sanity and regression stages and per-stage HTML reports |
+
+**Lessons that generalise**
+- The page-object layer ports almost one-to-one; what disappears is the infrastructure around the driver (factory, thread-local, wait helpers).
+- A fixture that logs in should **skip** before touching the site when credentials are missing, then **assert once** that login worked, so bad credentials fail with one clear message rather than in every test (and do not lock the account).
+- Tests that create real data on a shared site (registration) should be opt-in (`RUN_REGISTER=1`), not part of the default run.
+- Keep the old and new suites side by side until the new one is proven, then retire the old one.
+
+### 8.12 Playwright and AI
+
+Playwright suits AI-assisted testing because the accessibility tree and `getByRole` give a stable, semantic view of the page. Patterns: an LLM generating tests from a user story and a page snapshot, an agent driving the browser through the Playwright MCP server, or a self-healing helper that proposes a replacement locator from the current snapshot when one fails. Treat model output as a **proposal to review**, not an autonomous change. See the AI section for the broader integration questions.
+
+### 8.13 Question Index
+
+| Interview question | Covered in |
+|---|---|
+| Cypress vs Selenium JS execution | 8.2 |
+| Integrating an LLM with Selenium / Playwright | 8.12 (and the Selenium self-healing pattern in [1.8](#18-self-healing-locators)) |
+| Moving a Selenium suite to Playwright; framework design; parallelism; flaky tests; CI | 8.6, 8.10, 8.11 |
+| Waits, frames, windows, shadow DOM, downloads, dialogs (Playwright equivalents of the Selenium questions) | 8.4, 8.5 |
