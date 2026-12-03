@@ -1,6 +1,6 @@
 # SDET Framework Design
 
-> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, and framework design principles. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §12.
+> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, and framework design principles. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §12.
 
 ## Table of Contents
 1. [Test Strategy](#1-test-strategy)
@@ -10,7 +10,9 @@
 5. [Test Code Quality (SOLID in Automation)](#5-test-code-quality-solid-in-automation)
 6. [Microservices Testing Strategy](#6-microservices-testing-strategy)
 7. [Contract Testing with Pact](#7-contract-testing-with-pact)
-8. [Framework Design Principles (Lead SDET / Architect Level)](#8-framework-design-principles-lead-sdet--architect-level)
+8. [Test Environments and Test Data at Scale](#8-test-environments-and-test-data-at-scale)
+9. [Shift-Right: Testing in Production](#9-shift-right-testing-in-production)
+10. [Framework Design Principles (Lead SDET / Architect Level)](#10-framework-design-principles-lead-sdet--architect-level)
 
 ---
 
@@ -92,7 +94,7 @@ Keep it to a few pages. A strategy nobody reads does not change behavior.
 | Merge to main | Full API and integration suites, a UI smoke subset | Under about 30 minutes |
 | Nightly | Full UI regression, cross-browser, broader performance and security scans | Hours are acceptable |
 | Release | Contract `can-i-deploy`, smoke in the target environment, performance baseline | Minutes |
-| Production | Synthetic checks, monitoring, feature-flag and canary checks | Continuous |
+| Production | Synthetic checks, monitoring, feature-flag and canary checks (see [section 9](#9-shift-right-testing-in-production)) | Continuous |
 
 The times are guidelines. What matters is that **feedback speed matches how often the check runs**: the more often it runs, the faster it must be.
 
@@ -110,6 +112,8 @@ Automate when a check is **repeated often, stable, deterministic, high-risk and 
 ---
 
 ## 2. Test Data Management
+
+> Basics here. Environment-level strategies (snapshots, masking, synthetic data, janitor jobs) are in [section 8.5](#85-test-data-at-scale).
 - **Strategy:** Test data should be independent per test (not shared state that causes order-dependency).
 - **Approaches:**
   - DB fixtures / SQL scripts (`@Sql` annotation in Spring)
@@ -338,7 +342,176 @@ Contract tests **complement** the others. They let you drop most cross-service E
 
 ---
 
-## 8. Framework Design Principles (Lead SDET / Architect Level)
+## 8. Test Environments and Test Data at Scale
+
+### 8.1 Why Environments Are an Architecture Problem
+
+Most "flaky" tests at scale are really **environment problems**: a shared staging system where another team's deploy, a half-finished migration or leftover data changes your result. At architect level, environments are designed, owned and measured like any other product.
+
+| Environment | Purpose | Lifetime | Data |
+|---|---|---|---|
+| Local / CI container | Unit, component and contract tests | Minutes (per run) | Created by the test |
+| **Ephemeral (per pull request)** | Full-stack or service-level checks on one change | Hours to days, destroyed on merge | Seeded baseline plus test-created |
+| Shared integration / QA | Cross-team integration, exploratory testing | Permanent | Shared and long-lived (the main source of instability) |
+| Staging / pre-production | Release candidate checks, performance baseline | Permanent | Production-like, masked |
+| Production | Live traffic (see [section 9](#9-shift-right-testing-in-production)) | Permanent | Real |
+
+### 8.2 Ephemeral Environments
+
+- **What:** a full or partial copy of the system created automatically for a pull request or a test run, and destroyed afterwards.
+- **How:**
+  - **Docker Compose** for a few services on one machine or CI runner.
+  - **Kubernetes namespace per pull request**, deployed with Helm or Kustomize and, if you use GitOps, an Argo CD ApplicationSet pull-request generator.
+  - **Testcontainers** for dependencies of one service (see [section 3](#3-containerized-testing-with-testcontainers)).
+  - **Infrastructure as code** (Terraform, Pulumi) for cloud resources that cannot be containerized.
+- **Benefits:** no contention, a known clean state, and a failure maps to one change.
+- **Costs to manage:** cloud spend (set a time-to-live, auto-destroy on merge or close, scale idle services to zero), start-up time (cache images, deploy only changed services and use stable versions of the rest) and dependencies that cannot be copied (third-party systems, large datasets).
+- **Hybrid approach:** deploy only the services you changed and route the others to a shared, stable environment. This is cheaper than a full copy, but the shared part needs strict rules about what may change in it.
+
+### 8.3 Fixing a Shared Staging Environment
+
+If you cannot go fully ephemeral, reduce the damage:
+
+1. **Give it an owner** and a channel for outages. An environment nobody owns degrades.
+2. **Gate deploys:** a version reaches staging only after passing the earlier stages.
+3. **Health and readiness checks** before any test run, so a broken environment fails fast with a clear message and is not reported as a test failure.
+4. **Namespace test data** by run ID so parallel runs do not collide (see 8.5).
+5. **Track environment-caused failures** separately from product failures. If you cannot measure it, nobody funds the fix.
+6. **Prevent drift:** create environments from the same code (IaC and the same charts) as production, so configuration differences are visible in version control.
+
+### 8.4 Production Parity and Third-Party Dependencies
+
+Parity does not mean identical cost, but you need to know what differs. Check: software and configuration versions, feature flags, data volume and shape (a query that is fast on 1,000 rows may not be on 100 million), network topology and timeouts, and third-party behavior.
+
+| Dependency problem | Options |
+|---|---|
+| External supplier or payment provider has no usable test system | **Service virtualization**: WireMock, Mountebank or Hoverfly simulate the API, including delays, errors and rate limits |
+| Provider has a sandbox | Use it for a small set of end-to-end checks; it is usually slower and less stable than a virtual service, so do not run the whole suite against it |
+| You need realistic responses | **Record and replay** real responses, then verify the recorded stubs against the provider with contract tests so they do not go stale |
+| Failure behavior is untested | Inject faults in the virtual service (timeouts, 503, malformed payloads, slow responses) |
+
+The rule: **use virtual services for volume and failure cases, and a real sandbox for a thin confirmation layer.**
+
+### 8.5 Test Data at Scale
+
+| Strategy | How it works | Good for | Watch out for |
+|---|---|---|---|
+| **Create through the API or a factory** per test | The test builds exactly the data it needs and removes it afterwards | Most functional tests | Slow if setup is long; needs reliable cleanup |
+| **Seeded baseline** | A known dataset loaded at environment creation | Read-only reference data, performance baselines | Tests that modify baseline data break others |
+| **Database snapshot or clone** | Restore a snapshot, or copy a template database (in PostgreSQL, `CREATE DATABASE test_run_42 TEMPLATE baseline`) | Fast, isolated databases for parallel runs | Snapshot must be rebuilt when the schema changes |
+| **Synthetic generation** | Libraries such as Faker, or domain generators, create realistic but fake data | Large volumes, edge cases, privacy-safe data | Synthetic data can miss real-world oddities |
+| **Masked or anonymized production subset** | Copy a slice of production and remove or scramble personal data | Realistic shape and volume | Privacy law (GDPR and similar), incomplete masking, referential integrity after masking |
+| **Test-data service** | A shared internal API that hands out and reclaims data ("give me a customer with an expired card") | Many teams, complex data | A platform to build and own |
+
+Practices that apply to all of them:
+- **Make each test own its data.** No test relies on data another test created or left behind.
+- **Tag everything created with the test run ID**, so cleanup, debugging and duplicate detection can find it. A scheduled **janitor job** deletes tagged data older than a threshold, because cleanup in `@AfterEach` does not run if the process is killed.
+- **Make tests idempotent and independent of the clock.** Control time through an injectable clock or test helpers, because dates, expiry and time zones are a classic source of failures.
+- **Do not put real personal data in lower environments.** If you use production data, mask it in a pipeline you can audit.
+- **Keep data creation fast:** prefer API or direct database setup over driving the UI.
+- **Version the schema and seed data together** so a migration cannot silently invalidate fixtures.
+
+### 8.6 Metrics for Environments
+
+- Environment **availability** and time to recover.
+- **Failures caused by environment or data**, as a share of all failed runs.
+- **Time to create** an environment, and cost per environment per day.
+- **Queue time** waiting for a shared environment.
+
+### 8.7 Common Interview Questions
+
+- *Tests pass locally and fail in staging. Where do you look?* Compare configuration, versions, feature flags, data and third-party behavior; check whether another deploy or test run was active at the same time.
+- *How would you remove the shared-staging bottleneck for 20 teams?* Move to ephemeral environments per pull request, with a stable shared baseline for services a team did not change, a time-to-live and cost reporting.
+- *How do you handle a payment provider that has no test environment?* A virtual service for the broad suite (including failures), recorded responses verified by contract tests, and a thin sandbox layer if one exists.
+- *How do you make test data safe in parallel runs?* Per-test ownership, run-ID tagging, isolated or cloned databases, and a janitor job.
+- *Can you use production data in testing?* Only masked or synthetic, under privacy controls; never raw personal data in lower environments.
+
+---
+
+## 9. Shift-Right: Testing in Production
+
+### 9.1 What and Why
+
+**Shift-left** finds defects early, but no pre-production environment reproduces production traffic, data, scale and third-party behavior. **Shift-right** accepts that some failures can only be found in production, and makes them **cheap, small and quickly reversible** instead of trying to prevent every one. It complements shift-left and does not replace it.
+
+Ground rules: the production check must be **safe** (no real money, no real customer impact), **observable** (you can tell it failed) and **reversible** (you can turn it off in seconds).
+
+### 9.2 Techniques
+
+| Technique | What it does | Typical tooling |
+|---|---|---|
+| **Feature flags** | Deploy code switched off, then enable for staff, a small percentage, then everyone; instant rollback by switching off | LaunchDarkly, Unleash, Flagsmith, the OpenFeature standard |
+| **Dark launch / shadow traffic** | A new component receives a copy of real traffic but its responses are not returned to users; you compare results | Service mesh or proxy mirroring, custom comparison |
+| **Canary release** | Send a small share of traffic to the new version and **automatically compare** error rate and latency with the old version before widening | Argo Rollouts, Flagger, cloud load balancers |
+| **Blue-green** | Run old and new versions side by side and switch traffic at once; rollback is switching back | Load balancer, Kubernetes |
+| **A/B and experiments** | Compare variants on user behavior (a product measure, not a defect hunt) | Experimentation platforms |
+| **Synthetic monitoring** | Scripted user journeys or API checks run on a schedule against production | Playwright scripts run by a monitoring service or scheduler, k6 checks |
+| **Real user monitoring (RUM)** | Collects real page performance and errors from users' browsers | Browser SDKs, observability suites |
+| **Observability** | Logs, metrics and traces answer questions you did not predict | OpenTelemetry with a backend of your choice |
+| **Chaos engineering** | Deliberately injects failure to confirm resilience (see 9.6) | Chaos Mesh, Litmus, Gremlin, AWS Fault Injection Service |
+
+### 9.3 Feature Flags and Testing
+
+- **Test the default and the critical combinations,** not all of them. With *n* independent boolean flags there are 2ⁿ states, so you cannot test everything: test every flag on and off in isolation, the state you are about to release, and the combinations that interact.
+- Flags are **code paths in production**. Put flag state into logs and traces so you can tell which path a failing request took.
+- **Remove old flags.** A flag that has been on for everyone for months is dead code and a risk. Track flag age.
+- Tests should **set flags explicitly** (through the flag provider's test mode or an override), never depend on whatever the environment has set.
+- A kill switch needs a test: confirm that turning the flag off really restores the old behavior.
+
+### 9.4 Canary Analysis: What the Automation Decides
+
+A canary is only as good as its **pass or fail criteria**, written before release:
+
+- Compare **canary vs baseline** (not canary vs last week), on error rate, latency (p95 and p99) and one or two business metrics (for example checkout success rate).
+- Use **steps** (for example 1%, 5%, 25%, 100%) with a hold time at each step long enough to see enough traffic for statistical meaning. A 1% canary on a low-traffic service may take hours to give a signal.
+- **Abort and roll back automatically** when a threshold is breached.
+- Check **per segment** where it matters (region, device, tenant), because a defect affecting 3% of users can hide in an overall average.
+
+### 9.5 Synthetic Monitoring and Safe Production Testing
+
+- Run **a few critical journeys** (login, search, add to basket, the payment step up to the point of authorization) every minute or few minutes from several locations. Alert when they fail more than once, to avoid noise from one-off network errors.
+- **Reuse your automated tests** as synthetic checks where it is safe, but design for production: stable test accounts, no destructive actions and short runtime.
+- **Isolate test traffic:** use a dedicated test account or header, exclude it from business analytics, revenue reports and emails, and use a payment provider's test mode or a zero-amount authorization.
+- **Never run load tests or destructive tests against production** without an agreed window, limits and an abort switch.
+- **Clean up** anything a synthetic check creates.
+
+### 9.6 Chaos and Resilience Testing
+
+1. Define the **steady state** with a measurable signal (for example checkout success rate above 99.5%).
+2. Form a **hypothesis**: "if one payment-service pod dies, the steady state holds".
+3. Inject the failure with a **small blast radius** (one pod, one zone, a fraction of traffic) and a **stop condition**.
+4. Observe, and **fix** what you learn. The finding, not the experiment, is the value.
+5. Start in a pre-production environment, then move to production once the process is trusted.
+
+Common experiments: kill an instance, add latency or errors to a dependency, exhaust a connection pool, fail over a database, block a third-party API. These verify the timeouts, retries, circuit breakers and fallbacks that the lower test levels assumed.
+
+### 9.7 SLOs and What an SDET Contributes
+
+- An **SLI** is a measurement (for example the share of successful checkout requests); an **SLO** is the target for it (99.9% over 30 days); the **error budget** is the allowed failure (0.1%). When the budget is spent, risky releases pause in favor of reliability work.
+- The SDET's role: **choose and validate SLIs** that reflect user experience, write the synthetic journeys, define canary criteria, test the alerts (an alert that never fires in a drill is untrusted), and feed production findings back into pre-production tests.
+- **Production defects become tests.** Each incident should produce a test at the cheapest level that would have caught it.
+- Useful delivery metrics: **change failure rate** and **time to restore service**, which shift-right is designed to improve.
+
+### 9.8 Pitfalls
+
+- Using production as an excuse to skip pre-production testing.
+- Canary criteria written after the release, so the result is rationalized.
+- Synthetic checks that alert on every blip, which trains people to ignore them.
+- Test traffic mixed into real analytics or real orders.
+- Flags that are never cleaned up.
+- No tested rollback path.
+
+### 9.9 Common Interview Questions
+
+- *What is shift-right and how is it different from shift-left?* Shift-left prevents defects earlier. Shift-right limits the impact of the defects that escape, using flags, canaries, monitoring and fast rollback in production.
+- *How do you test a feature flag rollout?* Test on and off, the release state and interacting combinations; log flag state; set flags explicitly in tests; verify the kill switch; plan flag removal.
+- *Design a canary for a checkout change.* Step traffic up, compare canary to baseline on error rate, p95 latency and checkout success, segment by region, abort automatically on breach.
+- *How do you run tests in production safely?* Dedicated test accounts, no real money, excluded from analytics, non-destructive, observable, with an off switch and cleanup.
+- *What would you monitor for an AI chatbot in production?* Latency, error rate, refusal and fallback rate, user feedback and escalation to humans, sampled conversations scored by an evaluation pipeline (see [Automation Reference section 9](SDET_Automation_Reference.md#9-ai-and-llms-in-testing)).
+
+---
+
+## 10. Framework Design Principles (Lead SDET / Architect Level)
 - **Modularity:** Core module (driver, config, reporting) separate from test modules (UI, API, DB)
 - **Configuration hierarchy:** `default.properties` → `env-specific.properties` → system properties (CI) — later overrides earlier
 - **Reporting strategy:** Screenshots + logs + videos on failure; Allure/ExtentReports dashboard integrated with CI
