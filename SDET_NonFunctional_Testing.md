@@ -104,6 +104,10 @@ Check the response headers of key pages in one parameterized test:
 | `Content-Security-Policy` | Limit where scripts and resources can load from (reduces XSS impact) |
 | `X-Content-Type-Options: nosniff` | Stop MIME sniffing |
 | `Cookie` flags `Secure`, `HttpOnly`, `SameSite` | Protect session cookies |
+| `X-Frame-Options: DENY` or CSP `frame-ancestors` | Prevent clickjacking by blocking framing |
+| `Referrer-Policy` | Limit what URL information is sent to other sites |
+| `Permissions-Policy` | Disable browser features the app does not need (camera, geolocation) |
+| `Cache-Control: no-store` on sensitive pages | Keep personal data out of shared and browser caches |
 | CORS (`Access-Control-Allow-Origin`) | Must not be `*` for authenticated APIs |
 
 ```ts
@@ -154,13 +158,113 @@ A short threat-modeling session turns security into test cases. For each data fl
 - Test accounts get **least privilege** and never exist in production with real access.
 - Reports, screenshots, traces and HAR files can **contain tokens and personal data**; restrict who can open them and set retention.
 
-### 2.9 Common Interview Questions
+### 2.9 More Security Tests Worth Writing
+
+A scanner will not write these for you. Each one is small and belongs in the regular API or UI suite.
+
+**Authentication and session**
+
+```java
+@Test
+void accountIsThrottledAfterRepeatedFailures() {
+    for (int i = 0; i < 6; i++) {
+        given().body(creds("user-a", "wrong-" + i)).post("/login").then().statusCode(401);
+    }
+    given().body(creds("user-a", correctPassword())).post("/login")
+           .then().statusCode(anyOf(is(423), is(429)));               // locked or rate-limited
+}
+
+@Test
+void logoutInvalidatesTheToken() {
+    String token = auth.loginAs("user-a");
+    given().auth().oauth2(token).post("/logout").then().statusCode(204);
+    given().auth().oauth2(token).get("/orders").then().statusCode(401);   // not "still works"
+}
+```
+
+Also test: password change invalidates existing sessions, password reset links are single-use and expire, and the error message for a wrong user and a wrong password is identical (so accounts cannot be enumerated).
+
+**Injection and hostile input.** Send the same set of payloads to every input (query, body, header, path), and assert on *safe behavior*, not on a particular status:
+
+```java
+@ParameterizedTest
+@ValueSource(strings = {"' OR '1'='1", "\"; DROP TABLE users;--", "<script>alert(1)</script>",
+                        "${7*7}", "../../etc/passwd", "A".repeat(100_000)})
+void searchHandlesHostileInput(String payload) {
+    given().queryParam("q", payload)
+    .when().get("/search")
+    .then().statusCode(anyOf(is(200), is(400), is(413)))                 // never 500
+           .body(not(containsString("SQLException")))                    // no stack trace or SQL text
+           .body(not(containsString("<script>alert(1)</script>")));      // not reflected unescaped
+}
+```
+
+For SQL injection, also check that **data did not change** and that an injected delay (`'; WAITFOR DELAY ...`) does not make the response slower. Use a tool like Schemathesis to generate this kind of input from your OpenAPI file.
+
+**Rate limiting and resource abuse.** Call a login or expensive endpoint in a tight loop and assert the API returns `429` at some point, with a `Retry-After` header. Send a page-size of 1,000,000 and a very large body and expect a clean `400` or `413`.
+
+**SSRF.** For any endpoint that takes a URL (webhook, image import, link preview), send addresses the server must refuse: `http://localhost`, `http://127.0.0.1`, a private range such as `http://10.0.0.5`, the cloud metadata address `http://169.254.169.254/`, and a non-HTTP scheme such as `file:///etc/passwd`. Expect `400` for each, and check that a public URL that *redirects* to an internal one is also refused.
+
+**CSRF and cookies.** A state-changing request sent without the anti-CSRF token, or with a foreign `Origin`, must be rejected; session cookies carry `Secure`, `HttpOnly` and `SameSite`.
+
+**Business-logic abuse** (no scanner finds these):
+- Apply a single-use coupon twice, and **concurrently**: fire ten parallel redemptions and assert exactly one succeeds (a race condition).
+- Send a negative quantity, a zero price, or a client-supplied `price` field; the server must recompute from its own catalog.
+- Skip a step: call "confirm order" without "pay", or reuse an old checkout session.
+- Change an immutable field (`userId`, `role`, `isAdmin`) in an update body (**mass assignment**) and expect it to be ignored or rejected.
+
+### 2.10 Worked Example: Security Approach for a Payments API
+
+*Interview prompt: "Design the security-testing approach for a REST API that handles payments, from commit to production."* A structured answer:
+
+**1. Start from threats and obligations.** List the assets (card or token data, account balances, personal data), the actors (customer, merchant, support agent, attacker, partner system) and the obligations (PCI DSS scope, data-protection law, partner contracts). Run a STRIDE session ([2.7](#27-threat-modeling-for-test-design)) on the payment flow and turn every credible threat into a test or an accepted-risk entry.
+
+**2. Reduce scope first.** The cheapest card data to protect is data you never hold. Use the provider's **hosted fields or tokenization** so card numbers never reach your servers; tests then use the provider's **test card numbers**, never real ones. Assert that card-like numbers (a Luhn-valid 13 to 19 digit pattern) never appear in API responses, logs or test artifacts.
+
+**3. Layer the checks across the pipeline**
+
+| Stage | Checks |
+|---|---|
+| Pre-commit and pull request | Secrets scan; SAST (Semgrep/CodeQL) with rules for crypto and injection; dependency scan (SCA); unit tests of validation and authorization rules |
+| Build | Container image and IaC scan; SBOM; signed artifacts |
+| Test environment (against the provider sandbox) | Authorization matrix tests; the tests in [2.9](#29-more-security-tests-worth-writing); security header checks; authenticated ZAP API scan from the OpenAPI file |
+| Nightly | ZAP active scan on a disposable environment; fuzzing; re-run dependency scan |
+| Production | Alerting on authentication and fraud anomalies, scheduled external penetration tests |
+
+**4. Payment-specific tests**
+- **Idempotency:** repeat a `POST /payments` with the same idempotency key (and with network retries simulated) and assert exactly one charge.
+- **Amount and currency tampering:** the client cannot change the amount between "create" and "capture".
+- **Webhook authenticity:** a callback with a missing or invalid signature is rejected; replaying an old valid callback is rejected.
+- **Authorization:** one merchant cannot read or refund another merchant's payments; refunds above the captured amount are refused; refund and capture rights are separate roles.
+- **Transport and secrets:** TLS only, no secrets in URLs, rotated keys, and no credentials in test code.
+- **Auditability:** every payment state change writes an audit record, and a forbidden attempt raises an alert.
+
+**5. Evidence and cadence.** PCI DSS expects regular vulnerability scanning and penetration testing (check the current version and your assessor's requirements), so keep the scan reports, fix tracking and retest results as audit evidence, and agree a fix-time target per severity.
+
+**6. Measure it.** Time to fix by severity, open findings by age, percent of endpoints with an authorization-matrix entry, and escaped security defects. Report them next to the other quality metrics ([Quality Leadership 2](SDET_Quality_Leadership.md#2-quality-metrics)).
+
+### 2.11 Triaging a Scan with Hundreds of Findings
+
+A worked answer for "the scanner reports 300 findings":
+
+1. **Deduplicate.** Group by rule and location; 300 results are often 30 distinct issues repeated across pages or dependencies.
+2. **Classify each group:** true positive, false positive, or "true but not exploitable here" (for example a vulnerable library function your code never calls).
+3. **Rank by risk,** not by the scanner's label: how exploitable is it, is it internet-facing, is authentication needed, and what data or action does it expose? A medium finding on the payment endpoint can outrank a high one in an internal tool.
+4. **Decide per group:** fix now, schedule with an owner and date, accept the risk (written, with an expiry), or suppress as a false positive **with a reason and a review date**.
+5. **Set the gate for the future.** Baseline the accepted findings and fail the build only on **new** findings at agreed severities (for example new critical or high). A gate that fails on old noise gets switched off.
+6. **Re-scan,** because new vulnerabilities appear in dependencies after you ship, and track the trend, not just the count.
+
+### 2.12 Common Interview Questions
 
 - *How would you add security testing to a CI/CD pipeline?* Layered: secrets and dependency scanning early, SAST on pull requests, container scanning at build, authorization tests and a ZAP baseline on the test environment, deeper scans nightly, and production monitoring.
 - *SAST vs DAST?* SAST reads source code without running it (early, precise location, false positives). DAST attacks the running application (finds runtime and configuration issues, no source location).
 - *What is IDOR and how do you test it?* Accessing another user's object by changing an identifier. Create data as user B, request it as user A, expect 403 or 404 and no data.
 - *Scanner reports hundreds of findings. What do you do?* Triage by severity and exploitability, deduplicate, mark confirmed false positives with a reason, fix or accept the rest with an owner and date, and gate only on agreed severities.
 - *What can a scanner not find?* Business-logic flaws and many authorization problems, which need purpose-written tests.
+- *Which headers would you assert?* HSTS, CSP, `X-Content-Type-Options`, framing protection (`X-Frame-Options` or `frame-ancestors`), `Referrer-Policy`, secure cookie flags, and a CORS policy that is not `*` for authenticated APIs ([2.4](#24-browser-side-and-header-checks)).
+- *How do you test for business-logic flaws?* Write tests for abuse cases: double redemption (including concurrent), negative or tampered amounts, skipped workflow steps, and mass assignment ([2.9](#29-more-security-tests-worth-writing)).
+- *Design security testing for a payments API.* Threat-model first, cut scope with tokenization, layer the checks across the pipeline, add payment-specific tests (idempotency, tampering, webhook signatures, authorization), and keep audit evidence ([2.10](#210-worked-example-security-approach-for-a-payments-api)).
+- *How do you stop an unreliable security gate being ignored?* Baseline known findings and fail only on new ones at agreed severities ([2.11](#211-triaging-a-scan-with-hundreds-of-findings)).
 
 ---
 
