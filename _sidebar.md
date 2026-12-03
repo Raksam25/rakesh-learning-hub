@@ -11,6 +11,7 @@
   - [SDET Framework Design](SDET_Framework_Design.md)
   - [SDET Non-Functional Testing](SDET_NonFunctional_Testing.md)
   - [SDET Quality Leadership](SDET_Quality_Leadership.md)
+  - [SDET Domain Playbook](SDET_Domain_Playbook.md)
   - [JavaScript Reference](JavaScript_Reference.md)
   - [SDET Interview Questions](SDET_Interview_Questions.md)
 
