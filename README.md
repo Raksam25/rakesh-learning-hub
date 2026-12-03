@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 11,000 lines across seven documents, each with its own table of
+Roughly 11,800 lines across ten documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -29,14 +29,17 @@ that actually comes up in test-automation roles, then
 
 ### Java
 
-The four Java documents overlap on topics but differ in what they're *for* —
+The Java and SDET documents overlap on topics but differ in what they're *for* —
 pick by the job you're doing, not the subject:
 
 | File | What it's for | Size |
 |---|---|---|
 | [`Java_Complete_Reference.md`](Java_Complete_Reference.md) | **Learn / revise the concept.** Prose explanations with worked code: JVM memory model, OOP, collections, concurrency, Java 8–21 features, design patterns, Spring Boot, plus cheat-sheet tables. | 2.6k lines, 7 sections |
-| [`Java_DSA_Practice_Questions.md`](Java_DSA_Practice_Questions.md) | **Drill problem-solving.** ~800 practice problems grouped by topic, from loops and digit manipulation to trees, graphs and DP, each with constraints, a worked example and a "key pointer" where there's a non-obvious trick. | 2.8k lines, 29 topics |
-| [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests. | 1.6k lines, 12 sections |
+| [`Java_DSA_Practice_Questions.md`](Java_DSA_Practice_Questions.md) | **Drill problem-solving.** ~800 practice problems grouped by topic, from loops and digit manipulation to trees, graphs and DP, each with constraints, a worked example and a "key pointer" where there's a non-obvious trick. | 2.4k lines, 24 topics |
+| [`Java_Concept_Questions.md`](Java_Concept_Questions.md) | **Drill the concepts.** Question-style practice on the JVM, exceptions, design patterns and Spring Boot, plus brain teasers (split out of the DSA bank). | 450 lines, 5 topics |
+| [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests. | 1.4k lines, 12 sections |
+| [`SDET_Automation_Reference.md`](SDET_Automation_Reference.md) | **Tool-level automation.** BDD, REST Assured, CI/CD, grid and performance testing. *In progress*: being expanded to Selenium, SQL, JMeter, Playwright and AI in testing. | 90 lines, 5 sections |
+| [`SDET_Framework_Design.md`](SDET_Framework_Design.md) | **Lead SDET / architect level.** Test strategy, test data, Testcontainers, observability, test code quality, framework design principles. | 110 lines, 7 sections |
 | [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~450 questions sorted Easy → Hard → Hardest across Java, Selenium, REST Assured, SQL, BDD, JMeter and framework design. Mostly unanswered on purpose — answer them from the documents above — closing with worked framework-design scenarios. | 821 lines, 3 tiers |
 
 ### AI-assisted development
@@ -77,7 +80,7 @@ script.
 | File | Purpose |
 |---|---|
 | `index.html` | Docsify bootstrap: theme, search, copy-code, pagination, syntax highlighting, and a custom heading-anchor fix (see below). |
-| `_sidebar.md` | The left-hand nav — grouped links to all 7 docs. |
+| `_sidebar.md` | The left-hand nav — grouped links to all 10 docs. |
 | `.nojekyll` | Tells GitHub Pages not to run Jekyll over the repo, so files starting with `_` or `.` (like `_sidebar.md`) are served untouched. |
 
 **To publish (one-time setup):** Settings → Pages → Source: *Deploy from a

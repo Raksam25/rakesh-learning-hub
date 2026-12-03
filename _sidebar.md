@@ -3,7 +3,12 @@
 - **Java**
   - [Java — Complete Reference](Java_Complete_Reference.md)
   - [Java / DSA Practice Questions](Java_DSA_Practice_Questions.md)
+  - [Java Concept Questions](Java_Concept_Questions.md)
+
+- **SDET**
   - [SDET Java Reference](SDET_Java_Reference.md)
+  - [SDET Automation Reference](SDET_Automation_Reference.md)
+  - [SDET Framework Design](SDET_Framework_Design.md)
   - [SDET Interview Questions](SDET_Interview_Questions.md)
 
 - **AI-assisted development**
