@@ -40,7 +40,7 @@ A **test strategy** answers *what we test, at which level, with which tools, and
 | Contract | Two services agree on the interface between them (see [section 7](#7-contract-testing-with-pact)) | Seconds | Both teams |
 | Integration | Real infrastructure works together (DB, queue, cache) | Seconds to minutes | SDETs |
 | End-to-end | A critical user journey works across the whole system | Minutes | SDETs |
-| Non-functional | Performance, security, accessibility, resilience | Varies | SDETs and specialists |
+| Non-functional | Performance, security, accessibility, resilience (see [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md)) | Varies | SDETs and specialists |
 
 ### 1.2 Risk-Based Testing
 
