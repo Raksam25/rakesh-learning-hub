@@ -393,6 +393,8 @@ Patterns visible in traces:
 | **Logistics** ([guide](SDET_Domain_Logistics.md)) | Event lag and out-of-order rate; inventory accuracy variance; ETA error; exception rate |
 | **SaaS** ([guide](SDET_Domain_SaaS.md)) | **Per-tenant** error rate and latency (noisy neighbours); usage-metering lag; SSO failure rate |
 | **Gaming and media** ([guide](SDET_Domain_Gaming_Media.md)) | Server tick time, matchmaking wait, crash-free sessions; playback start time and rebuffering ratio |
+| **Government** ([guide](SDET_Domain_Government.md)) | Journey completion rate; accessibility regressions; decision-time (SLA) breaches; queue depth at deadlines; batch success and reconciliation gaps |
+| **Automotive and IoT** ([guide](SDET_Domain_Automotive_IoT.md)) | Fleet connectivity rate; update success and rollback rates; message lag and duplicate rate; watchdog-reset and crash rate; reconnect rate after an outage |
 
 ---
 

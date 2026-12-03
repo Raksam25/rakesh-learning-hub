@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 19,400 lines across 26 documents, each with its own table of
+Roughly 20,500 lines across 29 documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -47,7 +47,7 @@ pick by the job you're doing, not the subject:
 | [`SDET_Quality_Leadership.md`](SDET_Quality_Leadership.md) | **Lead / architect / principal leadership.** Role scope, quality metrics (DORA, escape rate, flake rate, mutation score), tool selection and build vs buy, maturity model and roadmap, team models, mentoring and hiring, stakeholder communication, test debt and migrations, and 20 model answers to leadership questions. | 552 lines, 9 sections |
 | [`JavaScript_Reference.md`](JavaScript_Reference.md) | **JavaScript for SDETs.** Scope, `this`, closures, prototypes, async/await and the event loop, JavaScript in Selenium/Playwright/Cypress, and TypeScript essentials. | 380 lines, 7 sections |
 | [`SDET_Python_Reference.md`](SDET_Python_Reference.md) | **Python and TypeScript examples.** The Java-to-Python-to-TypeScript tool map, pytest (fixtures, parametrize, xdist), API and UI tests, mocking and containers, Hypothesis, domain examples (money, state machines, idempotency) and CI. Model answers included. | 711 lines, 11 sections |
-| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~560 questions sorted Easy → Hard → Hardest across Java, Selenium, Playwright, REST Assured, SQL, BDD, JMeter, CI/CD, test strategy, contract testing, non-functional testing, leadership and framework design. Mostly unanswered on purpose: every group opens with a **Study from** line linking to the section that answers it, and the file closes with worked framework-design scenarios. | 1.2k lines, 3 tiers, 52 groups |
+| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~575 questions sorted Easy → Hard → Hardest across Java, Selenium, Playwright, REST Assured, SQL, BDD, JMeter, CI/CD, test strategy, contract testing, non-functional testing, leadership and framework design. Mostly unanswered on purpose: every group opens with a **Study from** line linking to the section that answers it, and the file closes with worked framework-design scenarios. | 1.2k lines, 3 tiers, 53 groups |
 
 ### Domain testing
 
@@ -66,6 +66,8 @@ How to test inside a specific industry. Each guide has the same shape, so they c
 | [`SDET_Domain_Logistics.md`](SDET_Domain_Logistics.md) | Logistics: inventory conservation, tracking events, EDI, route optimizer property tests, devices and labels. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, model answers. | 154 lines, 8 sections |
 | [`SDET_Domain_SaaS.md`](SDET_Domain_SaaS.md) | SaaS and B2B: tenant isolation, SSO and SCIM, entitlements and metering, migrations, data lifecycle. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, model answers. | 174 lines, 8 sections |
 | [`SDET_Domain_Gaming_Media.md`](SDET_Domain_Gaming_Media.md) | Gaming and media: netcode and anti-cheat, virtual economy, IAP, device performance, streaming QoE and DRM. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, model answers. | 176 lines, 8 sections |
+| [`SDET_Domain_Government.md`](SDET_Domain_Government.md) | Government and public sector: eligibility rules with effective dates, accessibility, citizen identity, legacy batch, deadline peaks, audit. Vocabulary, lifecycle, risks, scenarios, strategy, examples, model answers. | 186 lines, 8 sections |
+| [`SDET_Domain_Automotive_IoT.md`](SDET_Domain_Automotive_IoT.md) | Automotive, IoT and embedded: MIL/SIL/HIL, safety evidence, over-the-air updates, connectivity, fleet simulation, device security. Vocabulary, lifecycle, risks, scenarios, strategy, examples, model answers. | 188 lines, 8 sections |
 
 ### AI-assisted development
 
@@ -105,7 +107,7 @@ script.
 | File | Purpose |
 |---|---|
 | `index.html` | Docsify bootstrap: theme, search, copy-code, pagination, syntax highlighting, and a custom heading-anchor fix (see below). |
-| `_sidebar.md` | The left-hand nav — grouped links to all 26 docs. |
+| `_sidebar.md` | The left-hand nav — grouped links to all 29 docs. |
 | `.nojekyll` | Tells GitHub Pages not to run Jekyll over the repo, so files starting with `_` or `.` (like `_sidebar.md`) are served untouched. |
 
 **To publish (one-time setup):** Settings → Pages → Source: *Deploy from a

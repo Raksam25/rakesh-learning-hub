@@ -1,6 +1,6 @@
 # SDET Interview Questions — Sorted by Difficulty
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-04.*
 > Ordered: Easy → Hard → Hardest. Each group starts with a **Study from** line linking to where the answers are explained.  
 > Covers: Core Java · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
 
@@ -62,6 +62,7 @@
   - [3.14 Non-Functional Design Scenarios — Hardest](#314-non-functional-design-scenarios--hardest)
   - [3.15 Quality Metrics, Leadership & Organization — Hardest](#315-quality-metrics-leadership--organization--hardest)
   - [3.16 Playwright & Framework Migration — Hardest](#316-playwright--framework-migration--hardest)
+  - [3.17 Industry Domain Scenarios — Hardest](#317-industry-domain-scenarios--hardest)
 
 ---
 
@@ -1155,6 +1156,29 @@
 174. Design a Playwright fixture architecture for 20 teams that share authentication, test data and reporting.
 175. How do you prove after the migration that coverage and defect detection did not drop?
 176. How do you decide not to migrate?
+
+---
+
+## 3.17 Industry Domain Scenarios — Hardest
+
+> **Study from:** [Domain Playbook 1 How to Approach an Unfamiliar Domain](SDET_Domain_Playbook.md#1-how-to-approach-an-unfamiliar-domain) · [Domain Playbook 3 Cross-Domain Themes](SDET_Domain_Playbook.md#3-cross-domain-themes) · [Travel guide](SDET_Domain_Travel.md) · [Fintech guide](SDET_Domain_Fintech.md) · [Banking guide](SDET_Domain_Banking.md) · [E-commerce guide](SDET_Domain_Ecommerce.md) · [Telecom guide](SDET_Domain_Telecom.md) · [Healthcare guide](SDET_Domain_Healthcare.md) · [Insurance guide](SDET_Domain_Insurance.md) · [Logistics guide](SDET_Domain_Logistics.md) · [SaaS guide](SDET_Domain_SaaS.md) · [Gaming and Media guide](SDET_Domain_Gaming_Media.md) · [Government guide](SDET_Domain_Government.md) · [Automotive and IoT guide](SDET_Domain_Automotive_IoT.md)
+
+177. You join a company in a domain you have never worked in. How do you build a test strategy in your first 30 days?
+178. A flight booking depends on four suppliers with unreliable sandboxes. Design the test approach.
+179. A customer was charged once but the booking shows unpaid. Walk through the investigation and the test that would have caught it.
+180. Design the tests that guarantee a customer is never charged twice, including webhook duplicates and timeouts.
+181. How would you test interest calculation and end-of-day batch processing in a bank, and make time controllable?
+182. Design the test strategy for a core-banking or policy-platform migration that includes a parallel run.
+183. How do you prevent overselling and wrong promotion totals in a retail platform before Black Friday?
+184. Design the test approach for a telecom billing run, including duplicate mediation records and late usage.
+185. How would you test patient matching and clinical decision support, and what evidence do auditors need?
+186. How do you test claims and premium logic when behaviour depends on the policy effective date, the transaction date and the date of loss?
+187. How do you test route optimization and shipment tracking events that arrive late or twice?
+188. Design tenant-isolation tests for a multi-tenant SaaS product, including SSO provisioning and entitlements.
+189. How do you test a multiplayer game's economy and anti-cheat, and a streaming platform's playback quality?
+190. How do you test an eligibility rules engine that must change on a fixed legal date, and keep the service accessible?
+191. Design the test approach for an over-the-air update mechanism on a fleet of devices.
+192. Compare the dominant risks of travel, payments, banking and healthcare, and explain how your test strategy differs for each.
 
 ---
 

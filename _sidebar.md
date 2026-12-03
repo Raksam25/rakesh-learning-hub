@@ -28,6 +28,8 @@
   - [Logistics and Supply Chain](SDET_Domain_Logistics.md)
   - [SaaS and Enterprise B2B](SDET_Domain_SaaS.md)
   - [Gaming and Media](SDET_Domain_Gaming_Media.md)
+  - [Government and Public Sector](SDET_Domain_Government.md)
+  - [Automotive, IoT and Embedded](SDET_Domain_Automotive_IoT.md)
 
 - **AI-assisted development**
   - [Claude Code Guide](Claude_Code_Guide.md)

@@ -41,6 +41,8 @@ Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenar
 | **Logistics and Supply Chain** | [`SDET_Domain_Logistics.md`](SDET_Domain_Logistics.md) | Inventory conservation, tracking events, EDI, route optimization, and devices and labels. |
 | **SaaS and Enterprise B2B** | [`SDET_Domain_SaaS.md`](SDET_Domain_SaaS.md) | Tenant isolation, SSO and SCIM, entitlements and metering, migrations and the data lifecycle. |
 | **Gaming and Media** | [`SDET_Domain_Gaming_Media.md`](SDET_Domain_Gaming_Media.md) | Netcode and anti-cheat, virtual economy, in-app purchases, matchmaking, device performance, and streaming QoE and DRM. |
+| **Government and Public Sector** | [`SDET_Domain_Government.md`](SDET_Domain_Government.md) | Eligibility rules with effective dates, accessibility, citizen identity, legacy batch, deadline peaks and audit. |
+| **Automotive, IoT and Embedded** | [`SDET_Domain_Automotive_IoT.md`](SDET_Domain_Automotive_IoT.md) | MIL/SIL/HIL levels, safety evidence, over-the-air updates, unreliable connectivity, fleet simulation and device security. |
 
 **Where to start:** travel, then fintech and payments, then banking (the most reusable skills: idempotency, reconciliation, money correctness, state machines and time). E-commerce and telecom come next; the rest depend on the roles you target.
 
@@ -61,20 +63,20 @@ Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenar
 
 ### Additional domains
 
-| Theme | Logistics | SaaS / B2B | Gaming and media |
-|---|---|---|---|
-| **Money correctness** | Rates, duties, invoices, carrier charges | Metering, proration, plan prices | IAP, virtual currency, ad revenue |
-| **Idempotency** | Duplicate events, duplicate EDI messages | Duplicate usage events, webhook retries | Duplicate purchase credit, duplicate reward claim |
-| **State machines** | Shipment, order, return | Tenant, subscription, user | Match, session, purchase, playback |
-| **Third-party systems** | Carriers, customs, trading partners | IdPs, integrations, payment providers | Platform stores, CDN, DRM, ad servers |
-| **Async and eventual consistency** | Tracking events, inventory sync | Usage pipelines, search indexing | Telemetry, cloud saves, leaderboards |
-| **Time** | Delivery windows, time zones, cut-offs | Billing periods, trials, token expiry | Tick rate, latency, live events |
-| **Compliance** | Customs, dangerous goods, driver hours | SOC 2, GDPR, residency | Age ratings, minors' privacy, licensing regions |
-| **Reconciliation** | Stock vs physical, invoices vs shipments | Usage vs invoice | Items and currency vs sources and sinks |
-| **Test environment pain** | Real warehouses and devices | Production-sized tenants | Devices, networks, player populations |
-| **Peak load** | Holiday season | Month-end, big-tenant imports | Launch, events, new releases |
+| Theme | Logistics | SaaS / B2B | Gaming and media | Government | Automotive and IoT |
+|---|---|---|---|---|---|
+| **Money correctness** | Rates, duties, invoices, carrier charges | Metering, proration, plan prices | IAP, virtual currency, ad revenue | Benefit amounts, overpayments, tax | Usage billing, charging sessions, subscriptions |
+| **Idempotency** | Duplicate events, duplicate EDI messages | Duplicate usage events, webhook retries | Duplicate purchase credit, duplicate reward claim | Payment on a batch rerun, duplicate applications | Duplicate messages and commands |
+| **State machines** | Shipment, order, return | Tenant, subscription, user | Match, session, purchase, playback | Application, case, appeal | Device lifecycle, update state, ECU modes |
+| **Third-party systems** | Carriers, customs, trading partners | IdPs, integrations, payment providers | Platform stores, CDN, DRM, ad servers | Other agencies, legacy mainframes | Supplier ECUs, cloud IoT platform, mobile networks |
+| **Async and eventual consistency** | Tracking events, inventory sync | Usage pipelines, search indexing | Telemetry, cloud saves, leaderboards | Overnight batch, data-matching replies | Offline buffering, device shadow sync |
+| **Time** | Delivery windows, time zones, cut-offs | Billing periods, trials, token expiry | Tick rate, latency, live events | Effective-dated law, statutory deadlines | Clock drift, real-time deadlines, certificate validity |
+| **Compliance** | Customs, dangerous goods, driver hours | SOC 2, GDPR, residency | Age ratings, minors' privacy, licensing regions | WCAG, privacy, records retention, accreditation | ISO 26262, R155 and R156, ISO/SAE 21434 |
+| **Reconciliation** | Stock vs physical, invoices vs shipments | Usage vs invoice | Items and currency vs sources and sinks | Payments vs the finance system | Fleet inventory vs device reports |
+| **Test environment pain** | Real warehouses and devices | Production-sized tenants | Devices, networks, player populations | Accredited or air-gapped environments | Scarce benches and hardware |
+| **Peak load** | Holiday season | Month-end, big-tenant imports | Launch, events, new releases | Filing deadlines, emergencies | Reconnect storms, release-day updates |
 
-**What transfers directly:** your travel experience with idempotency, reconciliation, refunds, supplier unreliability and state machines is the same skill set fintech and banking ask for. Use travel examples when answering fintech or banking questions and name the parallel explicitly. E-commerce is the closest relative of travel (carts, inventory, promotions, partial refunds), and telecom is the closest relative of banking (rating and billing over time, batch, reconciliation). Insurance shares the dated, long-lived contract logic of banking, and healthcare shares its audit and privacy obligations; healthcare is the one domain where the top risk is physical safety. Logistics resembles travel and telecom (event streams, third-party carriers, reconciliation), SaaS is the home of tenant isolation and entitlements, and gaming adds real-time behaviour and economies that players actively try to break.
+**What transfers directly:** your travel experience with idempotency, reconciliation, refunds, supplier unreliability and state machines is the same skill set fintech and banking ask for. Use travel examples when answering fintech or banking questions and name the parallel explicitly. E-commerce is the closest relative of travel (carts, inventory, promotions, partial refunds), and telecom is the closest relative of banking (rating and billing over time, batch, reconciliation). Insurance shares the dated, long-lived contract logic of banking, and healthcare shares its audit and privacy obligations; healthcare is the one domain where the top risk is physical safety. Government work shares the effective-dated rules of insurance and the audit and privacy duties of healthcare, with accessibility as a legal duty. Automotive and IoT adds hardware, real-time limits and over-the-air updates, where a bad release can brick a fleet. Logistics resembles travel and telecom (event streams, third-party carriers, reconciliation), SaaS is the home of tenant isolation and entitlements, and gaming adds real-time behaviour and economies that players actively try to break.
 
 ## 4. General Interview Questions
 
