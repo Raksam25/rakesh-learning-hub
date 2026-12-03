@@ -3,7 +3,7 @@
 > The JavaScript (and a little TypeScript) an SDET needs: language fundamentals, asynchronous code, and how JavaScript is
 > used in test automation. Answers the JavaScript questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md)
 > (Easy 1.11 and Hard 2.9). It is also the language background for the Playwright section of
-> [SDET_Automation_Reference.md](SDET_Automation_Reference.md#8-playwright-typescript).
+> [SDET_Automation_Reference.md](SDET_Automation_Reference.md#2-playwright-typescript).
 
 ## Table of Contents
 1. [Variables, Scope and Hoisting](#1-variables-scope-and-hoisting)
@@ -337,7 +337,7 @@ await page.waitForLoadState('domcontentloaded');                        // page-
 await locator.scrollIntoViewIfNeeded();                                 // usually done for you
 ```
 
-**Cypress vs Selenium JavaScript execution:** Selenium sends commands from **outside** the browser (separate process, WebDriver protocol), so page JavaScript is reached through `executeScript`. Cypress runs the test code **inside the browser, next to the app**, with direct access to the page's `window` and DOM, at the cost of being JavaScript-only and having a single-tab model. Playwright runs outside the browser like Selenium, over a faster, richer connection, and uses `evaluate` to run code in the page. See the comparison table in [Automation Reference 8.2](SDET_Automation_Reference.md#82-selenium-vs-playwright-vs-cypress).
+**Cypress vs Selenium JavaScript execution:** Selenium sends commands from **outside** the browser (separate process, WebDriver protocol), so page JavaScript is reached through `executeScript`. Cypress runs the test code **inside the browser, next to the app**, with direct access to the page's `window` and DOM, at the cost of being JavaScript-only and having a single-tab model. Playwright runs outside the browser like Selenium, over a faster, richer connection, and uses `evaluate` to run code in the page. See the comparison table in [Automation Reference 2.2](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress).
 
 ---
 
