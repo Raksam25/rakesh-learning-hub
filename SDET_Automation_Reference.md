@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium, SQL, API testing, Playwright and JMeter are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover BDD, CI/CD and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation topics. **Work in progress:** Selenium, SQL, BDD, API testing, Playwright and JMeter are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover CI/CD and AI in testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -600,22 +600,256 @@ Assert that the prompt matches what the UI sent, the response is stored, and the
 ---
 
 ## 3. BDD with Cucumber / Gherkin
-```gherkin
-Feature: User Login
-  Scenario Outline: Valid login redirects to dashboard
-    Given I am on the login page
-    When I login with "<username>" and "<password>"
-    Then I should see the "<page>" page
 
-    Examples:
-      | username         | password  | page      |
+> Behaviour-Driven Development with Cucumber-JVM (Java, TestNG or JUnit 5). Answers the BDD and hybrid-framework
+> questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) (Easy 1.13, Hard 2.11, Hardest 3.9). UI, API and
+> DB steps reuse the work in [section 1](#1-selenium-webdriver-java), [section 4](#4-api-testing--rest-assured) and
+> [section 2](#2-sql-and-database-testing).
+
+### 3.1 What BDD Is
+
+**BDD** is a collaboration practice: product, development and QA agree on behaviour **in examples, written in plain language**, before and during development. The examples then become executable tests. The tool (Cucumber) is secondary; the value is the shared understanding. Teams that adopt Cucumber only as "a different syntax for UI tests" get its cost without its benefit.
+
+| | TDD | BDD |
+|---|---|---|
+| Focus | Correctness of a unit of code | Behaviour the business cares about |
+| Written by | Developers | Product, developers and testers together (the "three amigos") |
+| Language | Code (JUnit, TestNG) | Business-readable Gherkin |
+| Level | Unit | Feature / acceptance, often through the API or UI |
+| Question | "Does this method work?" | "Does the system do what the user needs?" |
+
+**Advantages:** living documentation that cannot drift (it runs), a shared vocabulary, non-programmers can review scenarios, requirements ambiguity surfaces early, and reuse of steps across scenarios.
+**Costs and risks:** an extra layer to maintain, slower than plain tests, brittle if scenarios describe UI clicks, and wasted if the business never reads them. Use it where the readers exist; otherwise plain TestNG or JUnit is simpler.
+
+### 3.2 Gherkin
+
+Gherkin files (`.feature`) use a small set of keywords:
+
+| Keyword | Purpose |
+|---|---|
+| `Feature` | Names the capability, with an optional description |
+| `Background` | Steps run before **every** scenario in the file |
+| `Scenario` | One example of behaviour |
+| `Scenario Outline` + `Examples` | One template run once per data row |
+| `Given` | **Context**: the state before the action |
+| `When` | The **action** or event |
+| `Then` | The **observable outcome** to verify |
+| `And` / `But` | Continue the previous step type |
+| `@tag` | Labels for filtering |
+
+```gherkin
+@regression
+Feature: User login
+
+  Background:
+    Given I am on the login page
+
+  @smoke
+  Scenario: Valid user reaches the dashboard
+    When I log in as "admin@test.com" with password "Admin@123"
+    Then I should see the "Dashboard" page
+
+  Scenario Outline: Login outcome by role
+    When I log in as "<username>" with password "<password>"
+    Then I should see the "<result>" page
+
+    Examples: valid users
+      | username         | password  | result    |
       | admin@test.com   | Admin@123 | Dashboard |
       | user@test.com    | User@123  | Home      |
+
+    Examples: rejected
+      | username         | password | result |
+      | user@test.com    | wrong    | Login  |
+      | locked@test.com  | Any@123  | Locked |
 ```
-- Step definitions in Java using `@Given`, `@When`, `@Then`
-- Page Object pattern integrates naturally with Cucumber steps
-- Hooks: `@Before`, `@After` per scenario for setup/teardown
-- Tags: `@smoke`, `@regression`, `@P0` for selective execution
+
+- **Data table** (a table under a step) passes structured data to one step:
+
+```gherkin
+Given the cart contains:
+  | product   | qty |
+  | MacBook   | 1   |
+  | iPhone    | 2   |
+```
+
+- **Doc string** (`"""`) passes a multi-line block such as a JSON payload.
+- **Write declaratively.** Prefer `When I log in as an admin` to `When I click #user, type "x", click #pass...`. Imperative UI-level steps make scenarios long, brittle and unreadable to the business. Keep each scenario to one behaviour and a handful of steps.
+
+### 3.3 Step Definitions (Java)
+
+```java
+public class LoginSteps {
+    private final TestContext ctx;                        // injected per scenario (see 3.5)
+    public LoginSteps(TestContext ctx) { this.ctx = ctx; }
+
+    @Given("I am on the login page")
+    public void onLoginPage() { ctx.loginPage().open(); }
+
+    @When("I log in as {string} with password {string}")   // Cucumber expressions: {string}, {int}, {word}
+    public void login(String user, String pwd) { ctx.setHome(ctx.loginPage().loginAs(user, pwd)); }
+
+    @Then("I should see the {string} page")
+    public void seePage(String title) { assertEquals(ctx.currentPage().title(), title); }
+}
+```
+
+- Steps are matched to Gherkin text by **Cucumber expressions** or regular expressions. A step definition is **global**: any feature file can use it, so one definition is reused wherever the same wording appears.
+- **Reuse:** keep wording consistent (a glossary helps), parameterise (`{string}`, `{int}`) instead of copying near-duplicate steps, and group steps by domain (`LoginSteps`, `CartSteps`), not by feature file. Ambiguous matches (two definitions for one step) fail the run, which is a useful guard.
+- Steps should **delegate to page objects and API clients**; the Page Object pattern fits naturally. No locators or raw HTTP in step classes.
+
+### 3.4 Hooks, Tags and Running
+
+| Hook | Runs |
+|---|---|
+| `@Before` / `@After` | Around each **scenario** |
+| `@BeforeStep` / `@AfterStep` | Around each **step** (for example, a screenshot after every step) |
+| `@BeforeAll` / `@AfterAll` | Once per run (Cucumber 7+, static) |
+
+```java
+public class Hooks {
+    private final TestContext ctx;
+    public Hooks(TestContext ctx) { this.ctx = ctx; }
+
+    @Before(order = 0)                       // lower order runs first for @Before
+    public void start() { ctx.startDriver(); }
+
+    @Before(value = "@api", order = 1)       // only for scenarios tagged @api
+    public void apiAuth() { ctx.authenticateApi(); }
+
+    @After(order = 0)                        // for @After, lower order runs LAST
+    public void finish(Scenario scenario) {
+        if (scenario.isFailed()) {
+            scenario.attach(ctx.screenshot(), "image/png", "failure");
+        }
+        ctx.quitDriver();
+    }
+}
+```
+
+**Tags** select scenarios and conditionally attach hooks. Tag expressions combine them:
+
+```bash
+mvn test -Dcucumber.filter.tags="@smoke and not @wip"
+mvn test -Dcucumber.filter.tags="(@regression or @api) and not @slow"
+```
+
+Typical tags: `@smoke`, `@regression`, `@P0`, `@api`, `@ui`, `@wip`, `@skip`.
+
+**Runners**
+
+```java
+// TestNG
+@CucumberOptions(features = "src/test/resources/features",
+                 glue = {"steps", "hooks"},
+                 plugin = {"pretty", "html:target/cucumber.html", "json:target/cucumber.json"})
+public class RunCucumberTest extends AbstractTestNGCucumberTests {
+    @Override @DataProvider(parallel = true)     // run scenarios in parallel
+    public Object[][] scenarios() { return super.scenarios(); }
+}
+```
+
+With JUnit 5 use `@Suite`, `@IncludeEngines("cucumber")` and `@SelectClasspathResource`, and enable parallelism with `cucumber.execution.parallel.enabled=true` in `junit-platform.properties`.
+
+### 3.5 Sharing State and Parallel Safety
+
+Cucumber creates **new step-class instances for every scenario**, so instance fields are not shared between scenarios, and that is what makes parallel runs safe, if you do it right.
+
+- **Dependency injection** (`cucumber-picocontainer`, also Spring or Guice) gives each scenario one shared `TestContext`, constructor-injected into every step and hook class that needs it. It holds the driver, the current page, API responses, and values passed between steps.
+- **Never use static mutable fields** for state, and never use a plain shared driver. Per-scenario injection (or `ThreadLocal`) is what keeps parallel scenarios isolated (see [SDET_Java_Reference.md](SDET_Java_Reference.md) §2).
+- **Dynamic data at runtime** (an id returned by one step and used by the next) goes into the context: `ctx.put("orderId", id)`, read in a later step.
+- A scenario's steps share state **only inside that scenario**. Scenarios must not depend on each other's order.
+
+### 3.6 Data-Driven BDD
+
+- **Inline:** `Scenario Outline` with `Examples` tables for a handful of readable rows. Use several `Examples` blocks with tags (`@positive`, `@negative`) to run subsets.
+- **External (Excel, JSON, CSV, DB):** do not paste hundreds of rows into a `.feature` file. Pass a **key** from the scenario and let the step load the data:
+
+```gherkin
+Scenario Outline: Place an order
+  Given a customer from data set "<dataSet>"
+  When they check out
+  Then the order is confirmed
+  Examples:
+    | dataSet        |
+    | standard_user  |
+    | vip_user       |
+```
+
+```java
+@Given("a customer from data set {string}")
+public void customer(String key) { ctx.setCustomer(TestData.load("customers.json", key)); }
+```
+
+- **Hybrid (BDD + data-driven + Selenium/REST Assured):** Gherkin describes the behaviour, external files hold the volume of data, the step layer calls Page Objects and API clients, and the context carries state. Keep the data keyed and small per scenario.
+- **Secrets:** never put passwords in feature files or committed data. Read them from environment variables or the CI secrets store, and mask them in logs and reports.
+- **Environment-specific data:** select a config and data folder by `-Denv=qa`; the feature files stay environment-neutral.
+- **Debugging many failing data sets:** each outline row is reported as its own scenario, so include the row's key in the scenario name (`Scenario Outline: Login outcome for <username>`) and attach the screenshot, request and response to that scenario. Look for a pattern across the failing rows before assuming separate bugs.
+
+### 3.7 Reports and Logging
+
+| Report | How |
+|---|---|
+| **Cucumber HTML / JSON / JUnit XML** | Built-in `plugin = {"html:...", "json:...", "junit:..."}` |
+| **Allure** | `allure-cucumber7-jvm` adapter, with steps, attachments, history and trends |
+| **Extent Reports** | Via the Extent Cucumber adapter |
+| **Cucumber Reports (cloud)** | Publish with the `--publish` option |
+
+Attach the screenshot (UI), the request and response (API), and the query result (DB) to the failing scenario from an `@After` hook, so a failure can be understood without re-running it. Log in steps at a business level, not every locator.
+
+### 3.8 Project Structure for a Large Suite
+
+```
+src/test/
+├── java/
+│   ├── runners/        RunCucumberTest, tag-specific runners
+│   ├── steps/          LoginSteps, CartSteps, ApiSteps, DbSteps (by domain)
+│   ├── hooks/          Hooks
+│   ├── context/        TestContext (shared scenario state)
+│   ├── pages/          Page Objects
+│   ├── api/            API clients + models
+│   ├── db/             Repositories / DAOs
+│   └── utils/          config, data loader, waits, report helpers
+└── resources/
+    ├── features/       login/, cart/, checkout/  (by business area)
+    ├── data/           per-environment JSON/CSV
+    ├── config/         qa.properties, staging.properties
+    └── cucumber.properties, junit-platform.properties
+```
+
+**CI/CD** runs the same command with tags and environment parameters (`-Denv=qa -Dcucumber.filter.tags="@smoke"`), publishes the Cucumber/Allure report as an artifact, and gates the build on failures. Run `@smoke` on every merge and the wider suite nightly, sharded across jobs when it grows. See [section 5](#5-cicd-integration).
+
+### 3.9 Scenarios from the Question Bank
+
+**Login with multiple roles (admin, user, guest) via Scenario Outline.** Cover positive (each role reaches its home page), negative (wrong password, locked account, empty fields, unknown user) and boundary cases (password at minimum and maximum length, leading or trailing spaces, case sensitivity). Put the outcomes in the `Examples` table with `@positive`/`@negative` tags, and assert role-specific permissions (an admin sees the user menu, a guest does not), not just "login worked".
+
+**E-commerce checkout across API, UI and DB.**
+
+```gherkin
+@e2e
+Scenario: Customer checks out and the order is stored
+  Given a registered customer with a funded cart            # API: create user and cart (fast setup)
+  When they complete checkout using card "visa_valid"       # UI: the journey being tested
+  Then the order confirmation page shows an order number    # UI assertion
+  And the orders API reports the order as "PAID"             # API assertion
+  And the database has one order with status "PAID" and the correct total   # DB assertion
+```
+
+Set up state through the API (quick and stable), drive only the **behaviour under test** through the UI, and verify through the API and the database, using the context to carry the order id between steps.
+
+### 3.10 BDD with Other Stacks and AI
+
+- **Other languages:** Cucumber-js, Behave (Python), SpecFlow/Reqnroll (.NET). For Playwright there are `playwright-bdd` and Cucumber-js integrations, with the same Gherkin, and the Playwright `page` supplied by a world or fixture.
+- **AI and BDD:** an LLM can draft Gherkin from a user story or acceptance criteria and suggest edge cases, and can propose step implementations. Treat the output as a draft: a person must review that the scenarios describe the **intended** behaviour, since a model will happily write plausible but wrong examples. See the AI section.
+
+### 3.11 Question Index
+
+| Interview section | Covered in |
+|---|---|
+| Easy 1.13: BDD vs TDD, advantages, Gherkin and Given-When-Then, Cucumber with Selenium and REST Assured | 3.1 to 3.3 |
+| Hard 2.11: Scenario Outline and Examples, reusing steps, hooks, tags, dynamic data, reports, BDD plus data-driven, securing data | 3.2 to 3.7 |
+| Hardest 3.9: hybrid BDD and data-driven, Excel and JSON data, parallel safety, logging and reporting, project organisation, environments, CI/CD, debugging data sets, enterprise design | 3.5 to 3.8 |
+| Scenarios: checkout across API, UI and DB; login with roles; AI plus BDD | 3.9, 3.10 |
 
 ---
 
