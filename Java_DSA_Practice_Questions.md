@@ -1,6 +1,6 @@
 # Java / DSA Practice Question Bank
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-04.*
 
 > **Scope.** A topic-grouped bank of Java and DSA practice problems: basics, loops
 > and digit manipulation through arrays, strings, recursion, sorting, searching,
@@ -1432,6 +1432,42 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - Key pointer: difference array for candy accumulation, sort, binary search per query.
   - **Example:** Input: `N = 3` children, `M = 2` minutes, each minute the segment `[1, 2]` gets 1 candy each, query `C = 2` → Output: `2` (candies `[2, 2, 0]`)
 
+- **Q:** Search a target in a rotated sorted array that may contain duplicates, and return whether it exists.
+  - Key pointer: when `A[lo] == A[mid] == A[hi]` you cannot tell which half is sorted, so shrink both ends by one; the worst case degrades to O(N), which cannot be avoided.
+  - **Example:** Input: `A = [2, 5, 6, 0, 0, 1, 2]`, `target = 0` → Output: `true`; with `target = 3` → Output: `false`
+- **Q:** Find the minimum element of a rotated sorted array with distinct values in O(log N), and say how many times it was rotated.
+  - Key pointer: compare `A[mid]` with `A[hi]`: if `A[mid]` is larger the minimum lies right of mid, otherwise at mid or to its left; the index of the minimum is the rotation count.
+  - **Example:** Input: `A = [4, 5, 6, 7, 0, 1, 2]` → Output: `0` (at index 4, rotated 4 times); `A = [11, 13, 15, 17]` → Output: `11` (rotated 0 times)
+- **Q:** Find the median of two sorted arrays of sizes N and M in O(log(min(N, M))).
+  - Key pointer: binary search the cut position in the smaller array so that every element on the left side is ≤ every element on the right side; treat an empty side as ±infinity.
+  - **Example:** Input: `A = [1, 3]`, `B = [2]` → Output: `2`; `A = [1, 2]`, `B = [3, 4]` → Output: `2.5`
+- **Q:** Find the K-th smallest element of an N×N matrix whose rows and columns are both sorted ascending (K ≤ N²), without flattening it.
+  - Key pointer: binary search on the value range `[M[0][0], M[N-1][N-1]]`; count the elements ≤ mid with a staircase walk in O(N); the answer is the smallest value whose count is ≥ K.
+  - **Example:** Input: `M = [[1,5,9],[10,11,13],[12,13,15]]`, `K = 8` → Output: `13`
+- **Q:** Given an array A of positive integers and a threshold T, find the smallest divisor d such that the sum of `ceil(A[i] / d)` is at most T.
+  - Key pointer: the sum is non-increasing in d, so binary search d in `[1, max(A)]`; compute the ceiling as `(a + d - 1) / d` using `long`.
+  - **Example:** Input: `A = [1, 2, 5, 9]`, `T = 6` → Output: `5` (d = 5 gives 1+1+1+2 = 5; d = 4 gives 7)
+- **Q:** `bloomDay[i]` is the day flower i blooms. A bouquet needs K adjacent bloomed flowers and uses them up; find the earliest day on which M bouquets can be made, or -1 if impossible.
+  - Key pointer: return -1 at once if `M × K > N`; otherwise binary search the day in `[min, max]` with a feasibility scan that counts runs of K bloomed flowers.
+  - **Example:** Input: `bloomDay = [1, 10, 3, 10, 2]`, `M = 3`, `K = 1` → Output: `3`; `bloomDay = [7,7,7,7,12,7,7]`, `M = 2`, `K = 3` → Output: `12`; `bloomDay = [1, 10, 3, 10, 2]`, `M = 3`, `K = 2` → Output: `-1`
+- **Q:** Given a sorted array of lowercase letters (treated as circular) and a target letter, return the smallest letter strictly greater than the target, wrapping to the first letter if none is greater.
+  - Key pointer: upper-bound search; if the result index reaches N, wrap to index 0.
+  - **Example:** Input: `letters = ['c', 'f', 'j']`, `target = 'a'` → Output: `'c'`; `target = 'c'` → Output: `'f'`; `target = 'j'` → Output: `'c'`
+- **Q:** Search a target in a sorted array of unknown length, where reading beyond the end yields a huge sentinel value.
+  - Key pointer: exponential search: double the upper index (1, 2, 4, 8, ...) until `A[hi] >= target`, then binary search inside `[hi/2, hi]`; the cost is O(log p) where p is the target's position.
+  - **Example:** Input: `A = [2, 3, 5, 7, 11, 13, 17, 19, 23, ...]`, `target = 13` → Output: `5`
+- **Q:** Find the K-th smallest value in an N×M multiplication table (cell `(i, j)` holds `i × j`, 1-based) without building it.
+  - Key pointer: binary search the value x; the number of cells ≤ x is the sum over rows i of `min(x / i, M)`.
+  - **Example:** Input: `N = 3`, `M = 3`, `K = 5` → Output: `3` (sorted values 1, 2, 2, 3, 3, 4, 6, 6, 9)
+- **Q:** Bus i takes `time[i]` minutes per trip and runs trips back to back, independently of the others. Find the minimum time in which the buses together complete at least T trips.
+  - Key pointer: binary search the time t in `[1, min(time) × T]`; the trips completed by time t are the sum of `t / time[i]`; use `long`.
+  - **Example:** Input: `time = [1, 2, 3]`, `T = 5` → Output: `3` (3 + 1 + 1 trips)
+- **Q:** Given integers N and M, return the N-th root of M if it is an integer, otherwise -1.
+  - Key pointer: binary search the root in `[1, M]`; compute the power with an early exit once the product exceeds M, to avoid overflow.
+  - **Example:** Input: `N = 3`, `M = 27` → Output: `3`; `N = 4`, `M = 69` → Output: `-1`
+- **Q:** Given a sorted array A and integers K and X, return the K elements closest to X in ascending order (on a tie prefer the smaller value).
+  - Key pointer: binary search the left edge of the window in `[0, N-K]`: if `X - A[mid] > A[mid+K] - X` move right, otherwise left.
+  - **Example:** Input: `A = [1, 2, 3, 4, 5]`, `K = 4`, `X = 3` → Output: `[1, 2, 3, 4]`; with `X = -1` → Output: `[1, 2, 3, 4]`
 ---
 - **Q:** Given an N×M matrix A whose rows and columns are both sorted in non-decreasing order, and an integer B, return the position of B encoded as `i*1009 + j` using 1-based row i and column j. If B occurs several times return the smallest such code; return -1 if absent. Expected time is linear. Constraints: 1 <= N,M <= 1000, -1e5 <= A[i][j], B <= 1e5.
   - Key pointer: start at the top-right corner; if the cell equals B record it and move left, if it is greater move left, else move down (staircase search).
@@ -2186,6 +2222,39 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given an array, compute `sum(A[i] % A[j])` over all ordered pairs, mod 1e9+7.
   - **Example:** Input: `A=[3,5]` → Output: `5` (3%3=0, 3%5=3, 5%3=2, 5%5=0)
 
+- **Q:** Return row R (0-indexed) of Pascal's triangle using O(R) extra space and no factorials.
+  - Key pointer: build each entry from the previous one: `C(R, k+1) = C(R, k) × (R - k) / (k + 1)`; multiply before dividing and use `long`.
+  - **Example:** Input: `R = 4` → Output: `[1, 4, 6, 4, 1]`; `R = 5` → Output: `[1, 5, 10, 10, 5, 1]`
+- **Q:** Count the paths from the top-left to the bottom-right of an N×M grid moving only right or down, using a closed form in O(min(N, M)).
+  - Key pointer: every path has `N-1` downs and `M-1` rights in some order, so the answer is `C(N+M-2, N-1)`; compute it iteratively to avoid overflow. (The obstacle version is a DP, see section 18.)
+  - **Example:** Input: `N = 3`, `M = 7` → Output: `28`; `N = 3`, `M = 2` → Output: `3`
+- **Q:** Count the valid parenthesis strings with N pairs, which is also the number of structurally distinct binary search trees with N nodes.
+  - Key pointer: the Catalan number `C_N = C(2N, N) / (N + 1)`, or by recurrence `C_n = sum of C_i × C_(n-1-i)`.
+  - **Example:** Input: `N = 3` → Output: `5`; `N = 4` → Output: `14`
+- **Q:** Count the permutations of N items in which no item stays in its original position (derangements), mod 1e9+7.
+  - Key pointer: `D(n) = (n - 1) × (D(n-1) + D(n-2))` with `D(0) = 1`, `D(1) = 0`.
+  - **Example:** Input: `N = 4` → Output: `9`; `N = 5` → Output: `44`
+- **Q:** Count the ways to write N as an ordered sum of K non-negative integers, and as an ordered sum of K positive integers.
+  - Key pointer: stars and bars: non-negative is `C(N+K-1, K-1)`; for positive, subtract 1 from every part first, giving `C(N-1, K-1)`.
+  - **Example:** Input: `N = 5`, `K = 3` → Output: `21` (non-negative) and `6` (positive)
+- **Q:** Count the integers in `[1, N]` divisible by at least one of up to 4 given numbers, with N up to 10^18.
+  - Key pointer: inclusion–exclusion over non-empty subsets with sign `(-1)^(size+1)` times `N / lcm(subset)`; stop extending a subset once its lcm exceeds N.
+  - **Example:** Input: `N = 20`, `numbers = [2, 3]` → Output: `13` (10 + 6 - 3); `N = 100`, `numbers = [3, 5]` → Output: `47`
+- **Q:** Compute Euler's totient φ(N), the number of integers in `[1, N]` coprime to N, in O(√N).
+  - Key pointer: `φ(N) = N × ∏(1 - 1/p)` over the distinct primes p of N; compute it as `result -= result / p` to stay in integers.
+  - **Example:** Input: `N = 12` → Output: `4` (1, 5, 7, 11); `N = 10` → Output: `4`; `N = 7` → Output: `6`
+- **Q:** Count the distinct arrangements of a string that has repeated characters, mod 1e9+7.
+  - Key pointer: `N! / (c1! × c2! × ...)` where ci are the character counts, using modular inverse factorials.
+  - **Example:** Input: `"aabc"` → Output: `12`; `"aaa"` → Output: `1`
+- **Q:** Given N and K, return the K-th permutation (1-indexed, lexicographic) of `1..N` without generating the others.
+  - Key pointer: factorial number system: at each position the digit index is `(K-1) / (remaining-1)!`, then set `K = (K-1) % (remaining-1)! + 1`.
+  - **Example:** Input: `N = 3`, `K = 3` → Output: `"213"`; `N = 4`, `K = 9` → Output: `"2314"`
+- **Q:** Compute `C(n, r) mod p` for a small prime p (up to 10^6) when n and r can be as large as 10^18, far beyond p.
+  - Key pointer: Lucas' theorem: write n and r in base p and multiply `C(n_i, r_i) mod p` over the digits, returning 0 if any `r_i > n_i`; precompute factorials mod p.
+  - **Example:** Input: `n = 10`, `r = 3`, `p = 3` → Output: `0` (base-3 digits `101` and `010`); `n = 7`, `r = 2`, `p = 5` → Output: `1`
+- **Q:** Count the ways to seat N distinct people around a round table when rotations count as the same arrangement, and when rotations and reflections both do (N ≥ 3).
+  - Key pointer: `(N - 1)!` for rotations only; divide that by 2 when reflections are also identical.
+  - **Example:** Input: `N = 4` → Output: `6` and `3`; `N = 5` → Output: `24` and `12`
 ---
 
 ## 22. OOP Fundamentals
