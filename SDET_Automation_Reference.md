@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-> Tool-level automation topics. **Work in progress:** Selenium, SQL, BDD, API testing, CI/CD, Playwright, JMeter and AI in testing are written; the later sections were moved from [SDET_Java_Reference.md](SDET_Java_Reference.md) §12 and will be expanded to cover cloud and grid testing, so every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) has an answer here.
+> Tool-level automation: Selenium, SQL and database testing, BDD, API testing, CI/CD, grid, cloud and mobile testing, JMeter performance testing, Playwright, and AI/LLM in testing. Together with [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Framework_Design.md](SDET_Framework_Design.md), it gives every question in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) an answer location.
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -8,7 +8,7 @@
 3. [BDD with Cucumber / Gherkin](#3-bdd-with-cucumber--gherkin)
 4. [API Testing — REST Assured](#4-api-testing--rest-assured)
 5. [CI/CD Integration](#5-cicd-integration)
-6. [Cloud & Grid Testing](#6-cloud--grid-testing)
+6. [Grid, Cloud and Mobile Testing](#6-grid-cloud-and-mobile-testing)
 7. [Performance Testing with JMeter](#7-performance-testing-with-jmeter)
 8. [Playwright (TypeScript)](#8-playwright-typescript)
 9. [AI and LLMs in Testing](#9-ai-and-llms-in-testing)
@@ -1324,11 +1324,222 @@ An LLM can help in the pipeline by **summarising failures** (grouping the failur
 
 ---
 
-## 6. Cloud & Grid Testing
-- **Selenium Grid:** Hub + Node architecture; Docker-based grid (`docker-compose up selenium-hub`)
-- **Cloud providers:** BrowserStack, Sauce Labs, LambdaTest — cross-browser/OS matrix
-- **Playwright / Cypress** awareness (modern alternatives to Selenium)
-- **Appium** for mobile testing (iOS/Android)
+## 6. Grid, Cloud and Mobile Testing
+
+> Running tests on remote browsers and devices: Selenium Grid, Docker, cloud providers, cross-browser strategy and Appium
+> for mobile. Answers the Grid, cross-browser and mobile items in [SDET_Interview_Questions.md](SDET_Interview_Questions.md)
+> (Selenium framework design, scaling, and the hybrid-framework questions). Selenium detail is in
+> [section 1](#1-selenium-webdriver-java) and pipelines in [section 5](#5-cicd-integration).
+
+### 6.1 Why Run Tests Remotely
+
+Running a browser on your own machine does not scale or cover enough. Remote execution gives you:
+
+- **Parallelism:** many browsers at once, so a long suite finishes in minutes.
+- **Coverage:** browsers, versions and operating systems you do not own (Safari on macOS, old Edge, real phones).
+- **Consistency:** the same pinned browser image every run, not "whatever is on this laptop".
+- **Isolation and cleanliness:** each session starts fresh and is disposed of afterwards.
+
+| Option | Best for | Trade-off |
+|---|---|---|
+| **Local browser** | Writing and debugging tests | Not parallel, not consistent |
+| **Selenium Grid (self-hosted)** | Full control, private network, no per-minute fees | You run and maintain the infrastructure |
+| **Docker / Kubernetes browsers** | Elastic, reproducible, CI-friendly | Linux browsers only (no Safari), needs ops skill |
+| **Cloud grid (BrowserStack, Sauce Labs, LambdaTest)** | Wide browser/OS/device coverage without infrastructure | Cost, latency, and a tunnel for non-public apps |
+
+### 6.2 Selenium Grid 4
+
+Grid lets a test talk to **one URL** and have the session run on any suitable machine.
+
+| Component | Role |
+|---|---|
+| **Router** | Entry point; forwards requests to the right place |
+| **Distributor** | Matches a new-session request to a Node that has a free matching slot |
+| **Session Map** | Remembers which Node holds which session |
+| **Session Queue** | Holds requests when all slots are busy |
+| **Node** | A machine (or container) that hosts browsers, each browser instance being a slot |
+| **Event Bus** | Message channel between components |
+
+**Modes:** *Standalone* (everything in one process, simplest), *Hub and Node* (one hub, many nodes), and *Fully distributed* (each component separate, for large scale). **Dynamic Grid** starts a fresh Docker container per session.
+
+**Docker Compose example (hub plus Chrome and Firefox nodes):**
+
+```yaml
+services:
+  selenium-hub:
+    image: selenium/hub:<version>
+    ports: ["4442:4442", "4443:4443", "4444:4444"]
+
+  chrome:
+    image: selenium/node-chrome:<version>
+    shm_size: 2gb                       # Chrome crashes with the default small /dev/shm
+    depends_on: [selenium-hub]
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_EVENT_BUS_PUBLISH_PORT=4442
+      - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
+      - SE_NODE_MAX_SESSIONS=4          # concurrent browsers on this node
+
+  firefox:
+    image: selenium/node-firefox:<version>
+    shm_size: 2gb
+    depends_on: [selenium-hub]
+    environment:
+      - SE_EVENT_BUS_HOST=selenium-hub
+      - SE_EVENT_BUS_PUBLISH_PORT=4442
+      - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
+```
+
+Start it with `docker compose up -d`, check readiness at `http://localhost:4444/status` (the UI is at the same address), and scale a node with `docker compose up -d --scale chrome=3`. Pin the image tag to a version rather than `latest`.
+
+### 6.3 Using the Grid from Test Code
+
+Replace the local driver with `RemoteWebDriver` and describe what you need with **options (capabilities)**:
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.addArguments("--headless=new");          // optional; nodes can also run with a virtual display
+options.setPlatformName("linux");
+
+WebDriver driver = new RemoteWebDriver(new URL(System.getProperty("grid.url", "http://localhost:4444")), options);
+```
+
+The Distributor picks a node whose capabilities match. The test code afterwards is the same as for a local driver.
+
+**Parallel execution with TestNG and the Grid**
+
+```xml
+<suite name="Cross-browser" parallel="tests" thread-count="2">
+  <test name="Chrome"><parameter name="browser" value="chrome"/><classes>...</classes></test>
+  <test name="Firefox"><parameter name="browser" value="firefox"/><classes>...</classes></test>
+</suite>
+```
+
+- **`parallel` level and `thread-count`** in `testng.xml` decide how many tests start at once. Choose a count that does not exceed the Grid's free slots, or sessions queue (and may time out).
+- **One driver per thread:** hold the `RemoteWebDriver` in a `ThreadLocal<WebDriver>` inside a `DriverManager`, create it in `@BeforeMethod` (or `@BeforeClass`), and in `@AfterMethod` call `quit()` **and** `remove()`. A leaked session keeps a Grid slot occupied until its timeout.
+- **Lifecycle:** `DriverManager.initDriver(browser)` → test → `quit()` → `remove()`. See [SDET_Java_Reference.md](SDET_Java_Reference.md) §2 for the `ThreadLocal` pattern.
+- **Timeouts to know:** the session timeout (an idle session is reaped), the new-session (queue) timeout, and the test's own timeouts. A suite that fails only under load is often a Grid-capacity or timeout problem.
+- **Observability:** the Grid UI shows sessions and the queue; Grid 4 can expose GraphQL and metrics; nodes can record video (the `selenium/video` image) and noVNC lets you watch a session live.
+
+**Cross-browser launch with a Factory and an Enum** (a common framework pattern):
+
+```java
+public enum Browser { CHROME, FIREFOX, EDGE }
+
+public final class DriverFactory {
+    private static final ThreadLocal<WebDriver> DRIVER = new ThreadLocal<>();
+
+    public static WebDriver create(Browser b, boolean remote) throws MalformedURLException {
+        MutableCapabilities options = switch (b) {
+            case CHROME  -> new ChromeOptions();
+            case FIREFOX -> new FirefoxOptions();
+            case EDGE    -> new EdgeOptions();
+        };
+        WebDriver d = remote ? new RemoteWebDriver(new URL(Config.gridUrl()), options)
+                             : switch (b) {
+                                   case CHROME  -> new ChromeDriver((ChromeOptions) options);
+                                   case FIREFOX -> new FirefoxDriver((FirefoxOptions) options);
+                                   case EDGE    -> new EdgeDriver((EdgeOptions) options);
+                               };
+        DRIVER.set(d);
+        return d;
+    }
+    public static WebDriver get()  { return DRIVER.get(); }
+    public static void quit()      { WebDriver d = DRIVER.get(); if (d != null) { d.quit(); DRIVER.remove(); } }
+}
+```
+
+The browser and the local-vs-remote choice come from configuration (`-Dbrowser=firefox -Dremote=true`), not from code.
+
+### 6.4 Cloud Providers
+
+BrowserStack, Sauce Labs and LambdaTest host browsers and **real or virtual devices** that you reach with the same `RemoteWebDriver` pattern, plus a dashboard with video, logs and screenshots per session.
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.setBrowserVersion("latest");
+Map<String, Object> vendor = new HashMap<>();          // vendor-specific block; key and fields differ per provider
+vendor.put("os", "Windows");
+vendor.put("osVersion", "11");
+vendor.put("sessionName", "checkout smoke");
+vendor.put("buildName", System.getenv("BUILD_NUMBER"));
+options.setCapability("bstack:options", vendor);       // BrowserStack's key; check each provider's docs
+
+WebDriver driver = new RemoteWebDriver(new URL("https://" + user + ":" + key + "@hub-cloud.browserstack.com/wd/hub"), options);
+```
+
+- **Credentials** come from the CI secret store, never from source control.
+- **Testing a non-public app** (a staging site, localhost): use the provider's **secure tunnel** (BrowserStack Local, Sauce Connect, LambdaTest Tunnel) so the cloud browser can reach it.
+- **Report pass or fail to the provider** (a status call or `executeScript`) so its dashboard matches your results, and name each session and build for traceability.
+- **Choosing:** weigh coverage (real devices, Safari, old versions), concurrency limits and cost, speed, debugging tools (video, network logs, console), tunnel support, and data-residency or security requirements. For purely internal apps, a self-hosted Grid is often cheaper.
+- **Cost control:** run the full matrix nightly, and a single fast browser on each commit.
+
+### 6.5 Cross-Browser Strategy
+
+You do not need every test on every browser. A full cross product (all tests × all browsers × all versions × all operating systems) is slow and expensive and mostly repeats the same result.
+
+1. **Decide the matrix from data:** analytics show the browsers and devices your users actually use, plus the contractual or regulatory requirements.
+2. **Run the whole suite on one primary browser** (usually Chrome) on every commit.
+3. **Run a smoke or critical-path subset on the others** on each merge, and the **full suite across the matrix nightly or on release**.
+4. **Tag tests** (`@crossbrowser`, `@smoke`) so the matrix runs only what matters.
+5. **Triage browser-specific failures** by checking whether it is a real product difference (CSS, JS, a missing API) or a driver or timing quirk.
+
+Playwright covers Chromium, Firefox and WebKit locally, with no Grid needed, and scales by **sharding** across CI machines (see [8.10](#810-parallelism-ci-and-debugging)). It can also connect to a remote browser server or a cloud grid when you need more coverage.
+
+### 6.6 Mobile Testing with Appium
+
+**Appium** automates mobile apps with the **WebDriver protocol**, so the test code looks like Selenium, in the language of your choice.
+
+```
+Test code (Java client)  ──HTTP/W3C──▶  Appium server  ──▶  driver (UiAutomator2 / XCUITest)  ──▶  device or emulator
+```
+
+| App type | What it is | Automation |
+|---|---|---|
+| **Native** | Built with the platform SDK (Kotlin/Swift) | Appium with UiAutomator2 (Android) or XCUITest (iOS) |
+| **Hybrid** | A native shell around a web view | Appium, switching between the native and web **contexts** |
+| **Mobile web** | A website in the mobile browser | Appium (Chrome/Safari) or a desktop browser with device emulation |
+
+```java
+UiAutomator2Options options = new UiAutomator2Options()
+        .setDeviceName("Pixel_7_API_34")
+        .setApp("/path/to/app.apk");                       // or appPackage + appActivity
+
+AndroidDriver driver = new AndroidDriver(new URL("http://127.0.0.1:4723"), options);
+driver.findElement(AppiumBy.accessibilityId("login_button")).click();
+```
+
+- **Locators:** prefer the **accessibility id** (stable and cross-platform), then the platform id (`resource-id` on Android), then platform selectors (Android UiSelector, iOS predicate/class chain); avoid long XPath, which is slow and fragile on mobile.
+- **Gestures:** tap, swipe, scroll, long press and pinch use the W3C Actions API or the driver's gesture commands; keyboards, permissions and system dialogs are part of the test design.
+- **Emulators/simulators vs real devices:** emulators are cheap, fast to start and good for most regression; **real devices** are needed for performance, sensors, push notifications, manufacturer quirks and final confidence. A device cloud (BrowserStack, Sauce Labs, LambdaTest, AWS Device Farm) provides real devices without owning a lab.
+- **Mobile-specific cases:** orientation changes, interruptions (calls, notifications, low battery), network changes (offline, slow 3G), app backgrounding and resume, permissions, deep links and different screen sizes.
+- **Setup:** install the Appium server and the needed drivers (`appium driver install uiautomator2`), the Android SDK (and Xcode for iOS, which needs macOS), and check with `appium-doctor`.
+
+### 6.7 Extending the Framework to Mobile, API and DB
+
+A framework that must grow from web UI to **UI + API + DB + mobile** needs layers that do not care which driver sits underneath:
+
+| Layer | Design |
+|---|---|
+| **Tests / scenarios** | Written against behaviours (`checkout()`, `loginAs(user)`), not against a driver |
+| **Page / Screen objects** | A shared interface (`LoginScreen`) with a **web** implementation (Selenium/Playwright) and a **mobile** implementation (Appium), chosen by a factory from configuration |
+| **Driver layer** | `DriverFactory` for web (local, Grid, cloud) and mobile (Appium), thread-safe, selected by `-Dplatform=web\|android\|ios` |
+| **API clients** | The same REST Assured layer for setup and verification in both web and mobile tests |
+| **DB layer** | The same repositories for checks |
+| **Config** | Per environment and per platform, with secrets from CI |
+| **Reporting** | One format across all platforms, with screenshots and video attached |
+
+This lets one scenario run on web and mobile where the behaviour is shared, and keeps an **API + UI test** possible in a single test: create state through the API, drive the UI, verify through the API and DB. Share the business logic and test data; do not force a single locator set onto two different UIs.
+
+### 6.8 Question Index
+
+| Interview question | Covered in |
+|---|---|
+| Parallel execution with TestNG and Selenium Grid (ThreadLocal, `testng.xml` thread-count, `DriverManager` lifecycle) | 6.2, 6.3 |
+| Scale UI tests to 1000 (Grid/Docker, parallel TestNG, headless, CI matrix) | 6.1 to 6.5, [5.5](#55-parallel-execution-and-scaling) |
+| Cross-browser launch with a Factory and an Enum | 6.3, 6.5 |
+| Cloud providers, cross-browser and OS matrix | 6.4, 6.5 |
+| Extend the framework to mobile; hybrid framework for UI, API, DB and mobile | 6.6, 6.7 |
 
 ---
 
