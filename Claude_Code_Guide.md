@@ -887,7 +887,7 @@ The `` !`command` `` syntax runs the command and injects its output before Claud
 | `~/.claude/skills/<name>/SKILL.md` | All your projects (personal) |
 | `.claude/skills/<name>/SKILL.md` | This project (commit to git to share with team) |
 
-> See `agent_summary.md` for the complete Skills reference.
+> Full reference (frontmatter, arguments, supporting files, sharing, evaluation): [Agent Skills & Subagents Guide, Skills](Agent_Skills_And_Subagents_Guide.md#1-what-are-skills).
 
 ---
 
@@ -944,7 +944,7 @@ claude --agent code-reviewer    # run the whole session as this subagent
 - Independent parallel investigations
 - Long context-heavy research that would flood your main session
 
-> See `agent_summary.md` for the complete Subagents reference.
+> Full reference (scope, frontmatter, models, memory, hooks, patterns): [Agent Skills & Subagents Guide, Subagents](Agent_Skills_And_Subagents_Guide.md#16-what-are-subagents).
 
 ---
 
@@ -1012,7 +1012,7 @@ claude mcp remove github  # remove a server
 | Slack/Notion | Post updates, read docs directly from Claude |
 | Databases | Query live data from within Claude Code sessions |
 
-> See `mcp_summary.md` for the complete MCP reference.
+> Full reference (architecture, primitives, transports, building a server, security): [MCP Guide](MCP_Guide.md#1-what-is-mcp).
 
 ---
 

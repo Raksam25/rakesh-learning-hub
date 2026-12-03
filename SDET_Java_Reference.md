@@ -23,6 +23,8 @@
 
 ## 1. OOP for Test Automation
 
+> **Concept background:** [Java Reference 1.3 OOP Pillars](Java_Complete_Reference.md#13-oop-pillars) · [Java Reference 1.5 Static vs Instance Members](Java_Complete_Reference.md#15-static-vs-instance-members) · [Java Reference 1.7 final Keyword](Java_Complete_Reference.md#17-final-keyword) · [Java Reference 1.11 IS-A vs HAS-A Relationship](Java_Complete_Reference.md#111-is-a-vs-has-a-relationship)
+
 ### 1.1 Encapsulation — Page Object Model Foundation
 Encapsulation is the core principle behind POM. WebElement locators are private; actions are exposed as public methods.
 
@@ -192,6 +194,8 @@ public class InMemoryUserRepository implements UserRepository {
 
 ## 2. Static, ThreadLocal & Parallel Test Safety
 
+> **Concept background:** [Java Reference 1.5 Static vs Instance Members](Java_Complete_Reference.md#15-static-vs-instance-members) · [Java Reference 3.3 Synchronization](Java_Complete_Reference.md#33-synchronization)
+
 ### 2.1 Static Members in Test Frameworks
 Static members belong to the class — shared across all objects. In parallel tests, sharing a static `WebDriver` causes race conditions.
 
@@ -248,6 +252,8 @@ public class BaseTest {
 ---
 
 ## 3. Exception Handling in Test Code
+
+> **Concept background:** [Java Reference 2.4 Exception Handling](Java_Complete_Reference.md#24-exception-handling)
 
 ### 3.1 Checked vs Unchecked in Testing Context
 | Exception Type | When to throw in tests | Example |
@@ -354,6 +360,8 @@ public void criticalFlowTest() {
 
 ## 4. Collections for Test Data Management
 
+> **Concept background:** [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Java Reference 7.2 Collections Time Complexity](Java_Complete_Reference.md#72-collections-time-complexity)
+
 ### 4.1 List — Test Step Sequences & Multiple Values
 ```java
 // Collect all validation errors
@@ -453,6 +461,8 @@ List<String> failedTests = new CopyOnWriteArrayList<>(); // thread-safe, fail-sa
 
 ## 5. Generics & Type-Safe Test Utilities
 
+> **Concept background:** [Java Reference 2.1 Generics & Type Erasure](Java_Complete_Reference.md#21-generics--type-erasure)
+
 ```java
 // Generic page factory — no casting needed
 public class PageFactory {
@@ -499,6 +509,8 @@ response.assertSuccess();
 ---
 
 ## 6. Enums for Test Configuration
+
+> **Concept background:** [Java Reference 1.12 Enums](Java_Complete_Reference.md#112-enums)
 
 Enums replace magic strings and provide compile-time safety across the framework.
 
@@ -550,6 +562,8 @@ String    baseUrl  = env.baseUrl;
 ---
 
 ## 7. String Handling & Assertions
+
+> **Concept background:** [Java Reference 1.8 String, StringBuilder, StringBuffer](Java_Complete_Reference.md#18-string-stringbuilder-stringbuffer) · [Java Reference 1.9 Wrapper Classes & Autoboxing / Unboxing](Java_Complete_Reference.md#19-wrapper-classes--autoboxing--unboxing)
 
 ### 7.1 Common String Operations in Test Code
 ```java
@@ -611,6 +625,8 @@ String logEntry = "%-20s | %-10s | %-8s | %s".formatted(
 ---
 
 ## 8. Concurrency for Parallel Test Execution
+
+> **Concept background:** [Java Reference 3.2 Creating Threads](Java_Complete_Reference.md#32-creating-threads) · [Java Reference 3.6 ExecutorService & Thread Pools](Java_Complete_Reference.md#36-executorservice--thread-pools) · [Java Reference 3.8 Concurrent Utilities](Java_Complete_Reference.md#38-concurrent-utilities) · [Java Reference 3.9 Deadlock](Java_Complete_Reference.md#39-deadlock)
 
 ### 8.1 Thread Lifecycle — Why It Matters for Tests
 | State | Test Scenario |
@@ -770,6 +786,8 @@ String name = testName + "_" + counter.incrementAndGet() + ".png";
 
 ## 9. Java 8+ for Clean Test Code
 
+> **Concept background:** [Java Reference 4.1 Lambda Expressions](Java_Complete_Reference.md#41-lambda-expressions) · [Java Reference 4.4 Streams API](Java_Complete_Reference.md#44-streams-api) · [Java Reference 4.5 Optional (Java 8)](Java_Complete_Reference.md#45-optional-java-8)
+
 ### 9.1 Lambdas & Method References in Tests
 ```java
 // Condition polling with lambda
@@ -888,6 +906,8 @@ var apiResponse  = apiClient.post("/checkout", payload, OrderDto.class);
 ---
 
 ## 10. Design Patterns for Test Automation
+
+> **Concept background:** [Java Reference 5.1 Singleton Pattern](Java_Complete_Reference.md#51-singleton-pattern) · [Java Reference 5.2 Factory Pattern](Java_Complete_Reference.md#52-factory-pattern) · [Java Reference 5.3 Builder Pattern](Java_Complete_Reference.md#53-builder-pattern) · [Java Reference 5.4 Strategy Pattern](Java_Complete_Reference.md#54-strategy-pattern)
 
 ### 10.1 Singleton — DriverManager (Thread-Safe per Thread)
 **Problem:** Multiple instances of WebDriver per thread waste resources.
@@ -1183,6 +1203,8 @@ public class AddToCartTest extends BaseTest {
 ---
 
 ## 11. Spring Boot for API & Integration Testing
+
+> **Concept background:** [Java Reference 6.1 IoC & Dependency Injection](Java_Complete_Reference.md#61-ioc--dependency-injection) · [Java Reference 6.3 Spring MVC REST API](Java_Complete_Reference.md#63-spring-mvc-rest-api) · [Java Reference 6.4 Spring Data JPA](Java_Complete_Reference.md#64-spring-data-jpa)
 
 ### 11.1 @SpringBootTest — Integration Testing
 ```java
