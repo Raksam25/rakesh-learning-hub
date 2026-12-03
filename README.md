@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 14,700 lines across thirteen documents, each with its own table of
+Roughly 15,700 lines across thirteen documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
