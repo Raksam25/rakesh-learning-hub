@@ -13,6 +13,7 @@
   - [SDET Observability](SDET_Observability.md)
   - [SDET Quality Leadership](SDET_Quality_Leadership.md)
   - [JavaScript Reference](JavaScript_Reference.md)
+  - [Python and TypeScript Examples](SDET_Python_Reference.md)
   - [SDET Interview Questions](SDET_Interview_Questions.md)
 
 - **Domain testing**
