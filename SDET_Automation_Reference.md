@@ -1980,7 +1980,216 @@ Pass the same environment parameter to every stage, share one reporting format, 
 
 An LLM can help in the pipeline by **summarising failures** (grouping the failures by likely root cause from logs and traces), **drafting a bug report**, suggesting which tests to run for a diff (change-based selection), or proposing a locator fix. Keep it **advisory**: the model's output goes to a person (a PR comment, a ticket draft) and never silently edits tests or overrides a gate; send only data you are allowed to share, with secrets and personal data stripped. See the AI section for the broader integration questions.
 
-### 7.11 Question Index
+### 7.11 Docker for Test Automation
+
+| Term | Meaning |
+|---|---|
+| **Image** | A read-only template: operating system layers, runtime, dependencies and your code. Built from a Dockerfile and identified by name and tag (or, more strictly, a digest). |
+| **Container** | A running (or stopped) instance of an image, with its own filesystem layer, network and processes. Cheap and disposable. |
+| **Dockerfile** | The text recipe for building an image (`FROM`, `COPY`, `RUN`, `ENTRYPOINT`). |
+| **Registry** | The store images are pushed to and pulled from. |
+| **Compose** | One YAML file that starts several containers together on a shared network. |
+| **Volume / bind mount** | Share or persist files between the host and a container, for example the reports folder. |
+
+**Why run tests in containers:** the browser, JDK, fonts, locale and time zone are the same on every machine, every run starts clean, dependencies (database, queue, Grid) start in seconds, and parallel jobs cannot interfere with each other. That removes "works on my machine".
+
+**A Dockerfile for a Maven test runner** (the order matters for the layer cache):
+
+```dockerfile
+FROM maven:3.9-eclipse-temurin-17
+WORKDIR /tests
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline       # cached layer: reruns only when pom.xml changes
+COPY src ./src
+ENTRYPOINT ["mvn", "-B", "test"]
+CMD ["-Dheadless=true", "-Dgroups=smoke"]  # default arguments, overridable at `docker run`
+```
+
+**Compose for the application, its database, a browser and the tests:**
+
+```yaml
+services:
+  db:
+    image: postgres:15
+    environment: { POSTGRES_PASSWORD: test }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+  app:
+    image: myorg/shop:${APP_VERSION}
+    depends_on:
+      db: { condition: service_healthy }
+    environment: { DB_URL: "jdbc:postgresql://db:5432/postgres" }
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      retries: 20
+  chrome:
+    image: selenium/standalone-chrome:4.25.0     # pin the version
+    shm_size: 2gb
+  tests:
+    build: .
+    depends_on:
+      app: { condition: service_healthy }
+      chrome: { condition: service_started }
+    environment:
+      BASE_URL: http://app:8080                   # service name, not localhost
+      GRID_URL: http://chrome:4444/wd/hub
+    volumes:
+      - ./target:/tests/target                    # reports come back to the host
+```
+
+Run it with `docker compose up --build --exit-code-from tests`, and clean up with `docker compose down -v`.
+
+**Practical rules**
+- **`localhost` inside a container is the container itself.** Reach other services by their Compose service name.
+- **Wait for readiness, not for time.** Use health checks and `depends_on: condition: service_healthy`; do not add `sleep 30`.
+- **Limit and size resources.** Chrome needs shared memory (`--shm-size=2g`); CPU and memory limits make results closer to CI. Too little CPU appears as timeouts.
+- **Order Dockerfile layers by how often they change** (dependencies first, source last) so rebuilds are fast, and use a `.dockerignore`.
+- **Pin versions** (tag or digest) for the browser, JDK and base images; `latest` makes a green build turn red without any change in your code.
+- **Never bake secrets into an image.** `ENV` and `ARG` values remain in the image layers; pass secrets at run time, or use BuildKit secret mounts at build time.
+- **Prefer a non-root user** where the browser allows it, and keep images small and scanned for vulnerabilities.
+- **One main process per container**, and logs to stdout so CI captures them.
+
+### 7.12 Testcontainers
+
+**What it is:** a library (Java, and also .NET, Node, Python and Go) that starts real dependencies such as PostgreSQL, Kafka, Redis or LocalStack in Docker **from the test code**, on random free ports, and removes them afterwards. Its resource reaper container (Ryuk) cleans up even if the JVM crashes.
+
+| | Shared test database | docker-compose file | Testcontainers |
+|---|---|---|---|
+| **Started by** | Nobody; it is always on | A script before the tests | The test code itself |
+| **Isolation** | Shared; data drifts and runs collide | One stack per compose project | Per class or per suite, own instance |
+| **Ports** | Fixed | Fixed unless configured | Random mapped ports, so no clashes |
+| **Cleanup** | Manual | `docker compose down`, easy to forget | Automatic |
+| **Where it is defined** | Ops wiki | YAML beside the code | In the test, versioned and reviewed with it |
+| **Best for** | Manual exploration | The whole stack and end-to-end tests | The dependencies of one service in integration tests |
+
+**Basic use with Spring Boot 3.1 or later** (`@ServiceConnection` wires the connection details automatically; before 3.1 use `@DynamicPropertySource` as in [Framework Design 3](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)):
+
+```java
+@SpringBootTest
+@Testcontainers
+class OrderRepositoryIT {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine");
+
+    @Test
+    void savedOrderCanBeReadBack() { /* uses a real PostgreSQL */ }
+}
+```
+
+**Container lifecycle**
+- A **`static` `@Container` field** starts once for the whole test class; a **non-static field** starts a new container for every test method (slow, rarely needed).
+- **Singleton container pattern:** start the container in a `static {}` block of a shared base class so it runs **once for the whole test JVM**, and let Ryuk remove it at the end. This is the usual way to keep a suite fast.
+- **Reuse** (`.withReuse(true)` plus `testcontainers.reuse.enable=true` in `~/.testcontainers.properties`) keeps a container between local runs. It is a developer convenience and is **not for CI**, where every run should start clean.
+
+**A clean schema per test class without restarting the container**
+
+```java
+abstract class PostgresIT {
+    static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:15-alpine");
+    static { PG.start(); }                                    // once per JVM
+
+    @DynamicPropertySource
+    static void connection(DynamicPropertyRegistry r) {
+        r.add("spring.datasource.url", PG::getJdbcUrl);
+        r.add("spring.datasource.username", PG::getUsername);
+        r.add("spring.datasource.password", PG::getPassword);
+    }
+
+    @BeforeAll
+    static void freshSchema() {                               // runs for every test class
+        Flyway flyway = Flyway.configure()
+            .dataSource(PG.getJdbcUrl(), PG.getUsername(), PG.getPassword())
+            .cleanDisabled(false)                             // allowed here, never in production
+            .load();
+        flyway.clean();
+        flyway.migrate();
+    }
+}
+```
+
+Other ways to isolate, from cheapest to most thorough:
+1. **Transaction rollback per test** (`@Transactional` in Spring tests): fastest, but it does not cover code that commits on its own.
+2. **`TRUNCATE ... RESTART IDENTITY CASCADE` in `@BeforeEach`:** simple and reliable for a modest number of tables.
+3. **Schema reset per class** (Flyway `clean` and `migrate`, as above): a known starting state, a little slower.
+4. **A database per class created from a template** (PostgreSQL `CREATE DATABASE x TEMPLATE app_template`): a fully migrated, isolated copy in milliseconds, and it allows parallel test classes.
+
+**Running it in CI**
+- It needs a **Docker daemon**. GitHub-hosted Linux runners have one. On Jenkins the agent needs access to the Docker socket; mounting the socket into a build container gives that container powerful access to the host, so prefer a dedicated agent or a rootless setup.
+- Use **wait strategies** (`Wait.forListeningPort()`, `Wait.forLogMessage(...)`, health checks), not sleeps.
+- Pin image tags, cache pulled images on the agent, and watch memory when many test classes start containers in parallel.
+- A real service in a container proves behaviour an in-memory stand-in (H2) can hide: SQL dialect, locking, JSON columns and extensions.
+
+### 7.13 Model Answers: CI/CD, Docker and Testcontainers
+
+These answer the CI/CD & Docker groups in [SDET_Interview_Questions.md](SDET_Interview_Questions.md): Easy [1.17](SDET_Interview_Questions.md#117-cicd--docker--easy) (questions 135 to 142) and Hard [2.15](SDET_Interview_Questions.md#215-cicd-docker--testcontainers--hard) (questions 198 to 209).
+
+#### Easy group
+
+**135. What is CI/CD, and where do automated tests fit in the pipeline?** Continuous integration builds and tests every change automatically; continuous delivery or deployment promotes a passing build towards release. Tests are the feedback and the gate: cheap and stable checks (unit, smoke) run first on every change, broader suites (API, UI regression, performance) run later or nightly, and a red result stops the promotion. See [7.1](#71-what-a-test-pipeline-does).
+
+**136. What is the difference between continuous delivery and continuous deployment?** In **continuous delivery** every change that passes the pipeline is *ready* to release, and a person decides when to push it to production. In **continuous deployment** a passing change goes to production automatically with no manual approval. Deployment needs more trust in the tests, feature flags and monitoring.
+
+**137. What is a Dockerfile, an image and a container?** A **Dockerfile** is the recipe, an **image** is the built, read-only template, and a **container** is a running instance of an image. One image can start many containers. See [7.11](#711-docker-for-test-automation).
+
+**138. Why run browser tests in a container or headless instead of on a developer laptop?** A CI agent has no display, and a laptop differs from every other machine in browser version, fonts, screen size and operating system. A pinned container image gives the same browser and libraries on every run, starts clean each time, and lets many runs happen in parallel. Headless mode removes the need for a display and is faster, but needs a fixed window size because layout can differ.
+
+**139. What is a GitHub Actions workflow, and what are jobs, steps and runners?** A **workflow** is a YAML file in `.github/workflows` started by events (push, pull request, schedule, manual). It contains **jobs**, which run in parallel unless one declares `needs`. Each job runs on a **runner**, a GitHub-hosted or self-hosted machine, and consists of **steps**: either a shell command (`run`) or a reusable **action** (`uses`). See [7.3](#73-github-actions).
+
+**140. What is a Jenkinsfile, and what is the difference between declarative and scripted pipelines?** A Jenkinsfile is the pipeline defined as code in the repository. **Declarative** (`pipeline { agent ...; stages { ... } }`) has a fixed structure with `post`, `when`, `options` and early syntax validation, so it is easier to read and review. **Scripted** (`node { ... }`) is plain Groovy: more flexible, easier to get wrong and harder to maintain. Use declarative, and move complex logic into a shared library. See [7.4](#74-jenkins).
+
+**141. How do you keep passwords and API tokens out of test code and the repository?** Store them in the CI secret store (GitHub secrets, Jenkins credentials), inject them as environment variables at run time, read them from configuration in code, and never commit them. Add secret scanning (for example gitleaks) and a pre-commit hook, use dedicated test accounts with least privilege, and rotate them. See [7.6](#76-environments-configuration-and-secrets).
+
+**142. What is a quality gate, and give two examples a pipeline can enforce.** A quality gate is an explicit rule that must pass before a change moves on. Examples: all required tests pass and **no new test failures against the baseline**; **coverage on changed lines** is at least an agreed value; no critical or high vulnerabilities in dependencies; for performance, p95 latency and error rate stay under thresholds. See [7.7](#77-reporting-gates-and-flaky-tests).
+
+#### Hard group
+
+**198. Design a pipeline for a UI and API test suite: which stages run on every pull request and which run nightly?**
+
+| Trigger | Stages | Target time |
+|---|---|---|
+| **Every PR** | Build, lint, unit and component tests, contract tests, dependency and secret scan, API smoke, a small UI smoke (3 to 5 critical journeys), changed-line coverage | About 10 to 15 minutes |
+| **Merge to main** | Full API and integration suite, a core UI subset in parallel shards, deploy to the test environment and a health check | 20 to 30 minutes |
+| **Nightly** | Full UI regression across browsers, accessibility checks, a performance baseline, security scan (DAST), flaky-test report | Hours are acceptable |
+| **Release candidate** | Everything above on the release build, plus a production-like smoke after deploy | As needed |
+
+Run stages in order of cost (fail at the cheapest one), use a clean environment per run, pass the same environment parameter to every stage, publish one combined report, and make the PR checks required on the protected branch.
+
+**199. How do you shard a 4-hour suite across 10 CI agents while keeping the result report in one place?** The ideal is 24 minutes plus overhead, but only if shards are **balanced by duration**, not by test count: use timings from previous runs (JUnit XML durations, a test-splitting tool, or Playwright's `--shard=n/10` as a starting point) so each shard takes about the same time. Tests must be independent and use unique data per shard. In GitHub Actions use a matrix with `fail-fast: false`; every shard uploads its raw results (JUnit XML, Allure results or Playwright's blob report) as an artifact with `if: always()`; a final job with `needs:` downloads them all and creates one report (`allure generate`, or `npx playwright merge-reports`). Re-run only the failed shard, not the whole suite.
+
+**200. Tests pass locally in Docker but fail in CI with a timeout. What differs between the two environments?** Check, in this order:
+1. **Resources:** CI agents are smaller and shared, so CPU and memory limits and noisy neighbours turn slow starts into timeouts; `shm-size` for Chrome.
+2. **Startup order:** the application or database is not ready when the tests start (no health check, a `sleep` that was long enough locally).
+3. **Parallelism:** more threads in CI than the system under test can serve.
+4. **Network:** DNS, proxies, firewalls, egress limits, and a slower route to the environment under test.
+5. **Cold caches:** images and dependencies are pulled from scratch, and the first request is slow.
+6. **Environment differences:** data, time zone, locale, fonts, window size, and different image versions (`latest`).
+
+To confirm, run the same image with the same CPU and memory limits, record timings per step, and add health checks and timing logs. Fix the cause (readiness checks, sizing) and do not just raise the timeout.
+
+**201. What are Testcontainers, and how do they differ from a shared test database or a docker-compose file?** Testcontainers starts real dependencies in Docker from the test code, on random ports, and cleans them up automatically. A shared test database is always on, drifts, and is touched by concurrent runs. A compose file is started by a script and is best for a whole stack. Testcontainers puts the dependency's definition in the test, gives each class or suite its own instance, and needs no manual cleanup. See the comparison in [7.12](#712-testcontainers).
+
+**202. How do you use `@Container` with a PostgreSQL container so each test class gets a clean schema without restarting the container every time?** Start one container for the whole JVM (a `static` `@Container` field, or the singleton pattern in a base class), and reset the **state** per class: a `@BeforeAll` that runs Flyway `clean` and `migrate`, or a database per class created from a migrated template. For per-test isolation, use `@Transactional` rollback or `TRUNCATE ... RESTART IDENTITY CASCADE`. Restarting the container costs seconds per class; resetting the schema costs milliseconds. Code in [7.12](#712-testcontainers).
+
+**203. How do you cache Maven dependencies and browser binaries in CI to cut build time, and what is the risk of caching?** Cache `~/.m2` keyed by the hash of `pom.xml` (`actions/setup-java` with `cache: maven` does it), the Playwright browsers in `~/.cache/ms-playwright` keyed by the Playwright version, and Docker layers with a build cache. Risks: a **stale cache** can hide a missing dependency or an outdated version, a **too-broad key** serves the wrong content, a **poisoned cache** (for example from an untrusted fork) can carry malicious files, a cache can contain secrets, and caches grow without limit. Mitigations: precise keys, no cache sharing from forks, size limits, and a **scheduled clean build with no cache** so problems show up.
+
+**204. How do you handle secrets for tests in Jenkins or GitHub Actions, and why must they not appear in logs?** Keep them in the secret store and inject them as environment variables (`withCredentials` in Jenkins, `secrets.*` in Actions), scoped to the job that needs them; use short-lived credentials through OIDC where the platform supports it; and do not pass secrets from fork pull requests. Logs are widely readable, stored for a long time and copied into tickets, so a leaked token is effectively published. Masking only hides the exact registered value: a base64-encoded or transformed copy is not masked, `set -x` and `echo` can reveal values, and traces, HAR files and screenshots may contain tokens. Avoid secrets on command lines, scrub artifacts, scan the repository, and rotate anything that leaks.
+
+**205. What is a flaky-test quarantine, and what rules stop it turning into a place where tests go to die?** A quarantine moves a flaky test out of the blocking suite into a non-blocking one that still runs and reports, so the gate stays trustworthy while the test is fixed. Rules that keep it alive: every entry has an **owner and a ticket**, an **expiry** (for example 14 days) after which it is fixed or deleted, automatic **return to the main suite** after a number of consecutive passes, a **cap on the size** (above it, new feature work pauses or a quarantine-fixing sprint starts), a **weekly review**, and a visible **flake-rate** and quarantine-age dashboard. Retries must be reported as flaky, not silently counted as passes.
+
+**206. How do you run Selenium Grid or a browser container in a pipeline, and how do you size it?** Start a Grid with Docker Compose (hub plus Chrome and Firefox nodes, or `selenium/standalone-chrome`) as a service of the job, wait for `/status` to report ready, point `RemoteWebDriver` at it, and set `shm_size`. For larger loads, run Grid on Kubernetes with autoscaling, or use a cloud grid. **Size by throughput:** the parallel sessions needed are roughly the total sequential test time divided by the target wall-clock time, plus 20 to 30 percent headroom; a browser session needs about a CPU core and one to two gigabytes of memory, which you should confirm by measurement. Watch the session queue length and the p95 time-to-start, and keep parallelism at a level the application under test can serve.
+
+**207. How do you publish Allure or Playwright reports from CI and keep a history of results?** Always upload the results as artifacts with `if: always()`. For **Allure**, keep the `history` folder from the previous report (restore it from the last published report before generating the new one) or use the Jenkins Allure plugin, which keeps it; publish the HTML to GitHub Pages, an object store or the CI server, and link it in the PR comment or Slack message. For **Playwright**, upload `playwright-report/` and, for sharded runs, merge the blob reports first; keep traces for failures. For long-term trends and flaky-test analysis, send JUnit results to a store such as ReportPortal or a database. Set a retention period and do not publish reports containing secrets or personal data to a public site.
+
+**208. A pipeline is red on `main` and the team keeps merging anyway. What changes do you make?** It is a process and trust problem as much as a technical one. (1) **Stop the line:** a red `main` is the first priority; whoever's change broke it fixes or reverts within an agreed time (for example 30 minutes), with a rotating "build captain". (2) **Prevent it at the source:** required checks on pull requests, a merge queue that tests the merge result, and branch protection that blocks merging into a red `main`. (3) **Find the reason it is ignored:** if it is red from flaky tests, quarantine them so a red build means something; if the pipeline is too slow, shrink the PR stage. (4) **Make it visible:** a dashboard, chat alert, and time-to-green as a team metric. (5) **Agree a working agreement** with the team and its manager, and review it after a month.
+
+**209. How do you make a pipeline fail when coverage drops, without punishing a team for adding legitimate untested glue code?** Gate on **coverage of the changed lines** (for example 80 percent, using JaCoCo with diff-cover or a patch-coverage tool) and not on the total. Use a **ratchet** (the total may not fall below the current baseline minus a small tolerance) rather than a fixed global number. Exclude generated code and configuration explicitly in the build file so the exclusions are reviewed. Allow a **labelled override** with a named approver and a short reason for genuine exceptions. Add mutation testing on critical modules, since coverage alone only shows what ran, not what was checked. Review exceptions every month.
+
+### 7.14 Question Index
 
 | Interview question | Covered in |
 |---|---|
@@ -1991,6 +2200,9 @@ An LLM can help in the pipeline by **summarising failures** (grouping the failur
 | Hybrid BDD + REST Assured + Selenium CI/CD | 7.8, [6.8](#68-project-structure-for-a-large-suite) |
 | Scale UI tests to 1000; headless file downloads | 7.2, 7.5 |
 | LLMs in CI/CD | 7.10 |
+| CI/CD and Docker basics (Easy 1.17, questions 135 to 142) | 7.1 to 7.4, 7.6, 7.7, 7.11, 7.13 |
+| Pipeline design, sharding, caching, secrets, flaky quarantine, gates (Hard 2.15, questions 198 to 209) | 7.3 to 7.7, 7.13 |
+| Docker for tests; Testcontainers (Hard 2.15, questions 200 to 202, 206) | 7.11, 7.12, 7.13 |
 
 ---
 

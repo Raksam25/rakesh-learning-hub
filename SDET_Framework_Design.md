@@ -151,6 +151,7 @@ public class OrderRepositoryTest {
 }
 ```
 - Also supports Kafka, Redis, MongoDB, LocalStack (AWS) containers
+- Container lifecycle, the singleton pattern, resetting the schema per class and CI notes: [Automation 7.12](SDET_Automation_Reference.md#712-testcontainers)
 - Each test run gets isolated, real infrastructure — no mocking needed
 
 ---

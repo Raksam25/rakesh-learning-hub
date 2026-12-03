@@ -324,7 +324,7 @@
 
 ## 1.17 CI/CD & Docker — Easy
 
-> **Study from:** [Automation 7.1 What a Test Pipeline Does](SDET_Automation_Reference.md#71-what-a-test-pipeline-does) · [Automation 7.2 Running UI Tests in CI](SDET_Automation_Reference.md#72-running-ui-tests-in-ci) · [Automation 7.3 GitHub Actions](SDET_Automation_Reference.md#73-github-actions)
+> **Study from:** [Automation 7.1 What a Test Pipeline Does](SDET_Automation_Reference.md#71-what-a-test-pipeline-does) · [Automation 7.2 Running UI Tests in CI](SDET_Automation_Reference.md#72-running-ui-tests-in-ci) · [Automation 7.3 GitHub Actions](SDET_Automation_Reference.md#73-github-actions) · [Automation 7.11 Docker for Test Automation](SDET_Automation_Reference.md#711-docker-for-test-automation) · [Automation 7.13 Model Answers: CI/CD, Docker and Testcontainers](SDET_Automation_Reference.md#713-model-answers-cicd-docker-and-testcontainers)
 
 135. What is CI/CD, and where do automated tests fit in the pipeline?
 136. What is the difference between continuous delivery and continuous deployment?
@@ -674,7 +674,7 @@
 
 ## 2.15 CI/CD, Docker & Testcontainers — Hard
 
-> **Study from:** [Automation 7.4 Jenkins](SDET_Automation_Reference.md#74-jenkins) · [Automation 7.5 Parallel Execution and Scaling](SDET_Automation_Reference.md#75-parallel-execution-and-scaling) · [Automation 7.6 Environments, Configuration and Secrets](SDET_Automation_Reference.md#76-environments-configuration-and-secrets) · [Automation 7.7 Reporting, Gates and Flaky Tests](SDET_Automation_Reference.md#77-reporting-gates-and-flaky-tests) · [Framework Design 3 Containerized Testing with Testcontainers](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)
+> **Study from:** [Automation 7.4 Jenkins](SDET_Automation_Reference.md#74-jenkins) · [Automation 7.5 Parallel Execution and Scaling](SDET_Automation_Reference.md#75-parallel-execution-and-scaling) · [Automation 7.6 Environments, Configuration and Secrets](SDET_Automation_Reference.md#76-environments-configuration-and-secrets) · [Automation 7.7 Reporting, Gates and Flaky Tests](SDET_Automation_Reference.md#77-reporting-gates-and-flaky-tests) · [Automation 7.11 Docker for Test Automation](SDET_Automation_Reference.md#711-docker-for-test-automation) · [Automation 7.12 Testcontainers](SDET_Automation_Reference.md#712-testcontainers) · [Automation 7.13 Model Answers: CI/CD, Docker and Testcontainers](SDET_Automation_Reference.md#713-model-answers-cicd-docker-and-testcontainers) · [Framework Design 3 Containerized Testing with Testcontainers](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)
 
 198. Design a pipeline for a UI and API test suite: which stages run on every pull request and which run nightly?
 199. How do you shard a 4-hour suite across 10 CI agents while keeping the result report in one place?
@@ -1126,7 +1126,7 @@
 
 ## 3.15 Quality Metrics, Leadership & Organization — Hardest
 
-> **Study from:** [Leadership 1 Role Scope: Lead, Architect, Principal](SDET_Quality_Leadership.md#1-role-scope-lead-architect-principal) · [Leadership 2 Quality Metrics](SDET_Quality_Leadership.md#2-quality-metrics) · [Leadership 3 Tool Selection and Build vs Buy](SDET_Quality_Leadership.md#3-tool-selection-and-build-vs-buy) · [Leadership 4 Automation Maturity and Roadmap](SDET_Quality_Leadership.md#4-automation-maturity-and-roadmap) · [Leadership 5 Organization Models](SDET_Quality_Leadership.md#5-organization-models) · [Leadership 6 Leading People](SDET_Quality_Leadership.md#6-leading-people) · [Leadership 7 Stakeholders and Release Readiness](SDET_Quality_Leadership.md#7-stakeholders-and-release-readiness) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case)
+> **Study from:** [Leadership 1 Role Scope: Lead, Architect, Principal](SDET_Quality_Leadership.md#1-role-scope-lead-architect-principal) · [Leadership 2 Quality Metrics](SDET_Quality_Leadership.md#2-quality-metrics) · [Leadership 3 Tool Selection and Build vs Buy](SDET_Quality_Leadership.md#3-tool-selection-and-build-vs-buy) · [Leadership 4 Automation Maturity and Roadmap](SDET_Quality_Leadership.md#4-automation-maturity-and-roadmap) · [Leadership 5 Organization Models](SDET_Quality_Leadership.md#5-organization-models) · [Leadership 6 Leading People](SDET_Quality_Leadership.md#6-leading-people) · [Leadership 7 Stakeholders and Release Readiness](SDET_Quality_Leadership.md#7-stakeholders-and-release-readiness) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case) · [Leadership 9 Model Answers to Leadership Questions](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions)
 
 157. Which five metrics would you put on a quality dashboard, and which popular ones would you refuse to report?
 158. Test coverage is 85% but production incidents are rising. How do you investigate?

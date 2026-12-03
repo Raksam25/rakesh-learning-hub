@@ -390,6 +390,152 @@ Pick a real, modest failure: what you decided, what the evidence was, what went 
 ### 9.6 "How would you convince leadership to invest in test infrastructure?"
 Use the business case from 8.3: quantify the current cost (rerun hours, delayed releases, escape costs from real incidents), propose a **small, time-boxed pilot** with a success metric, show options and risks, and commit to report results. People fund pilots with evidence more readily than large plans.
 
+### 9.7 "Which five metrics would you put on a quality dashboard, and which popular ones would you refuse to report?"
+*(Interview question 157, group [3.15](SDET_Interview_Questions.md#315-quality-metrics-leadership--organization--hardest).)*
+
+**Five I would report**, mixing outcomes (is quality improving?) with health (is the system that produces it healthy?):
+1. **Change failure rate or escaped defects by severity:** what reached customers. The outcome that matters.
+2. **Time to feedback:** how long a developer waits for the pull-request pipeline (median and p90).
+3. **Flake rate:** the share of runs that fail and then pass without a code change. It decides whether anyone trusts the suite.
+4. **Mean time to repair a red `main`:** whether the team stops and fixes it.
+5. **Risk coverage:** changed-line coverage plus mutation score on the critical modules, and the share of the top business risks that have an automated check.
+
+**Ones I would refuse as goals:** number of test cases, "percent automated", bugs found per tester, raw pass rate on its own, and a company-wide coverage target. They reward volume over value and are easy to game (see [2.3](#23-metrics-that-mislead)). Every metric gets a **counter-metric** (speed with change failure rate, coverage with mutation score), and none is used to rank individuals. See [2](#2-quality-metrics).
+
+### 9.8 "Test coverage is 85% but production incidents are rising. How do you investigate?"
+*(Interview question 158.)*
+
+Coverage measures what ran, not what was checked, so run an **escape analysis** on the last 20 to 30 incidents and classify each by why the tests did not catch it:
+- **No test existed** for that behaviour (a gap in risk coverage).
+- **A test ran the code but asserted little** (weak assertions: check with mutation testing on the affected modules).
+- **Wrong level:** unit tests pass while integration, contract or configuration defects escape.
+- **Environment or data difference:** production data, scale, feature flags and third-party behaviour that test environments do not reproduce.
+- **Non-functional:** performance, concurrency, security or resilience that no functional test covers.
+- **A detection failure:** the issue was visible in monitoring but no alert fired.
+
+Also check whether volume is the cause (more changes, bigger releases), whether tests are **quarantined or disabled**, and whether coverage is on the **changed** code or only the old code. Then act on the largest category first, for example contract tests for integration escapes, mutation testing on critical modules, production-like data, and alerts. Report the result as a change in the escape rate, not in coverage. See [2](#2-quality-metrics).
+
+### 9.9 "How would you measure the value of the automation suite in money or time?"
+*(Interview question 159.)*
+
+Use your own numbers, in three parts.
+- **Time saved:** manual regression hours avoided per run × runs per year (plus the earlier feedback: a defect found in the pull request costs far less to fix than one found in staging or production).
+- **Losses avoided:** the cost of the escapes that automation caught or would have caught (use real incident costs: engineering hours, support load, refunds, downtime) × the reduction in escape rate.
+- **Cost:** building, maintaining (reruns, flaky fixes, upgrades), infrastructure and licences.
+
+A worked example with **illustrative** numbers: manual regression is 120 hours per release, 24 releases a year, at 60 per hour is 172,800. Automation costs 70,000 a year (people, infrastructure, licences) and removes 80 percent of the manual effort, saving about 138,000, plus three avoided incidents at 15,000 each. The net is about 113,000 a year with payback within the year. State the assumptions and ranges, include maintenance honestly, and compare with alternatives (fewer but better tests, shifting checks to unit and API level). See [8.3](#83-making-the-business-case).
+
+### 9.10 "How do you choose between building an in-house tool and buying one? Walk through a decision matrix."
+*(Interview question 160.)*
+
+1. **Define the need** and the must-haves, without naming a solution.
+2. **Pick weighted criteria** with the stakeholders. For example: fit to our needs (25%), three-year total cost (20%), time to value (15%), integration with our stack (15%), maintenance burden and team skills (15%), vendor risk, lock-in and exit cost (10%).
+3. **Score each option 1 to 5** against each criterion, multiply by the weight and add up.
+4. **Test the result:** change the weights to see whether the ranking is stable, and run a **time-boxed proof of concept** on a real scenario, because a score is only an opinion until it is tried.
+5. **Count total cost of ownership:** build includes the people who maintain it forever; buy includes licences, per-seat growth, customization and what leaving would cost.
+6. **Decide and record** it in an ADR (context, options, decision, consequences, review date), then pilot.
+
+**Rule of thumb:** build only what is specific to your domain and gives you an advantage; buy or adopt everything else. See [3.2](#32-a-weighted-decision-matrix) and [3.4](#34-build-vs-buy).
+
+### 9.11 "Define a maturity model for your automation practice and a 12-month roadmap to move up a level."
+*(Interview question 161.)*
+
+Five levels: **1 ad hoc** (scripts by individuals), **2 repeatable** (a shared framework, a nightly run), **3 standardized** (common patterns, pipeline gates, managed data and environments), **4 measured** (metrics drive decisions, flake and time budgets), **5 optimizing** (risk-based selection, contract tests, shift-right). See [4.1](#41-a-maturity-model-you-can-use).
+
+A 12-month plan from level 2 to level 4, each quarter with an outcome and a measure:
+- **Q1 Stabilize:** quarantine and fix flaky tests, make the pull-request gate trusted. *Measure:* flake rate under 2 percent, red `main` repaired within an hour.
+- **Q2 Standardize:** shared framework and templates, test-data and environment approach, code-review standards for tests. *Measure:* adoption by teams, time to add a new test.
+- **Q3 Scale:** parallel and sharded runs, contract tests between services, ephemeral environments. *Measure:* PR feedback under 15 minutes, fewer integration escapes.
+- **Q4 Optimize:** a metrics dashboard, risk-based test selection, production checks. *Measure:* escape rate and change failure rate trending down.
+
+Review each quarter with data, and be ready to drop a goal that is not paying back. See [4.2](#42-building-a-roadmap).
+
+### 9.12 "Compare an embedded SDET model, a central QA team and a platform model. Which fits a 150-person engineering organization?"
+*(Interview question 162.)*
+
+| | Embedded | Central QA | Platform |
+|---|---|---|---|
+| **Strength** | Product knowledge, fast feedback, quality owned by the team | Consistent practice, specialist depth, flexible allocation | Reusable tooling, shared infrastructure, scale |
+| **Weakness** | Inconsistent standards, isolated engineers | A queue and a hand-off, quality seen as "their job", slow | Can be detached from real team needs, can become a bottleneck |
+| **Fits** | Product teams that ship often | Regulated work and large exploratory or compliance testing | Many teams with common needs |
+
+For about 150 engineers (perhaps 12 to 15 teams) I would use a **hybrid**: a small **platform team** (3 to 5 people) that owns frameworks, pipelines, environments and test data as a product, **embedded SDETs** (roughly one per one or two teams) who coach and build with the team, and **developers who own unit and component tests**. A small central group stays only for specialist areas (security, performance, accessibility, regulated testing). I would phase the change in with a pilot, measure adoption and time to feedback, and keep a community of practice across the SDETs. See [5](#5-organization-models).
+
+### 9.13 "A senior developer refuses to write tests and calls them 'QA's job'. How do you handle it?"
+*(Interview question 163.)*
+
+1. **Listen first.** Find the real reason: time pressure, bad tooling, a past experience with brittle tests, or a belief about roles.
+2. **Use their goals.** Link tests to what they care about: fewer pages at night, faster safe merges, less rework. Show a concrete case where a missing test cost them.
+3. **Remove friction:** fast, reliable tooling, templates and examples, and offer to **pair** on the first tests.
+4. **Make the expectation structural, not personal:** a shared definition of done and a pull-request checklist agreed by the team, with support from the engineering manager, and changed-code coverage visible in the PR.
+5. **Respect the senior's expertise:** ask for their input on the test design and standards so they shape the approach.
+6. **Escalate with data, not complaints,** only if the pattern continues (escape rates from their area, time lost), and through the manager.
+
+I do not mandate a coverage percentage as a stick. The goal is a team where quality is everyone's job. See [5.1](#51-common-interview-questions) and [6.5](#65-handling-conflict-and-resistance).
+
+### 9.14 "How do you mentor a junior SDET who writes working but unmaintainable tests?"
+*(Interview question 164.)*
+
+Treat it as a skill gap, not a performance problem. **Pair** on one real refactor so they feel the benefit (a page object replacing duplicated locators, a data provider replacing copy-paste). Agree a **small written standard** (naming, one behaviour per test, no sleeps, independent tests, builders for data). In reviews, **explain the reason** behind each comment and link to an example, rather than only fixing it. Keep pull requests small so feedback is quick. Give them **ownership** of a cleanup or a reusable helper, which builds judgment, and hold a regular one-to-one with a few clear goals (for example "no new duplicated locators this month"). Recognize progress publicly. Measure through the review comments that stop recurring. See [6.1](#61-mentoring-and-growing-sdets).
+
+### 9.15 "What do you look for when you review a pull request that contains test code?"
+*(Interview question 165.)*
+
+- **Purpose and level:** does it check a real risk, at the cheapest level that can catch it? Is it duplicated elsewhere?
+- **Assertions:** meaningful and specific, not just "no exception". Would the test **fail if the feature broke**? (Try a quick mutation.)
+- **Reliability:** no fixed sleeps, no dependence on test order or shared state, unique and cleaned-up data, and safe under parallel execution.
+- **Readability:** a name that says the behaviour and the condition, a clear arrange, act, assert structure, one reason to fail.
+- **Maintainability:** locators and flows in page objects or helpers, no copied blocks, configuration instead of constants.
+- **Diagnostics:** a failure message that explains what went wrong, and useful logs or attachments.
+- **Cost:** runtime, and whether it belongs in the pull-request suite or the nightly one.
+- **Safety:** no secrets or personal data, no calls to production.
+
+The checklist is in [6.2](#62-code-review-standards-for-test-code).
+
+### 9.16 "How do you hire an SDET, and what is your take-home or live exercise?"
+*(Interview question 166.)*
+
+Start with a **scorecard** for the role: coding, test design judgment, debugging, systems and tools knowledge, and communication. Then a **structured process** that is the same for every candidate: a short screen, a **practical exercise**, a design or strategy discussion, and a behavioural conversation. The exercise: a **live session of 60 to 90 minutes** where the candidate gets a small service or web page with a failing, flaky test, finds the cause, and adds tests for a new behaviour while talking through their choices; or a **take-home limited to 2 to 3 hours** (with a reviewed rubric, and a follow-up discussion about their choices so I know it is their work). I score with a rubric (does it find the real defect, are the assertions meaningful, is the structure maintainable, how do they handle ambiguity) and compare independently with another interviewer. Avoid trivia and brain-teasers, give feedback, and keep the process respectful of the candidate's time. See [6.3](#63-hiring-sdets).
+
+### 9.17 "Release day: a critical bug is found six hours before the deadline. How do you advise the stakeholders?"
+*(Interview question 167.)*
+
+1. **Establish the facts quickly:** who is affected, how severe (data loss, money, security, or a cosmetic issue), how likely, and whether there is a workaround. Reproduce it and identify the cause if possible.
+2. **List the options with their cost and risk:** fix and verify (is six hours realistic, with a targeted regression?), **turn the feature off with a flag**, **roll back** or exclude the change, **a phased rollout** with monitoring, **delay** the release, or **ship with a known issue** and mitigation.
+3. **Recommend one,** with reasoning, and the evidence it needs (for example "fix in four hours, then risk-based regression of the affected area and a canary at 5 percent").
+4. **Make the decision explicit:** the business owner decides; I give the facts, the options and my recommendation, and the decision is recorded.
+5. **Communicate** the status on a regular cadence, and prepare monitoring and a rollback plan.
+6. **Afterwards:** a blameless review of why it was found late and what check would have found it earlier.
+
+See [7](#7-stakeholders-and-release-readiness) and [7.3](#73-defect-triage-and-postmortems).
+
+### 9.18 "Leadership wants to cut the QA budget by 30%. What do you propose?"
+*(Interview question 168.)*
+
+Do not start by cutting; **start with where the money goes** (people, tools, infrastructure, manual regression, environments) and what each part buys in escapes avoided and speed. Then present **options with their consequences** rather than one answer:
+- **First, the waste:** unused licences and overlapping tools, slow or flaky suites that cost more than they return, duplicated tests, over-sized infrastructure, and manual regression that can be automated or dropped.
+- **Then, rebalance toward risk:** concentrate effort on the highest-risk areas, shift routine checks to developers and the pipeline, and share a platform across teams.
+- **Finally, the real cuts:** show what 10, 20 and 30 percent would remove and the **specific risks** that follow (for example "a regression cycle that grows from 2 to 6 days" or "no performance testing before peak season"), and ask leadership to **accept those risks explicitly**.
+
+Protect the work that reduces escapes and time to feedback. Back every point with your own numbers, and propose a review date so the effect of the change is measured. See [8.3](#83-making-the-business-case).
+
+### 9.19 "How do you decide to delete a test suite versus fix it?"
+*(Interview question 169.)*
+
+Judge it by **value against cost**, with data:
+1. **Does it protect a real risk?** If the behaviour no longer matters or the feature is gone, delete.
+2. **Is the risk covered elsewhere** (a lower-level or contract test)? Then delete the duplicate.
+3. **What is its track record?** Count the real defects it caught against the false failures, the maintenance time it consumed and its runtime.
+4. **Why is it failing or flaky?** If the cause is fixable and the value is high, **fix it within a time box**. If the design is wrong (UI tests checking logic), **rewrite it at a lower level**.
+5. **Decide in the open:** record the reasoning, delete with version control as the safety net, and tell the team. Deleting a low-value test is progress, not loss.
+
+Keep a short list of suites by value and cost and review it each quarter. See [8.1](#81-recognizing-test-debt) and [8.2](#82-migrating-a-framework-safely).
+
+### 9.20 "How do you communicate quality risk to a non-technical executive?"
+*(Interview question 170.)*
+
+Use business language, one page, in this order: **the decision needed, the recommendation, the risk, the options.** Describe the risk as *what could happen to customers or revenue*, *how likely*, and *what the evidence is*, and avoid test counts and technical terms. Offer two or three options with their cost and time, say what you recommend and what you need from them and by when. For example: *"If we ship on Friday as planned, there is a moderate chance (we saw it in 2 of 20 test runs) that some customers cannot complete payment for a few hours. That is roughly 40,000 in revenue per hour at peak. Options: fix and ship Monday (low risk), ship Friday with the feature off (no risk to payments, the new feature waits), or ship Friday as is with an on-call team and a ten-minute rollback. I recommend the second. I need a decision by 3 pm."* Use a simple status colour for trends, show the same measures every time so executives learn to read them, and be honest about uncertainty. See [7.1](#71-talking-about-quality-in-business-terms).
+
 ---
 
 ## Quick Self-Assessment for Lead, Architect and Principal Roles
