@@ -1026,7 +1026,155 @@ A framework that must grow from web UI to **UI + API + DB + mobile** needs layer
 
 This lets one scenario run on web and mobile where the behaviour is shared, and keeps an **API + UI test** possible in a single test: create state through the API, drive the UI, verify through the API and DB. Share the business logic and test data; do not force a single locator set onto two different UIs.
 
-### 3.8 Question Index
+### 3.8 Appium in Depth
+
+**Architecture (Appium 2 and later).** The server is a small core; **drivers** and **plugins** are installed separately. This keeps the server light and lets you upgrade a driver on its own.
+
+| Part | Examples | Notes |
+|---|---|---|
+| **Server** | `appium` on port 4723 | Receives W3C WebDriver commands over HTTP |
+| **Drivers** | `uiautomator2` (Android), `espresso` (Android, in-process), `xcuitest` (iOS), `flutter`, `mac2`, `windows` | `appium driver install uiautomator2`; `appium driver list` |
+| **Plugins** | images, relaxed-caps, device-farm and others | `appium plugin install <name>` |
+| **iOS helper** | WebDriverAgent (WDA) | Runs on the device or simulator; a real iPhone needs signing and a provisioning profile, and a Mac with Xcode |
+
+Capabilities use the `appium:` vendor prefix (the Java option classes add it for you):
+
+```java
+UiAutomator2Options options = new UiAutomator2Options()
+        .setUdid(device.udid())
+        .setApp(System.getProperty("app.path"))
+        .setAutoGrantPermissions(true)          // pre-grant runtime permissions
+        .setNoReset(false)                      // reset app state for a clean start
+        .setNewCommandTimeout(Duration.ofSeconds(120));
+```
+
+**App state.** `noReset` and `fullReset` decide whether the app's data survives between sessions; `terminateApp` and `activateApp` restart it inside a session. The most reliable approach is to **create the state through an API or a deep link** and not by tapping through the UI, so each test starts in a known place.
+
+**Hybrid apps and web views.** List the contexts, then switch:
+
+```java
+Set<String> contexts = driver.getContextHandles();           // NATIVE_APP, WEBVIEW_com.acme.shop ...
+String webview = contexts.stream().filter(c -> c.startsWith("WEBVIEW")).findFirst().orElseThrow();
+driver.context(webview);                                      // now Selenium-style web locators work
+driver.context("NATIVE_APP");                                 // back to native
+```
+
+On Android the web view must be debuggable and the matching chromedriver version must be available.
+
+**Running several devices in parallel from one host.** Each device needs its own ports: Android `systemPort` (and `chromeDriverPort` for web views), iOS `wdaLocalPort`; give each session its own `udid`. Either run one Appium server per device or let one server handle several sessions with distinct ports. Selenium Grid 4 can also relay sessions to Appium servers, so the tests use one Grid URL. A small **device allocator** (a pool that hands out a free device and takes it back in `@AfterMethod`) prevents two tests using the same phone.
+
+**System dialogs, permissions and notifications**
+
+| Situation | Approach |
+|---|---|
+| **Runtime permission pop-ups** | Prefer **pre-granting** before the test: `autoGrantPermissions` (Android); `adb shell pm grant <package> <permission>` (the server must allow the `adb_shell` feature); `xcrun simctl privacy booted grant <service> <bundle-id>` for an iOS simulator. If the dialog **is** the behaviour under test, click it with an accessibility or UiSelector locator, or use `autoAcceptAlerts` / `switchTo().alert()` on iOS. |
+| **Biometrics (fingerprint, Face ID)** | Simulators and emulators can simulate them (iOS simulator: `mobile: enrollBiometric` then `mobile: sendBiometricMatch`; Android emulator: `mobile: fingerprint` or `adb emu finger touch`). **Real devices generally cannot be automated for biometrics**, so use a test build or a test-mode flag that bypasses or mocks the prompt, or a cloud provider's biometric injection where offered. |
+| **Push notifications** | Trigger them from the backend (the push service's sandbox or a test endpoint), then open the notification shade (Android) or the system app (iOS) and tap, or **open the same deep link the notification carries**. Test the payload handling and the routing separately from the delivery, because delivery to real devices is outside your control. |
+| **Deep links** | `mobile: deepLink` (both platforms) opens a screen directly, which is also the fastest way to reach a state. |
+| **Interruptions** | Calls, low battery, orientation, backgrounding and resume, offline and slow networks: use driver commands where they exist, or a network-shaping tool (a proxy, the iOS Network Link Conditioner) around the test. |
+
+**Native frameworks as an alternative.** **Espresso** (Android) and **XCUITest** (iOS) run in or next to the app, are faster and more stable, and suit developer-owned UI tests. **Appium** is slower but cross-platform, language-neutral and independent of the app's source. A common split: native frameworks for component and screen tests owned by developers, Appium for a few end-to-end journeys that cross apps, web views or the OS.
+
+**CI for mobile.** Build the app (APK or IPA, signed) once and use the same artifact on every device; iOS builds and real-device runs need macOS agents; start emulators headless with a fixed image and snapshot for fast boot; collect screenshots, video, device logs (`adb logcat`, the iOS system log) and the Appium server log as artifacts.
+
+### 3.9 Operating Grids and Device Farms
+
+**How a Grid session lives and dies.** The test asks for a session, the Router and Distributor place it on a free Node slot (or queue it), commands flow through, and `quit()` releases the slot. If `quit()` never runs, the slot stays busy until the **session timeout**.
+
+| Setting (Grid 4) | Meaning |
+|---|---|
+| `--session-timeout` | Seconds an idle session is kept before the Grid removes it |
+| `--session-request-timeout` | Seconds a new-session request waits in the queue before failing |
+| `--max-sessions` / `SE_NODE_MAX_SESSIONS` | Concurrent browsers on a node |
+| `--drain-after-session-count` | Node restarts after serving this many sessions, which clears accumulated problems |
+
+**Why sessions leak or time out**
+- The test crashed or was killed before `quit()` ran: no `finally`, `@AfterMethod` without `alwaysRun = true`, a CI job cancelled mid-run.
+- `driver.close()` used instead of `quit()`, or `ThreadLocal.remove()` forgotten.
+- More test threads than free slots, so requests queue past the queue timeout.
+- A test sits idle longer than the session timeout, and the next command gets "invalid session id".
+- A node runs out of memory or shared memory, or crashes while the Distributor still sees it as healthy.
+- Too many browsers per node for its CPU.
+
+**Prevention**
+
+```java
+@AfterMethod(alwaysRun = true)                  // runs even when the test failed or threw
+public void tearDown() {
+    DriverManager.quit();                       // quit() the session, then ThreadLocal.remove()
+}
+```
+
+- Keep parallel threads **at or below the free slots**, and set the session timeout to a value a bit above your longest idle gap.
+- Add a **suite-level cleanup** job that deletes sessions left from cancelled runs, and treat the timeout as the safety net, not the plan.
+- Monitor the Grid: queue length, busy slots, node health, session start time; alert when the queue grows.
+- Use **Dynamic Grid** or a container per session so a leak cannot poison the next test; recycle nodes with `--drain-after-session-count`.
+- For a cloud provider, end the session explicitly, report the status, and watch the dashboard for orphaned sessions, since concurrency is billed.
+
+**Self-hosted grid or cloud provider**
+
+| Criterion | Self-hosted (Grid, device lab) | Cloud (BrowserStack, Sauce Labs, LambdaTest) |
+|---|---|---|
+| **Coverage** | Only what you own; no Safari on macOS without Mac hardware; a small device set | Hundreds of browser and OS combinations and real devices |
+| **Cost shape** | Hardware and engineering time; cheap per run at high volume | Subscription by parallel sessions or minutes; cost grows with the matrix |
+| **Setup and upkeep** | You patch, scale and monitor; a device lab needs cables, charging, OS updates and replacement | Provider handles it |
+| **Speed** | Close to the application; low latency | Network latency; a tunnel to non-public apps |
+| **Security and data** | Stays in your network | Data leaves your network; check residency and agreements, and use a tunnel |
+| **Burst capacity** | Fixed until you add machines | Elastic up to the plan's concurrency |
+| **Debugging** | Whatever you build (video, logs) | Video, logs and network capture included |
+
+A common result is a **hybrid**: containerized browsers and emulators for the bulk of regression, a cloud provider for the wide matrix and real devices, and a small in-house set only for hardware-specific or very high-volume needs. Calculate the break-even from your own volume: monthly cloud fee against the hardware, hosting and the engineer time needed to run a grid.
+
+**Real devices or emulators**
+
+| | Emulator / simulator | Real device |
+|---|---|---|
+| **Cost and speed** | Cheap, fast to start, easy to parallelize | Slower, limited supply, costs per device or per minute |
+| **Good for** | Most regression, CI feedback | Performance, thermals and battery, camera, sensors, Bluetooth and NFC, push delivery, manufacturer skins, final confidence |
+| **Blind spots** | Different CPU and GPU behaviour, no real sensors, missing or extra vendor services, keyboards and dialogs that differ | Fragile to set up, stateful (leftover data), limited availability |
+
+**Choosing the browser, OS and device matrix.** Start from **your analytics** (the combinations that cover roughly 90 to 95 percent of users) and from contract or regulatory requirements. Add **risk** (payment and login flows on more combinations) and your **support policy** (for example the current and previous two OS versions). Group into tiers: **Tier 1** gets the full regression, **Tier 2** a smoke run, **Tier 3** is best effort and covered by user reports. For mobile include screen-size classes, a low-end device, the main manufacturers, and at least one oldest-supported OS. Review the matrix every quarter, and run the full matrix nightly or per release, not on every commit.
+
+### 3.10 Model Answers: Mobile and Cloud Grids
+
+These answer the Mobile & Cloud Grids group in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) ([2.18](SDET_Interview_Questions.md#218-mobile--cloud-grids--hard), questions 234 to 241), plus questions 16 and 106 on extending a framework to mobile.
+
+**234. What is the architecture of Selenium Grid 4 (router, distributor, session map, nodes)?** A test sends a new-session request to the **Router**, the single entry point. The Router passes it to the **Distributor**, which finds a **Node** with a free slot that matches the requested capabilities; if none is free, the request waits in the **Session Queue**. The **Session Map** records which Node holds which session, so later commands from the test go through the Router straight to the right Node. Nodes host the browsers (one browser instance per slot), and the **Event Bus** carries messages between the components. The three modes are Standalone (everything in one process), Hub and Node, and Fully distributed for large scale; a Dynamic Grid starts a container per session. See [3.2](#32-selenium-grid-4).
+
+**235. How do you choose between a self-hosted grid and a cloud provider such as BrowserStack or Sauce Labs?** I compare them on coverage (real devices, Safari, older versions), three-year cost at my real volume, burst capacity, security and data residency, speed and tunnel needs for non-public apps, debugging tools, and the engineering time to run a grid. Cloud wins when coverage breadth and low upkeep matter and the matrix is wide; a self-hosted grid wins for high volume on a narrow matrix, strict data control, or a private network. In practice I use both: containers and emulators for the bulk of runs and a cloud provider for the wide matrix and real devices. See the table in [3.9](#39-operating-grids-and-device-farms).
+
+**236. Which locator strategies are the most stable for Appium on Android and iOS?** First the **accessibility id**: `content-desc` on Android and `accessibilityIdentifier` on iOS. It is stable, fast, cross-platform when both apps use the same names, and it doubles as an accessibility check. Then the platform id (`resource-id` on Android), then platform selectors: Android UiSelector, iOS predicate string and class chain. Avoid XPath, which is slow and breaks when the layout changes, and avoid visible text (it changes with language). The real fix is to **agree with developers that every interactive element gets a stable test identifier** (in Jetpack Compose `Modifier.testTag`, exposed with `testTagsAsResourceId`; in SwiftUI `.accessibilityIdentifier`), and to put locators in one place per screen. See [3.6](#36-mobile-testing-with-appium).
+
+**237. How do you decide which browser and OS combinations to cover?** From data and risk, not from a cross product. Use analytics to find the combinations that cover about 90 to 95 percent of users, add contractual or regulatory needs and the support policy, and weight toward high-risk flows such as login and payment. Organize it in tiers: full regression on the primary browser for every commit, a smoke or critical-path set on the others per merge, and the full matrix nightly or per release. On mobile add screen-size classes, a low-end device and the oldest supported OS. Review it every quarter, and drop combinations that nobody uses. See [3.5](#35-cross-browser-strategy) and [3.9](#39-operating-grids-and-device-farms).
+
+**238. How do you run the same page-object framework against web and mobile?** Share the **behaviour**, not the implementation. Tests and flows call an interface (`LoginScreen.loginAs(user)`); there is a web implementation (Selenium or Playwright) and a mobile implementation (Appium), chosen by a factory from configuration (`-Dplatform=web|android|ios`). The driver layer, test data, API clients and reporting are shared. Share only where the behaviour is the same (login, search, checkout); do not force parity for platform-specific interactions such as swipes, permissions or deep links, which get their own steps. See [3.7](#37-extending-the-framework-to-mobile-api-and-db).
+
+```java
+public interface LoginScreen { void loginAs(User user); String errorMessage(); }
+
+class WebLoginPage     implements LoginScreen { /* Selenium locators */ }
+class AndroidLoginScreen implements LoginScreen { /* AppiumBy.accessibilityId("login_button") */ }
+
+public final class Screens {
+    public static LoginScreen login() {
+        return switch (Config.platform()) {
+            case WEB     -> new WebLoginPage(DriverManager.web());
+            case ANDROID -> new AndroidLoginScreen(DriverManager.mobile());
+            case IOS     -> new IosLoginScreen(DriverManager.mobile());
+        };
+    }
+}
+```
+
+**239. How do you debug a mobile test that passes on an emulator but fails on a real device?** Find what differs, with evidence. (1) **Collect the logs and video** from the failing run: the Appium server log, `adb logcat` or the iOS system log, screenshots and the page source at the point of failure. (2) **Compare the environments:** OS version, manufacturer skin, screen size and density, build variant (debug or release), language, installed services, permissions state, and leftover app data. (3) **Look at the usual causes:** timing (a real device is slower, so a missing explicit wait fails), a manufacturer's own permission dialogs or keyboard covering an element, a system overlay, a different WebView, missing Google services, network differences, and the device's state from earlier tests. (4) **Reproduce** on the same OS and model (a cloud device if you do not own one), with a clean install. (5) **Fix the cause**: a proper wait, a pre-granted permission, a more robust locator, a reset between tests, and not a longer sleep. Then add the device to the matrix if it is a real user segment.
+
+**240. What are common causes of grid sessions timing out or being leaked, and how do you prevent them?** Leaks come from sessions that are never ended: a crash or a cancelled CI job before `quit()`, `close()` used instead of `quit()`, a missing `ThreadLocal.remove()`, or teardown that is not `alwaysRun`. Timeouts come from more threads than free slots (the queue timeout expires), idle gaps longer than the session timeout, and overloaded or crashed nodes (CPU, memory, shared memory). Prevent them with `@AfterMethod(alwaysRun = true)` calling `quit()` and `remove()`, parallelism that does not exceed the slots, session and queue timeouts set deliberately, a periodic cleanup of orphaned sessions, node recycling (`--drain-after-session-count`), container-per-session (Dynamic Grid), and monitoring of queue length and node health with alerts. See [3.9](#39-operating-grids-and-device-farms).
+
+**241. How do you handle permissions pop-ups, biometric prompts or push notifications in a mobile test?** Avoid the pop-up when it is not the thing under test: **pre-grant permissions** (`autoGrantPermissions`, `adb shell pm grant`, `simctl privacy grant`). When the dialog's behaviour is what you test, interact with it through its accessibility locator or `switchTo().alert()` on iOS. **Biometrics** can be simulated on emulators and simulators; on real devices they usually cannot be automated, so use a test build or flag that mocks the prompt, or a cloud provider feature, and cover the real prompt with a small manual check. **Push notifications:** trigger them from the backend sandbox, open the notification shade (Android) or the system app (iOS), and tap, or open the notification's deep link directly; test payload handling and routing separately from the delivery, since delivery to real devices is outside your control. Details in [3.8](#38-appium-in-depth).
+
+**16 and 106. How would you extend your framework to support mobile tests, and design a hybrid framework for UI, API, DB and mobile?** Layer it so nothing above the driver cares about the platform: scenarios written as behaviours, screen and page objects behind interfaces with web and mobile implementations, a driver factory selected by configuration, shared API and database layers for set-up and verification, one reporting format, and per-platform configuration with CI secrets. Create state through the API, drive the UI, and verify through the API and the database. See [3.7](#37-extending-the-framework-to-mobile-api-and-db).
+
+### 3.11 Question Index
 
 | Interview question | Covered in |
 |---|---|
@@ -1035,6 +1183,10 @@ This lets one scenario run on web and mobile where the behaviour is shared, and 
 | Cross-browser launch with a Factory and an Enum | 3.3, 3.5 |
 | Cloud providers, cross-browser and OS matrix | 3.4, 3.5 |
 | Extend the framework to mobile; hybrid framework for UI, API, DB and mobile | 3.6, 3.7 |
+| Selenium Grid 4 architecture; session leaks and timeouts (Hard 2.18, questions 234 and 240) | 3.2, 3.9, 3.10 |
+| Self-hosted grid vs cloud provider; browser, OS and device matrix (questions 235 and 237) | 3.4, 3.5, 3.9, 3.10 |
+| Appium locators, permissions, biometrics, push, real device vs emulator (questions 236, 239, 241) | 3.6, 3.8, 3.9, 3.10 |
+| Same page objects for web and mobile (question 238) | 3.7, 3.10 |
 
 ---
 

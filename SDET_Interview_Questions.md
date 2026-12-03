@@ -731,7 +731,7 @@
 
 ## 2.18 Mobile & Cloud Grids — Hard
 
-> **Study from:** [Automation 3.2 Selenium Grid 4](SDET_Automation_Reference.md#32-selenium-grid-4) · [Automation 3.4 Cloud Providers](SDET_Automation_Reference.md#34-cloud-providers) · [Automation 3.5 Cross-Browser Strategy](SDET_Automation_Reference.md#35-cross-browser-strategy) · [Automation 3.6 Mobile Testing with Appium](SDET_Automation_Reference.md#36-mobile-testing-with-appium)
+> **Study from:** [Automation 3.2 Selenium Grid 4](SDET_Automation_Reference.md#32-selenium-grid-4) · [Automation 3.4 Cloud Providers](SDET_Automation_Reference.md#34-cloud-providers) · [Automation 3.5 Cross-Browser Strategy](SDET_Automation_Reference.md#35-cross-browser-strategy) · [Automation 3.6 Mobile Testing with Appium](SDET_Automation_Reference.md#36-mobile-testing-with-appium) · [Automation 3.8 Appium in Depth](SDET_Automation_Reference.md#38-appium-in-depth) · [Automation 3.9 Operating Grids and Device Farms](SDET_Automation_Reference.md#39-operating-grids-and-device-farms) · [Automation 3.10 Model Answers: Mobile and Cloud Grids](SDET_Automation_Reference.md#310-model-answers-mobile-and-cloud-grids)
 
 234. What is the architecture of Selenium Grid 4 (router, distributor, session map, nodes)?
 235. How do you choose between a self-hosted grid and a cloud provider such as BrowserStack or Sauce Labs?
