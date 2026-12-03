@@ -1,5 +1,7 @@
 # Agent Skills & Subagents in Claude Code — Complete Guide
 
+*Last updated: 2026-12-03. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
+
 > From zero to production: a team reference for understanding, building, and using Agent Skills and Subagents in daily development and testing workflows.
 
 **Sources:** [Anthropic Academy — Introduction to Agent Skills](https://anthropic.skilljar.com/introduction-to-agent-skills) · [Introduction to Subagents](https://anthropic.skilljar.com/introduction-to-subagents) · [Claude Code official docs](https://code.claude.com/docs)

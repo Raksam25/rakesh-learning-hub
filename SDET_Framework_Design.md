@@ -1,5 +1,7 @@
 # SDET Framework Design
 
+*Last updated: 2026-12-03.*
+
 > Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, and multi-team framework architecture. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §12.
 
 ## Table of Contents

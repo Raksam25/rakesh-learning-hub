@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 14,600 lines across thirteen documents, each with its own table of
+Roughly 14,700 lines across thirteen documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -43,7 +43,7 @@ pick by the job you're doing, not the subject:
 | [`SDET_NonFunctional_Testing.md`](SDET_NonFunctional_Testing.md) | **Beyond functional.** Testable non-functional requirements, security testing (OWASP, SAST/DAST/SCA, authorization tests, ZAP in CI), accessibility (WCAG, axe), visual regression, performance with k6/Gatling/Locust, other quality attributes, and a pipeline placement table. | 408 lines, 7 sections |
 | [`SDET_Quality_Leadership.md`](SDET_Quality_Leadership.md) | **Lead / architect / principal leadership.** Role scope, quality metrics (DORA, escape rate, flake rate, mutation score), tool selection and build vs buy, maturity model and roadmap, team models, mentoring and hiring, stakeholder communication, test debt and migrations, and model answers to leadership questions. | 404 lines, 9 sections |
 | [`JavaScript_Reference.md`](JavaScript_Reference.md) | **JavaScript for SDETs.** Scope, `this`, closures, prototypes, async/await and the event loop, JavaScript in Selenium/Playwright/Cypress, and TypeScript essentials. | 380 lines, 7 sections |
-| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~450 questions sorted Easy → Hard → Hardest across Java, Selenium, REST Assured, SQL, BDD, JMeter and framework design. Mostly unanswered on purpose — answer them from the documents above — closing with worked framework-design scenarios. | 821 lines, 3 tiers |
+| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~450 questions sorted Easy → Hard → Hardest across Java, Selenium, REST Assured, SQL, BDD, JMeter and framework design. Mostly unanswered on purpose: every group opens with a **Study from** line linking to the section that answers it, and the file closes with worked framework-design scenarios. | 941 lines, 3 tiers, 39 groups |
 
 ### AI-assisted development
 
@@ -113,7 +113,8 @@ digit (not a valid CSS selector) and silently cancels the jump — which is
 `querySelectorAll` to CSS-escape a leading-digit id before it reaches the
 browser's native implementation, instead of changing the ids themselves.
 
-Verified end-to-end with a real browser (not just static link-checking):
-every one of this repo's 107 in-page anchor links was loaded, clicked, and
-confirmed to scroll its target heading into view, with zero console errors
-across all 7 content pages.
+When this was first set up it was verified end-to-end in a real browser: all
+107 in-page anchor links (then across 7 content pages) were clicked and
+confirmed to scroll to their heading with zero console errors. The site has
+grown since, and that browser check has **not been re-run**; the current
+links are only verified statically (every file and anchor resolves).

@@ -1,5 +1,7 @@
 # Java / DSA Practice Question Bank
 
+*Last updated: 2026-12-03.*
+
 > **Scope.** A topic-grouped bank of Java and DSA practice problems: basics, loops
 > and digit manipulation through arrays, strings, recursion, sorting, searching,
 > trees, graphs and dynamic programming, then OOP, collections and concurrency.
@@ -17,6 +19,34 @@
 > **Answers are my own derivations**, not an official answer key, and are not
 > verified against any platform. Treat this as study notes: useful for recall and
 > interview prep, but check anything you intend to rely on.
+
+---
+
+## Table of Contents
+- [1. Basics — I/O, Loops, Digit Manipulation](#1-basics--io-loops-digit-manipulation)
+- [2. Number Theory](#2-number-theory)
+- [3. Time Complexity Analysis (Conceptual)](#3-time-complexity-analysis-conceptual)
+- [4. Pattern Printing (Nested Loops)](#4-pattern-printing-nested-loops)
+- [5. Arrays — Basics](#5-arrays--basics)
+- [6. Prefix Sum / Sliding Window / Two Pointers](#6-prefix-sum--sliding-window--two-pointers)
+- [7. Hashing (HashMap / HashSet)](#7-hashing-hashmap--hashset)
+- [8. Strings](#8-strings)
+- [9. Bit Manipulation](#9-bit-manipulation)
+- [10. Recursion](#10-recursion)
+- [11. Binary Search](#11-binary-search)
+- [12. Sorting](#12-sorting)
+- [13. Linked Lists](#13-linked-lists)
+- [14. Stacks, Queues, Deque](#14-stacks-queues-deque)
+- [15. Trees (Binary Trees & BST)](#15-trees-binary-trees--bst)
+- [16. Tries](#16-tries)
+- [17. Greedy Algorithms](#17-greedy-algorithms)
+- [18. Dynamic Programming](#18-dynamic-programming)
+- [19. Backtracking](#19-backtracking)
+- [20. Graphs](#20-graphs)
+- [21. Combinatorics / Math (Advanced)](#21-combinatorics--math-advanced)
+- [22. OOP Fundamentals](#22-oop-fundamentals)
+- [23. Collections Framework & Generics](#23-collections-framework--generics)
+- [24. Multithreading & Concurrency](#24-multithreading--concurrency)
 
 ---
 

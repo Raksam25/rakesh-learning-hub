@@ -1,5 +1,7 @@
 # SDET Quality Leadership
 
+*Last updated: 2026-12-03.*
+
 > Lead SDET / Test Architect / Principal Test Engineer topics that are not tools: role scope, quality metrics, tool selection, maturity and roadmap, team models, people leadership, stakeholder communication, test debt and migrations, and model answers to leadership interview questions. Technical depth is in [SDET_Framework_Design.md](SDET_Framework_Design.md) and [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md).
 
 ## Table of Contents

@@ -1,5 +1,7 @@
 # JavaScript Reference for SDETs
 
+*Last updated: 2026-12-03.*
+
 > The JavaScript (and a little TypeScript) an SDET needs: language fundamentals, asynchronous code, and how JavaScript is
 > used in test automation. Answers the JavaScript questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md)
 > (Easy 1.11 and Hard 2.9). It is also the language background for the Playwright section of

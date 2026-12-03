@@ -1,5 +1,7 @@
 # Model Context Protocol (MCP) — Complete Guide
 
+*Last updated: 2026-12-03. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
+
 > From zero to production: a team reference for understanding, building, and deploying MCP servers and clients.
 
 ---

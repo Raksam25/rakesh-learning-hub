@@ -1,13 +1,54 @@
-# CORE JAVA SDET INTERVIEW QUESTIONS — SORTED BY DIFFICULTY
-> Ordered: Easy → Hard → Hardest  
+# SDET Interview Questions — Sorted by Difficulty
+
+*Last updated: 2026-12-03.*
+> Ordered: Easy → Hard → Hardest. Each group starts with a **Study from** line linking to where the answers are explained.  
 > Covers: Core Java · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding
 
 ---
 
 ## Table of Contents
 - [🟢 Section 1 — Easy](#-section-1--easy)
+  - [1.1 Java Basics — Easy](#11-java-basics--easy)
+  - [1.2 OOP Basics — Easy](#12-oop-basics--easy)
+  - [1.3 Strings & Wrappers — Easy](#13-strings--wrappers--easy)
+  - [1.4 Collections — Easy](#14-collections--easy)
+  - [1.5 Exceptions — Easy](#15-exceptions--easy)
+  - [1.6 Multithreading — Easy](#16-multithreading--easy)
+  - [1.7 Java 8 — Easy](#17-java-8--easy)
+  - [1.8 Database — Easy (Foundation Check)](#18-database--easy-foundation-check)
+  - [1.9 API / REST Assured — Easy](#19-api--rest-assured--easy)
+  - [1.10 Selenium — Easy](#110-selenium--easy)
+  - [1.11 JavaScript — Easy](#111-javascript--easy)
+  - [1.12 JMeter / Performance Testing — Easy](#112-jmeter--performance-testing--easy)
+  - [1.13 BDD / Framework Design — Easy](#113-bdd--framework-design--easy)
+  - [1.14 AI / LLM — Easy](#114-ai--llm--easy)
+  - [1.15 Coding Problems — Easy](#115-coding-problems--easy)
 - [🔥 Section 2 — Hard](#-section-2--hard)
+  - [2.1 Java Internals — Hard](#21-java-internals--hard)
+  - [2.2 Collections Deep Dive — Hard](#22-collections-deep-dive--hard)
+  - [2.3 Concurrency — Hard](#23-concurrency--hard)
+  - [2.4 Java 8+ — Hard](#24-java-8--hard)
+  - [2.5 Database SQL — Hard](#25-database-sql--hard)
+  - [2.6 SDET Database Validation — Hard](#26-sdet-database-validation--hard)
+  - [2.7 API / REST Assured — Hard](#27-api--rest-assured--hard)
+  - [2.8 Selenium — Hard](#28-selenium--hard)
+  - [2.9 JavaScript — Hard](#29-javascript--hard)
+  - [2.10 JMeter — Hard](#210-jmeter--hard)
+  - [2.11 BDD / Framework — Hard](#211-bdd--framework--hard)
+  - [2.12 AI / LLM SDET Use Cases — Hard](#212-ai--llm-sdet-use-cases--hard)
+  - [2.13 Coding Problems — Hard](#213-coding-problems--hard)
 - [🔴 Section 3 — Hardest](#-section-3--hardest)
+  - [3.1 Java Memory Model & JVM Internals — Hardest](#31-java-memory-model--jvm-internals--hardest)
+  - [3.2 Advanced Concurrency Design — Hardest](#32-advanced-concurrency-design--hardest)
+  - [3.3 Test Automation Framework Design — Hardest](#33-test-automation-framework-design--hardest)
+  - [3.4 Database Architecture — Hardest](#34-database-architecture--hardest)
+  - [3.5 API Framework Design — Hardest](#35-api-framework-design--hardest)
+  - [3.6 Selenium Framework Design — Hardest](#36-selenium-framework-design--hardest)
+  - [3.7 AI / LLM Framework Design — Hardest](#37-ai--llm-framework-design--hardest)
+  - [3.8 JMeter / Performance — Hardest](#38-jmeter--performance--hardest)
+  - [3.9 BDD + Hybrid Framework — Hardest](#39-bdd--hybrid-framework--hardest)
+  - [3.10 Ultimate Practice Scenarios — Hardest](#310-ultimate-practice-scenarios--hardest)
+  - [3.11 SDET Lead — Coding Challenges (Hardest)](#311-sdet-lead--coding-challenges-hardest)
 
 ---
 
@@ -17,6 +58,8 @@
 ---
 
 ## 1.1 Java Basics — Easy
+
+> **Study from:** [Java Reference 1.1 JVM Architecture & Memory Model](Java_Complete_Reference.md#11-jvm-architecture--memory-model) · [Java Reference 1.2 Data Types](Java_Complete_Reference.md#12-data-types)
 
 1. Difference between JDK, JRE, and JVM?
 2. Why is Java platform-independent?
@@ -33,6 +76,8 @@
 
 ## 1.2 OOP Basics — Easy
 
+> **Study from:** [Java Reference 1.3 OOP Pillars](Java_Complete_Reference.md#13-oop-pillars) · [Java Reference 1.11 IS-A vs HAS-A Relationship](Java_Complete_Reference.md#111-is-a-vs-has-a-relationship) · [SDET Java 1 OOP for Test Automation](SDET_Java_Reference.md#1-oop-for-test-automation)
+
 11. Explain encapsulation with example.
 12. What is polymorphism?
 13. What is the diamond problem? Why is multiple inheritance not supported in Java?
@@ -47,6 +92,8 @@
 
 ## 1.3 Strings & Wrappers — Easy
 
+> **Study from:** [Java Reference 1.8 String, StringBuilder, StringBuffer](Java_Complete_Reference.md#18-string-stringbuilder-stringbuffer) · [Java Reference 1.9 Wrapper Classes & Autoboxing / Unboxing](Java_Complete_Reference.md#19-wrapper-classes--autoboxing--unboxing) · [SDET Java 7 String Handling & Assertions](SDET_Java_Reference.md#7-string-handling--assertions)
+
 20. Why is String immutable?
 21. Difference between == and equals()?
 22. What is the String pool?
@@ -58,6 +105,8 @@
 
 ## 1.4 Collections — Easy
 
+> **Study from:** [Java Reference 2.2 Comparable vs Comparator](Java_Complete_Reference.md#22-comparable-vs-comparator) · [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [SDET Java 4 Collections for Test Data Management](SDET_Java_Reference.md#4-collections-for-test-data-management)
+
 26. Difference between List, Set, and Map?
 27. ArrayList vs LinkedList?
 28. HashMap vs Hashtable?
@@ -68,6 +117,8 @@
 
 ## 1.5 Exceptions — Easy
 
+> **Study from:** [Java Reference 2.4 Exception Handling](Java_Complete_Reference.md#24-exception-handling) · [SDET Java 3 Exception Handling in Test Code](SDET_Java_Reference.md#3-exception-handling-in-test-code)
+
 31. Checked vs unchecked exceptions?
 32. throw vs throws?
 33. Can the finally block be skipped?
@@ -76,6 +127,8 @@
 
 ## 1.6 Multithreading — Easy
 
+> **Study from:** [Java Reference 3.1 Thread Lifecycle](Java_Complete_Reference.md#31-thread-lifecycle) · [Java Reference 3.3 Synchronization](Java_Complete_Reference.md#33-synchronization) · [SDET Java 8 Concurrency for Parallel Test Execution](SDET_Java_Reference.md#8-concurrency-for-parallel-test-execution)
+
 34. Thread vs Runnable?
 35. start() vs run()?
 36. What is synchronization?
@@ -83,6 +136,8 @@
 ---
 
 ## 1.7 Java 8 — Easy
+
+> **Study from:** [Java Reference 4.1 Lambda Expressions](Java_Complete_Reference.md#41-lambda-expressions) · [Java Reference 4.4 Streams API](Java_Complete_Reference.md#44-streams-api) · [SDET Java 9 Java 8+ for Clean Test Code](SDET_Java_Reference.md#9-java-8-for-clean-test-code)
 
 37. What is a lambda expression?
 38. What is a functional interface?
@@ -93,6 +148,8 @@
 ---
 
 ## 1.8 Database — Easy (Foundation Check)
+
+> **Study from:** [Automation 5.1 Database Foundations](SDET_Automation_Reference.md#51-database-foundations) · [Automation 5.2 Core Querying](SDET_Automation_Reference.md#52-core-querying) · [Automation 5.4 Transactions, ACID and Locking](SDET_Automation_Reference.md#54-transactions-acid-and-locking)
 
 42. What is a database and why is it used?
 43. Difference between DBMS and RDBMS?
@@ -108,6 +165,8 @@
 ---
 
 ## 1.9 API / REST Assured — Easy
+
+> **Study from:** [Automation 4.1 REST and HTTP Fundamentals](SDET_Automation_Reference.md#41-rest-and-http-fundamentals) · [Automation 4.2 REST Assured Basics](SDET_Automation_Reference.md#42-rest-assured-basics)
 
 52. What is an API? What is a REST API?
 53. Difference between SOAP and REST?
@@ -131,6 +190,8 @@
 
 ## 1.10 Selenium — Easy
 
+> **Study from:** [Automation 1.1 What Selenium Is, and What Changed in Selenium 4](SDET_Automation_Reference.md#11-what-selenium-is-and-what-changed-in-selenium-4) · [Automation 1.3 Locators](SDET_Automation_Reference.md#13-locators) · [Automation 1.5 Element Interactions](SDET_Automation_Reference.md#15-element-interactions)
+
 69. What is Selenium? Which Selenium components do you know?
 70. Difference between Selenium 3 and Selenium 4.
 71. What are locators in Selenium? (id, name, className, xpath, cssSelector, linkText, tagName)
@@ -143,6 +204,8 @@
 ---
 
 ## 1.11 JavaScript — Easy
+
+> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting)
 
 77. Difference between var, let, and const?
 78. What is hoisting?
@@ -158,6 +221,8 @@
 
 ## 1.12 JMeter / Performance Testing — Easy
 
+> **Study from:** [Automation 8.1 Performance Testing Concepts](SDET_Automation_Reference.md#81-performance-testing-concepts) · [Automation 8.2 What JMeter Is](SDET_Automation_Reference.md#82-what-jmeter-is) · [Automation 8.3 Building a Realistic Script](SDET_Automation_Reference.md#83-building-a-realistic-script)
+
 86. What is performance testing? Difference between load, stress, and soak testing?
 87. What is JMeter? When would you use it?
 88. What are the main components of JMeter? (Thread Group, Samplers, Listeners, Config Elements, Assertions)
@@ -172,6 +237,8 @@
 
 ## 1.13 BDD / Framework Design — Easy
 
+> **Study from:** [Automation 6.1 What BDD Is](SDET_Automation_Reference.md#61-what-bdd-is) · [Automation 6.2 Gherkin](SDET_Automation_Reference.md#62-gherkin) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design)
+
 95. What is BDD, and how is it different from TDD?
 96. What are the advantages of using BDD in automation?
 97. What is Gherkin syntax? Explain Given-When-Then.
@@ -184,6 +251,8 @@
 
 ## 1.14 AI / LLM — Easy
 
+> **Study from:** [Automation 9.1 Fundamentals](SDET_Automation_Reference.md#91-fundamentals)
+
 102. What is a Large Language Model (LLM)?
 103. What are prompts and prompt engineering?
 104. What is zero-shot vs few-shot learning?
@@ -193,6 +262,8 @@
 ---
 
 ## 1.15 Coding Problems — Easy
+
+> **Study from:** [DSA 1 Basics — I/O, Loops, Digit Manipulation](Java_DSA_Practice_Questions.md#1-basics--io-loops-digit-manipulation) · [Automation 4.2 REST Assured Basics](SDET_Automation_Reference.md#42-rest-assured-basics)
 
 107. Reverse a string without using built-in methods.
 108. Count character frequency in a string.
@@ -230,6 +301,8 @@
 
 ## 2.1 Java Internals — Hard
 
+> **Study from:** [Java Reference 1.1 JVM Architecture & Memory Model](Java_Complete_Reference.md#11-jvm-architecture--memory-model) · [Java Reference 2.6 Object Class Methods](Java_Complete_Reference.md#26-object-class-methods) · [Concepts 1 JVM Architecture & Memory Model](Java_Concept_Questions.md#1-jvm-architecture--memory-model)
+
 1. What happens internally when you create a String?
 2. Explain immutability. How would you design an immutable class?
 3. How does equals() and hashCode() affect collections? Why is the contract critical?
@@ -243,6 +316,8 @@
 ---
 
 ## 2.2 Collections Deep Dive — Hard
+
+> **Study from:** [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Java Reference 7.2 Collections Time Complexity](Java_Complete_Reference.md#72-collections-time-complexity)
 
 10. How does HashMap work internally? (hashing, bucket, linked list → tree conversion, resize)
 11. Why does HashMap allow one null key?
@@ -258,6 +333,8 @@
 
 ## 2.3 Concurrency — Hard
 
+> **Study from:** [Java Reference 3.3 Synchronization](Java_Complete_Reference.md#33-synchronization) · [Java Reference 3.8 Concurrent Utilities](Java_Complete_Reference.md#38-concurrent-utilities) · [SDET Java 2 Static, ThreadLocal & Parallel Test Safety](SDET_Java_Reference.md#2-static-threadlocal--parallel-test-safety) · [SDET Java 8 Concurrency for Parallel Test Execution](SDET_Java_Reference.md#8-concurrency-for-parallel-test-execution)
+
 19. What is deadlock and what are the techniques to avoid it?
 20. Difference between volatile and synchronized. When is volatile enough?
 21. What is ThreadLocal? Where would you use it in test automation?
@@ -269,6 +346,8 @@
 ---
 
 ## 2.4 Java 8+ — Hard
+
+> **Study from:** [Java Reference 4.4 Streams API](Java_Complete_Reference.md#44-streams-api) · [Java Reference 4.5 Optional (Java 8)](Java_Complete_Reference.md#45-optional-java-8) · [SDET Java 9 Java 8+ for Clean Test Code](SDET_Java_Reference.md#9-java-8-for-clean-test-code)
 
 26. When should streams NOT be used?
 27. How do you handle exceptions inside a stream pipeline?
@@ -283,6 +362,8 @@
 ---
 
 ## 2.5 Database SQL — Hard
+
+> **Study from:** [Automation 5.2 Core Querying](SDET_Automation_Reference.md#52-core-querying) · [Automation 5.3 Indexes and Performance](SDET_Automation_Reference.md#53-indexes-and-performance) · [Automation 5.4 Transactions, ACID and Locking](SDET_Automation_Reference.md#54-transactions-acid-and-locking)
 
 35. Difference between WHERE and HAVING?
 36. Difference between INNER JOIN, LEFT JOIN, and RIGHT JOIN?
@@ -305,6 +386,8 @@
 
 ## 2.6 SDET Database Validation — Hard
 
+> **Study from:** [Automation 5.5 Why an SDET Validates the Database](SDET_Automation_Reference.md#55-why-an-sdet-validates-the-database) · [Automation 5.6 What to Validate](SDET_Automation_Reference.md#56-what-to-validate) · [Automation 5.7 Cross-Layer and Test-Data Queries](SDET_Automation_Reference.md#57-cross-layer-and-test-data-queries)
+
 51. Why should an SDET validate the database instead of the UI only?
 52. How do you verify backend data after a UI action?
 53. How do you handle test data setup and cleanup?
@@ -319,6 +402,8 @@
 ---
 
 ## 2.7 API / REST Assured — Hard
+
+> **Study from:** [Automation 4.2 REST Assured Basics](SDET_Automation_Reference.md#42-rest-assured-basics) · [Automation 4.3 Authentication](SDET_Automation_Reference.md#43-authentication) · [Automation 4.4 Schema, Contract and Versioning](SDET_Automation_Reference.md#44-schema-contract-and-versioning) · [Automation 4.6 Chaining Calls and End-to-End Flows](SDET_Automation_Reference.md#46-chaining-calls-and-end-to-end-flows)
 
 61. How do you validate response time (e.g., assert < 2 seconds)?
 62. How do you validate the schema of a JSON response (JSON Schema)?
@@ -352,6 +437,8 @@
 
 ## 2.8 Selenium — Hard
 
+> **Study from:** [Automation 1.3 Locators](SDET_Automation_Reference.md#13-locators) · [Automation 1.4 Synchronization (Waits)](SDET_Automation_Reference.md#14-synchronization-waits) · [Automation 1.5 Element Interactions](SDET_Automation_Reference.md#15-element-interactions) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests)
+
 85. How do you handle synchronization issues using waits? (implicit vs explicit vs fluent)
 86. How do you handle dynamic elements?
 87. How do you handle drop-downs in Selenium? (Select class vs custom dropdowns)
@@ -378,6 +465,8 @@
 ---
 
 ## 2.9 JavaScript — Hard
+
+> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting)
 
 104. What is closure? Give a real automation example.
 105. Arrow functions vs normal functions — how does `this` behave differently?
@@ -410,6 +499,8 @@
 
 ## 2.10 JMeter — Hard
 
+> **Study from:** [Automation 8.3 Building a Realistic Script](SDET_Automation_Reference.md#83-building-a-realistic-script) · [Automation 8.5 Monitoring and Analysis](SDET_Automation_Reference.md#85-monitoring-and-analysis) · [Automation 8.7 Worked Scenario: Login for 100 Concurrent Users](SDET_Automation_Reference.md#87-worked-scenario-login-for-100-concurrent-users)
+
 127. How do you handle dynamic parameters (like session IDs) in JMeter?
 128. How do you parameterize data using CSV Data Set Config?
 129. How do you test login functionality for 100 concurrent users?
@@ -425,6 +516,8 @@
 ---
 
 ## 2.11 BDD / Framework — Hard
+
+> **Study from:** [Automation 6.2 Gherkin](SDET_Automation_Reference.md#62-gherkin) · [Automation 6.4 Hooks, Tags and Running](SDET_Automation_Reference.md#64-hooks-tags-and-running) · [Automation 6.6 Data-Driven BDD](SDET_Automation_Reference.md#66-data-driven-bdd)
 
 138. How do you handle parameterization in BDD? (Scenario Outline & Examples)
 139. How do you reuse step definitions across multiple feature files?
@@ -445,6 +538,8 @@
 
 ## 2.12 AI / LLM SDET Use Cases — Hard
 
+> **Study from:** [Automation 9.2 Where AI Helps](SDET_Automation_Reference.md#92-where-ai-helps) · [Automation 9.3 Designing a Framework That Uses AI](SDET_Automation_Reference.md#93-designing-a-framework-that-uses-ai)
+
 152. How can AI/LLM be used for test case generation from API specs?
 153. How can AI/LLM help in writing automated test scripts?
 154. How can LLM help in test data generation?
@@ -458,6 +553,8 @@
 ---
 
 ## 2.13 Coding Problems — Hard
+
+> **Study from:** [DSA 1 Basics — I/O, Loops, Digit Manipulation](Java_DSA_Practice_Questions.md#1-basics--io-loops-digit-manipulation) · [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework)
 
 ### Collections / Data Structures
 
@@ -506,6 +603,8 @@
 
 ## 3.1 Java Memory Model & JVM Internals — Hardest
 
+> **Study from:** [Java Reference 1.1 JVM Architecture & Memory Model](Java_Complete_Reference.md#11-jvm-architecture--memory-model) · [Java Reference 3.4 volatile Keyword](Java_Complete_Reference.md#34-volatile-keyword) · [Concepts 1 JVM Architecture & Memory Model](Java_Concept_Questions.md#1-jvm-architecture--memory-model)
+
 1. Explain the Java Memory Model (JMM) and its impact on multithreading. What is the happens-before relationship?
 2. How does Garbage Collection work? Explain Minor GC vs Major GC, G1GC, and which GC would you choose for a long-running test suite and why?
 3. Explain the full object creation lifecycle in the JVM — from class loading to heap allocation.
@@ -516,6 +615,8 @@
 ---
 
 ## 3.2 Advanced Concurrency Design — Hardest
+
+> **Study from:** [Java Reference 3.6 ExecutorService & Thread Pools](Java_Complete_Reference.md#36-executorservice--thread-pools) · [Java Reference 3.9 Deadlock](Java_Complete_Reference.md#39-deadlock) · [SDET Java 8 Concurrency for Parallel Test Execution](SDET_Java_Reference.md#8-concurrency-for-parallel-test-execution)
 
 7. Design a thread-safe test execution engine. How would you avoid deadlocks and race conditions?
 8. Design a concurrent result aggregator for parallel test runs — collecting PASS/FAIL/SKIP counters from 100 threads simultaneously.
@@ -528,6 +629,8 @@
 ---
 
 ## 3.3 Test Automation Framework Design — Hardest
+
+> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design) · [SDET Java 10 Design Patterns for Test Automation](SDET_Java_Reference.md#10-design-patterns-for-test-automation)
 
 14. Design a test automation framework from scratch. Cover: folder structure, driver management, config management, test data, reporting, logging, and parallel execution.
 15. How do you execute tests in parallel safely? Cover WebDriver isolation (ThreadLocal), shared resources, and thread-safe configuration loading.
@@ -546,6 +649,8 @@
 
 ## 3.4 Database Architecture — Hardest
 
+> **Study from:** [Automation 5.6 What to Validate](SDET_Automation_Reference.md#56-what-to-validate) · [Automation 5.7 Cross-Layer and Test-Data Queries](SDET_Automation_Reference.md#57-cross-layer-and-test-data-queries) · [Automation 5.8 A DB Validation Layer in the Framework](SDET_Automation_Reference.md#58-a-db-validation-layer-in-the-framework)
+
 26. How would you design a DB validation layer in an automation framework? (connection pooling, query abstraction, assertion helpers)
 27. How do you make DB tests environment independent? (DB URL/creds driven by config, Testcontainers, schema isolation)
 28. How do you handle DB credentials securely in automation? (vault, env variables, no hardcoding, CI secrets)
@@ -563,6 +668,8 @@
 ---
 
 ## 3.5 API Framework Design — Hardest
+
+> **Study from:** [Automation 4.7 Reliability: Retries, Rate Limits and Errors](SDET_Automation_Reference.md#47-reliability-retries-rate-limits-and-errors) · [Automation 4.8 Mocking Dependencies with WireMock](SDET_Automation_Reference.md#48-mocking-dependencies-with-wiremock) · [Automation 4.10 API Test Framework Design](SDET_Automation_Reference.md#410-api-test-framework-design) · [Framework Design 7 Contract Testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact)
 
 39. How do you design a reusable API automation framework? (base URL config, auth handling, request/response logging, assertion helpers, reporting)
 40. How do you manage multiple environments (dev, QA, staging) in REST Assured without changing test code?
@@ -588,6 +695,8 @@
 ---
 
 ## 3.6 Selenium Framework Design — Hardest
+
+> **Study from:** [Automation 1.6 Shadow DOM](SDET_Automation_Reference.md#16-shadow-dom) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design) · [Automation 1.10 Parallel Execution and Scale](SDET_Automation_Reference.md#110-parallel-execution-and-scale)
 
 56. How do you design a Page Object Model (POM) framework from scratch? Cover BasePage, Page classes, DriverManager, BaseTest.
 57. Difference between Page Object Model and Page Factory (@FindBy). When would you choose each?
@@ -615,6 +724,8 @@
 
 ## 3.7 AI / LLM Framework Design — Hardest
 
+> **Study from:** [Automation 9.3 Designing a Framework That Uses AI](SDET_Automation_Reference.md#93-designing-a-framework-that-uses-ai) · [Automation 9.8 Assertions When There Is No Fixed Output](SDET_Automation_Reference.md#98-assertions-when-there-is-no-fixed-output) · [Automation 9.10 Hallucination Detection and RAG Validation](SDET_Automation_Reference.md#910-hallucination-detection-and-rag-validation) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing)
+
 74. How would you design a framework that uses AI to suggest test cases based on requirements/Swagger specs?
 75. How would you integrate LLM with Selenium / Playwright / REST Assured?
 76. How would you validate AI-generated test steps automatically — what is your quality gate?
@@ -634,6 +745,8 @@
 
 ## 3.8 JMeter / Performance — Hardest
 
+> **Study from:** [Automation 8.3 Building a Realistic Script](SDET_Automation_Reference.md#83-building-a-realistic-script) · [Automation 8.4 Running JMeter Properly](SDET_Automation_Reference.md#84-running-jmeter-properly) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust)
+
 88. How do you design a scalable performance test for thousands of users? Cover ramp-up, think time, pacing, and expected KPIs.
 89. How do you integrate JMeter with CI/CD pipelines and publish performance reports?
 90. How do you analyze JMeter logs to find bottlenecks? What metrics do you track (p50, p95, p99)?
@@ -648,6 +761,8 @@
 ---
 
 ## 3.9 BDD + Hybrid Framework — Hardest
+
+> **Study from:** [Automation 6.5 Sharing State and Parallel Safety](SDET_Automation_Reference.md#65-sharing-state-and-parallel-safety) · [Automation 6.6 Data-Driven BDD](SDET_Automation_Reference.md#66-data-driven-bdd) · [Automation 6.8 Project Structure for a Large Suite](SDET_Automation_Reference.md#68-project-structure-for-a-large-suite)
 
 98. How do you combine BDD + Data-Driven approach in a single framework (Cucumber + Excel + Selenium)?
 99. How do you pass Excel/JSON data to Cucumber scenarios?
@@ -664,6 +779,8 @@
 ---
 
 ## 3.10 Ultimate Practice Scenarios — Hardest
+
+> **Study from:** [Automation 1.12 Worked Scenario: End-to-End Checkout](SDET_Automation_Reference.md#112-worked-scenario-end-to-end-checkout) · [Automation 4.6 Chaining Calls and End-to-End Flows](SDET_Automation_Reference.md#46-chaining-calls-and-end-to-end-flows) · [Automation 6.9 Scenarios from the Question Bank](SDET_Automation_Reference.md#69-scenarios-from-the-question-bank) · [Automation 9.13 Worked Scenario: Testing an AI Customer-Support Chatbot](SDET_Automation_Reference.md#913-worked-scenario-testing-an-ai-customer-support-chatbot)
 
 ---
 
@@ -762,6 +879,8 @@
 ---
 
 ## 3.11 SDET Lead — Coding Challenges (Hardest)
+
+> **Study from:** [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Leadership 9 Model Answers to Leadership Questions](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing)
 
 ---
 

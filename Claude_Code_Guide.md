@@ -1,5 +1,7 @@
 # Claude Code — Complete Team Reference Guide
 
+*Last updated: 2026-12-03. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
+
 > From first install to advanced automation: everything your team needs to use Claude Code effectively in daily development and testing.
 
 **Sources:** [Claude Code 101](https://anthropic.skilljar.com/claude-code-101) · [Claude Code in Action](https://anthropic.skilljar.com/claude-code-in-action/303233) · [AI Fluency Framework](https://anthropic.skilljar.com/ai-fluency-framework-foundations) · [Claude with the Anthropic API](https://anthropic.skilljar.com/claude-with-the-anthropic-api) · [Official docs](https://code.claude.com/docs)
@@ -785,7 +787,7 @@ Opens a browser of all memory files and CLAUDE.md files loaded in the current se
 ```json
 // .claude/settings.json
 {
-  "model": "claude-sonnet-4-6",
+  "model": "claude-sonnet-5-5",
   "autoUpdatesChannel": "stable",
   "permissions": {
     "allow": [
@@ -1329,7 +1331,7 @@ export ANTHROPIC_API_KEY="your-api-key"
 
 ```python
 message = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     messages=[{"role": "user", "content": "Explain this code: ..."}]
 )
@@ -1343,19 +1345,19 @@ messages = []
 
 # Turn 1
 messages.append({"role": "user", "content": "What is dependency injection?"})
-response = client.messages.create(model="claude-sonnet-4-6", max_tokens=500, messages=messages)
+response = client.messages.create(model="claude-sonnet-5-5", max_tokens=500, messages=messages)
 messages.append({"role": "assistant", "content": response.content[0].text})
 
 # Turn 2
 messages.append({"role": "user", "content": "Show me an example in Python"})
-response = client.messages.create(model="claude-sonnet-4-6", max_tokens=500, messages=messages)
+response = client.messages.create(model="claude-sonnet-5-5", max_tokens=500, messages=messages)
 ```
 
 ### System prompts
 
 ```python
 message = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     system="You are a senior Python developer. Review code for security issues only.",
     messages=[{"role": "user", "content": "Review this: ..."}]
@@ -1366,7 +1368,7 @@ message = client.messages.create(
 
 ```python
 with client.messages.stream(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     messages=[{"role": "user", "content": "Write a function to..."}]
 ) as stream:
@@ -1390,7 +1392,7 @@ tools = [{
 }]
 
 response = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     tools=tools,
     messages=[{"role": "user", "content": "Run the auth tests"}]
@@ -1408,7 +1410,7 @@ if response.stop_reason == "tool_use":
 
 ```python
 response = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     system=[{
         "type": "text",
@@ -1423,7 +1425,7 @@ response = client.messages.create(
 
 ```python
 response = client.messages.create(
-    model="claude-opus-4-8",
+    model="claude-opus-5-5",
     max_tokens=16000,
     thinking={"type": "enabled", "budget_tokens": 10000},
     messages=[{"role": "user", "content": "Design the database schema for..."}]
@@ -1453,7 +1455,7 @@ Use these XML tags:
 # 5. Include chunks as context in the Claude prompt
 
 response = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     messages=[{
         "role": "user",
@@ -1464,12 +1466,14 @@ response = client.messages.create(
 
 ### Current model IDs
 
+> Model IDs were last checked on 2026-12-03. Models are retired and replaced regularly, so confirm the current IDs in Anthropic's model documentation before copying them into code.
+
 | Model | ID | Best for |
 |---|---|---|
-| Fable 5 | `claude-fable-5` | Frontier tasks |
-| Opus 4.8 | `claude-opus-4-8` | Complex reasoning, architecture |
-| Sonnet 4.6 | `claude-sonnet-4-6` | Most coding tasks (best balance) |
-| Haiku 4.5 | `claude-haiku-4-5-20251001` | Fast, cheap, simple tasks |
+| Fable 5.2 | `claude-fable-5-2` | Frontier tasks |
+| Opus 5.5 | `claude-opus-5-5` | Complex reasoning, architecture |
+| Sonnet 5.5 | `claude-sonnet-5-5` | Most coding tasks (best balance) |
+| Haiku 5.5 | `claude-haiku-5-5` | Fast, cheap, simple tasks |
 
 ---
 

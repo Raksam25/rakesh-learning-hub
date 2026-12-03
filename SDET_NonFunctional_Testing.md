@@ -1,5 +1,7 @@
 # SDET Non-Functional Testing
 
+*Last updated: 2026-12-03.*
+
 > Lead SDET / Test Architect topics beyond "does it work": security, accessibility, visual regression, performance beyond JMeter, and other quality attributes. For test strategy and environments see [SDET_Framework_Design.md](SDET_Framework_Design.md); for JMeter see [SDET_Automation_Reference.md section 8](SDET_Automation_Reference.md#8-performance-testing-with-jmeter).
 
 ## Table of Contents

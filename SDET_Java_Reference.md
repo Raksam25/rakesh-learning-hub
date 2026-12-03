@@ -1,4 +1,6 @@
 # SDET Java Reference Guide
+
+*Last updated: 2026-12-03.*
 > Covers Core Java, Design Patterns, Concurrency, Java 8+, and Spring Boot — filtered for SDET / Senior SDET / Lead SDET roles.
 
 ---

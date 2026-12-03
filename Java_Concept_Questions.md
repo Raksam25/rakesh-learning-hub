@@ -1,5 +1,7 @@
 # Java Concept Questions
 
+*Last updated: 2026-12-03.*
+
 > **Scope.** Concept-style practice questions on the JVM, exception handling,
 > design patterns and Spring Boot, plus classic brain teasers. Split out of
 > [Java_DSA_Practice_Questions.md](Java_DSA_Practice_Questions.md) so that file

@@ -1,5 +1,7 @@
 # Java Complete Reference Guide
 
+*Last updated: 2026-12-03.*
+
 > Core Java · Concurrency · Java 8–21 · Design Patterns · Spring Boot
 
 ---
