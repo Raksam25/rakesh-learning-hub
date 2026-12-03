@@ -859,10 +859,8 @@ Invoke: `/fix-issue 123`
 | `description` | How Claude decides when to auto-trigger the skill |
 | `disable-model-invocation: true` | Manual-only (you type `/skill-name`, Claude doesn't auto-trigger) |
 | `allowed-tools` | Tools pre-approved for this skill (no permission prompt) |
-| `context: fork` | Run in an isolated subagent |
-| `model` | Override model for this skill |
-| `paths` | Only activate for matching file paths |
-| `arguments` | Named positional arguments: `$0`, `$1`, `$name` |
+
+More fields exist (`context: fork`, `model`, `paths`, `arguments`); see the [frontmatter reference](Agent_Skills_And_Subagents_Guide.md#5-skillmd-frontmatter-reference).
 
 ### Dynamic context injection
 
