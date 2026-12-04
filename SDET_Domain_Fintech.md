@@ -12,7 +12,8 @@
 5. [Test data and environments](#5-test-data-and-environments)
 6. [Example: money correctness](#6-example-money-correctness)
 7. [Example: idempotency and webhook tests](#7-example-idempotency-and-webhook-tests)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: card payments through a PSP, with webhooks and a ledger](#8-case-study-card-payments-through-a-psp-with-webhooks-and-a-ledger)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -153,7 +154,92 @@ void webhookReplayAndReorderAreHarmless() {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: card payments through a PSP, with webhooks and a ledger
+
+> A **composite reference architecture** built from common industry patterns, not any one company's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A merchant platform accepts card payments through a payment service provider (PSP). It must authorize, capture, refund, keep an internal double-entry ledger, pay out to merchants and reconcile against the PSP's settlement report. The PSP confirms results asynchronously by webhook, and webhooks can arrive late, twice or out of order.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    App["Checkout app"] --> API["Payments API"]
+    API --> Idem[("Idempotency store")]
+    API --> Orch["Payment orchestrator"]
+    Orch --> PSP["PSP"]
+    PSP -. "webhook" .-> Hook["Webhook receiver"]
+    Hook --> Bus{{"Event bus"}}
+    Orch --> Bus
+    Bus --> Ledger["Ledger service"]
+    Ledger --> LDB[("Ledger DB")]
+    Bus --> Notif["Merchant notifications"]
+    PSP -- "daily settlement file" --> Rec["Reconciliation job"]
+    LDB --> Rec
+    Rec --> Pay["Merchant payouts"]
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant A as Checkout
+    participant P as Payments API
+    participant S as PSP
+    participant H as Webhook receiver
+    participant L as Ledger
+    participant R as Reconciliation
+    A->>P: Pay 100.00 with key K1
+    P->>S: Authorize with key K1
+    S-->>P: Pending
+    S-->>H: Webhook authorized
+    H->>P: Mark authorized
+    A->>P: Capture
+    P->>S: Capture
+    S-->>H: Webhook captured
+    H->>L: Post debit and credit entries
+    R->>S: Fetch settlement file
+    R->>L: Compare by PSP reference
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Authorize | `Created` to `Pending` | Timeout after the PSP accepted the request; retry charges twice without a key |
+| Webhook | `Pending` to `Authorized` | Duplicate, out-of-order or forged webhook; capture webhook arrives before authorize |
+| Capture | `Authorized` to `Captured` | Partial capture, or capture after authorization expiry |
+| Ledger post | Entries written | Debits and credits do not sum to zero; rounding in minor units; posting twice |
+| Settlement | `Captured` to `Settled` | PSP fees differ from the expected fee; missing or extra transactions |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Money in minor units, fee and FX rounding, state machine | Property tests: entries always sum to zero |
+| Contract | PSP request and webhook schemas | Recorded payloads and schema checks |
+| Component | Idempotency and webhook handling | PSP stub that delays, repeats, reorders and signs webhooks |
+| Integration | API, orchestrator, bus and ledger agree | Containers; assert ledger entries per payment |
+| E2E | Pay, capture, refund, payout for a few journeys | PSP sandbox plus a reconciliation run |
+| Production | Money matches | Daily reconciliation; alert on any unmatched item; webhook lag metric |
+
+Not tested end to end: card network behavior and PSP internals (sandboxes cannot reproduce them).
+
+### 8.5 A traced end-to-end test
+
+1. Send `pay 100.00` with key `K1`; the PSP stub accepts it but drops the response.
+2. Retry with `K1`. Assert one PSP charge and the same payment id.
+3. Deliver the `captured` webhook **before** `authorized`, then deliver it twice. Assert the final state is `Captured` and the ledger has one set of entries.
+4. Assert the ledger sums to zero and the entry amount equals 10000 minor units.
+5. Feed a settlement file with one extra and one missing transaction. Assert the reconciliation report lists exactly those two.
+
+### 8.6 Lessons
+
+- Idempotency keys and a webhook inbox (store, deduplicate, then process) prevent most duplicate-money incidents.
+- Reconciliation is the final safety net, so test it as a first-class feature, not an afterthought.
+- Never use real card data in tests; use the PSP's test cards and tokens.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How do you make sure a customer is never charged twice?
 
