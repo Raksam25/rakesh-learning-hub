@@ -1069,7 +1069,7 @@
 
 ### Leadership / System Design (Lead SDET Level)
 
-> Model answers to 127 and 128, plus more leadership and design prompts: [SDET_Quality_Leadership.md section 9](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions).
+> Answers to 127 and 128, plus more leadership and design prompts: [SDET_Quality_Leadership.md section 9](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions).
 
 127. A junior wrote 500 copy-paste test methods — how do you refactor them into a maintainable, DRY, data-driven suite without breaking existing coverage?
 128. Define a PR gate strategy for a team of 8 — what checks run on every PR, what is the maximum acceptable CI time, and how do you enforce it (TestNG groups, Maven profiles, flaky test quarantine)?

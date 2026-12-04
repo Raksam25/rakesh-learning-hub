@@ -297,19 +297,19 @@ sequenceDiagram
 
 ### Q1. What does test strategy look like for a core banking migration?
 
-**Model answer:** The risk is silent data change, so the strategy is comparison. First, reconcile counts, balances and key attributes between old and new for the migrated population. Second, run both systems in parallel on the same inputs and diff the outputs daily, including interest and fees. Third, rehearse the cut-over end to end with the actual runbook, including rollback. Fourth, rely on a controllable clock to test month end, year end and leap days without waiting. Evidence for each step is kept for audit.
+**Answer:** The risk is silent data change, so the strategy is comparison. First, reconcile counts, balances and key attributes between old and new for the migrated population. Second, run both systems in parallel on the same inputs and diff the outputs daily, including interest and fees. Third, rehearse the cut-over end to end with the actual runbook, including rollback. Fourth, rely on a controllable clock to test month end, year end and leap days without waiting. Evidence for each step is kept for audit.
 
 ### Q2. How do you test batch and end-of-day processing?
 
-**Model answer:** I treat the batch as a product. Cases: normal run, empty input, malformed record, failure halfway and **restart without double posting** (idempotent by design), dependencies between jobs, and volume inside the processing window. I check results with invariants, for example that total debits equal total credits and that a rerun produces no new postings. The clock is controllable so I can run several business days in minutes, including weekends and holidays.
+**Answer:** I treat the batch as a product. Cases: normal run, empty input, malformed record, failure halfway and **restart without double posting** (idempotent by design), dependencies between jobs, and volume inside the processing window. I check results with invariants, for example that total debits equal total credits and that a rerun produces no new postings. The clock is controllable so I can run several business days in minutes, including weekends and holidays.
 
 ### Q3. How do you test interest and fee calculations?
 
-**Model answer:** I start from the documented formula and write table-driven tests per day-count convention (Actual/360, Actual/365, 30/360), covering leap years, month ends and rate changes mid-period. I compare against an independent reference calculation, such as a separate implementation or a spreadsheet the business trusts. Rounding gets its own tests since a one-cent difference per account becomes a real amount over millions of accounts.
+**Answer:** I start from the documented formula and write table-driven tests per day-count convention (Actual/360, Actual/365, 30/360), covering leap years, month ends and rate changes mid-period. I compare against an independent reference calculation, such as a separate implementation or a spreadsheet the business trusts. Rounding gets its own tests since a one-cent difference per account becomes a real amount over millions of accounts.
 
 ### Q4. What compliance concerns affect how you test?
 
-**Model answer:** Three groups. Data: customer and card data must not reach test environments unmasked, and PAN or CVV must never appear in logs or fixtures. Control: maker-checker, access control and audit trails are testable features, and I test that they work. Evidence: regulated domains need traceable results, so requirement to test to result is kept in a form an auditor can read. Screening (KYC/AML, sanctions) needs tests for hits, near matches and clean names, since a missed hit is a legal problem.
+**Answer:** Three groups. Data: customer and card data must not reach test environments unmasked, and PAN or CVV must never appear in logs or fixtures. Control: maker-checker, access control and audit trails are testable features, and I test that they work. Evidence: regulated domains need traceable results, so requirement to test to result is kept in a form an auditor can read. Screening (KYC/AML, sanctions) needs tests for hits, near matches and clean names, since a missed hit is a legal problem.
 
 ### Practice prompts (answer aloud)
 

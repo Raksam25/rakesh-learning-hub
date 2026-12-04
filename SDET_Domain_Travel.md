@@ -320,11 +320,11 @@ sequenceDiagram
 
 ### Q1. How would you test a booking flow that depends on several unreliable suppliers?
 
-**Model answer:** I split it by layer. Contract tests pin each supplier's API shape, so a change fails in CI and not in production. Service virtualization simulates what the sandbox cannot produce: timeouts, duplicate responses, rare fare rules and price changes between search and book. A small curated set runs against the real sandbox to catch integration drift. The risky behaviours get explicit tests: idempotent retry so a timeout never creates a second booking, compensation when one leg of a multi-leg booking fails, and the price-change path. Production synthetic checks and reconciliation against supplier invoices catch what pre-production cannot.
+**Answer:** I split it by layer. Contract tests pin each supplier's API shape, so a change fails in CI and not in production. Service virtualization simulates what the sandbox cannot produce: timeouts, duplicate responses, rare fare rules and price changes between search and book. A small curated set runs against the real sandbox to catch integration drift. The risky behaviours get explicit tests: idempotent retry so a timeout never creates a second booking, compensation when one leg of a multi-leg booking fails, and the price-change path. Production synthetic checks and reconciliation against supplier invoices catch what pre-production cannot.
 
 ### Q2. What are the hardest things to test about flights and refunds?
 
-**Model answer:** The combinatorics and the money. Refunds depend on fare rules, taxes that are refundable or not, partial refunds across passengers and segments, currency conversion and timing. I build a decision table from the fare rules, add replayed real supplier responses for the tricky cases, and assert on the ledger and not only the screen. Dates and time zones need their own cases: overnight flights, the date line and DST. Then I reconcile to supplier or BSP settlement files so errors that only show up in money are caught.
+**Answer:** The combinatorics and the money. Refunds depend on fare rules, taxes that are refundable or not, partial refunds across passengers and segments, currency conversion and timing. I build a decision table from the fare rules, add replayed real supplier responses for the tricky cases, and assert on the ledger and not only the screen. Dates and time zones need their own cases: overnight flights, the date line and DST. Then I reconcile to supplier or BSP settlement files so errors that only show up in money are caught.
 
 ### Practice prompts (answer aloud)
 

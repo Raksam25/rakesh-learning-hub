@@ -90,11 +90,11 @@ Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenar
 
 ### Q1. What is the same, and what differs, between testing travel, fintech and banking?
 
-**Model answer:** The shared core is money correctness, idempotency, state machines, third-party integration, reconciliation and time. What differs is the dominant risk. Travel: unreliable suppliers and complex pricing rules. Fintech: duplicate or lost money movements in an asynchronous world, and security standards like PCI. Banking: correctness over time (interest, cut-offs, batch), legacy integration, audit and regulation. So the tooling is similar, but the emphasis shifts: virtualization and contract testing for travel, idempotency and webhook handling for fintech, clock control, batch and reconciliation for banking.
+**Answer:** The shared core is money correctness, idempotency, state machines, third-party integration, reconciliation and time. What differs is the dominant risk. Travel: unreliable suppliers and complex pricing rules. Fintech: duplicate or lost money movements in an asynchronous world, and security standards like PCI. Banking: correctness over time (interest, cut-offs, batch), legacy integration, audit and regulation. So the tooling is similar, but the emphasis shifts: virtualization and contract testing for travel, idempotency and webhook handling for fintech, clock control, batch and reconciliation for banking.
 
 ### Q2. You join a company in a domain you don't know. What do you do in the first 30 days?
 
-**Model answer:** See [section 1](#1-how-to-approach-an-unfamiliar-domain). In short: learn the glossary, draw the lifecycle as a state machine, find where money and compliance risk sit, map integrations and what their sandboxes miss, collect the incident history from support and finance, then turn that into a ranked risk list and a strategy. I share the draft with domain experts early and let them correct it, since that also builds trust.
+**Answer:** See [section 1](#1-how-to-approach-an-unfamiliar-domain). In short: learn the glossary, draw the lifecycle as a state machine, find where money and compliance risk sit, map integrations and what their sandboxes miss, collect the incident history from support and finance, then turn that into a ranked risk list and a strategy. I share the draft with domain experts early and let them correct it, since that also builds trust.
 
 ### Practice prompts (answer aloud)
 
