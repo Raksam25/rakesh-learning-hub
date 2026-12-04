@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-04.*
 
-> The rest of this repository is Java-first. Many teams automate in **Python** (pytest) or **TypeScript** (Playwright Test), and interviews often allow either. This file maps the Java patterns to Python and TypeScript and gives working examples: project setup, pytest, API tests, UI tests, mocking, property-based testing, domain examples and CI. Java concepts are in [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Automation_Reference.md](SDET_Automation_Reference.md); TypeScript fundamentals are in [JavaScript_Reference.md](JavaScript_Reference.md) and Playwright in [Automation 2](SDET_Automation_Reference.md#2-playwright-typescript).
+> The rest of this repository is Java-first. Many teams automate in **Python** (pytest) or **TypeScript** (Playwright Test), and interviews often allow either. This file maps the Java patterns to Python and TypeScript and gives working examples: project setup, pytest, API tests, UI tests, mocking, property-based testing, domain examples and CI. Java concepts are in [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Automation_Reference.md](SDET_Automation_Reference.md); Language background: [Python_Reference.md](Python_Reference.md) and [TypeScript_Reference.md](TypeScript_Reference.md) (plus [JavaScript_Reference.md](JavaScript_Reference.md)) and Playwright in [Automation 2](SDET_Automation_Reference.md#2-playwright-typescript).
 
 ## Table of Contents
 1. [Java to Python to TypeScript: the Tool Map](#1-java-to-python-to-typescript-the-tool-map)
@@ -13,8 +13,8 @@
 6. [Mocking, Containers and Test Data](#6-mocking-containers-and-test-data)
 7. [Property-Based Testing with Hypothesis](#7-property-based-testing-with-hypothesis)
 8. [Domain Examples in Python](#8-domain-examples-in-python)
-9. [TypeScript (Playwright Test) Equivalents](#9-typescript-playwright-test-equivalents)
-10. [CI for Python and TypeScript Suites](#10-ci-for-python-and-typescript-suites)
+9. [Side-by-Side: the Same Scenario in Java, Python and TypeScript](#9-side-by-side-the-same-scenario-in-java-python-and-typescript)
+10. [Load Testing and CI for Python and TypeScript Suites](#10-load-testing-and-ci-for-python-and-typescript-suites)
 11. [Interview Questions with Model Answers](#11-interview-questions-with-model-answers)
 
 ---
@@ -533,45 +533,68 @@ Threads are fine here because the work is I/O-bound (calls to a service); for CP
 
 ---
 
-## 9. TypeScript (Playwright Test) Equivalents
+## 9. Side-by-Side: the Same Scenario in Java, Python and TypeScript
+
+**Scenario:** create an order, apply a coupon, assert the total (money in minor units), and clean up. The design is identical in all three; only the idiom changes.
+
+**Java (TestNG + REST Assured)**
+
+```java
+public class PricingApiTest extends ApiTestBase {            // inheritance supplies spec + cleanup list
+  @Test
+  public void tenPercentCouponReducesTotal() {
+    String id = given(spec).body(Map.of("sku", "SKU-1", "qty", 1)).post("/orders").then().statusCode(201).extract().path("id");
+    created.add(id);                                           // @AfterMethod deletes everything in `created`
+    given(spec).body(Map.of("coupon", "SAVE10")).post("/orders/{id}/coupon", id).then().statusCode(200);
+    int total = given(spec).get("/orders/{id}", id).then().statusCode(200).extract().path("total");
+    assertEquals(total, 9000);
+  }
+}
+```
+
+**Python (pytest + httpx)**
+
+```python
+@pytest.fixture
+def make_order(api):                                           # factory fixture; teardown after yield
+    created = []
+    def _make(**kw):
+        r = api.post("/orders", json={"sku": "SKU-1", "qty": 1, **kw}); r.raise_for_status()
+        created.append(r.json()["id"]); return r.json()
+    yield _make
+    for oid in created: api.delete(f"/orders/{oid}")
+
+def test_ten_percent_coupon_reduces_total(api, make_order):
+    order = make_order()
+    api.post(f"/orders/{order['id']}/coupon", json={"coupon": "SAVE10"}).raise_for_status()
+    assert api.get(f"/orders/{order['id']}").json()["total"] == 9000
+```
+
+**TypeScript (Playwright Test)**
 
 ```ts
-// playwright.config.ts (excerpt)
-import { defineConfig } from '@playwright/test';
-export default defineConfig({
-  use: { baseURL: process.env.BASE_URL ?? 'http://localhost:8080', trace: 'retain-on-failure' },
-  retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 4 : undefined,
+test('ten percent coupon reduces total', async ({ request, makeOrder }) => {     // makeOrder: see TypeScript Reference 4
+  const order = await makeOrder();
+  expect((await request.post(`/orders/${order.id}/coupon`, { data: { coupon: 'SAVE10' } })).ok()).toBeTruthy();
+  const body = OrderSchema.parse(await (await request.get(`/orders/${order.id}`)).json());
+  expect(body.total).toBe(9000);
 });
 ```
 
-**Fixtures with cleanup** (the equivalent of a pytest factory fixture):
+| Concern | Java | Python | TypeScript |
+|---|---|---|---|
+| Cleanup | `@AfterMethod` over a list | fixture `yield` | fixture after `use()` |
+| Shared setup | base class | `conftest.py` fixtures | `test.extend` fixtures |
+| Contract check | POJO / JSON Schema | pydantic `model_validate` | Zod `parse` |
+| Failure message | assertion text | pytest assertion diff | `expect` with retry and trace |
+| Parallel | TestNG `parallel`, `ThreadLocal` | xdist (processes) | workers (processes) |
+
+**TypeScript depth:** fixtures, config, Zod, waiting, network control, visual and accessibility checks and `fast-check` are in [TypeScript_Reference.md](TypeScript_Reference.md). Two small patterns kept here for comparison with the Python examples:
 
 ```ts
-import { test as base, expect } from '@playwright/test';
-
-type User = { id: string; name: string };
-
-export const test = base.extend<{ makeUser: (overrides?: Partial<User>) => Promise<User> }>({
-  makeUser: async ({ request }, use) => {
-    const createdIds: string[] = [];
-    await use(async (overrides = {}) => {
-      const res = await request.post('/users', { data: { name: `user-${Date.now()}`, ...overrides } });
-      const user = (await res.json()) as User;
-      createdIds.push(user.id);
-      return user;
-    });
-    for (const id of createdIds) await request.delete(`/users/${id}`);   // teardown after the test
-  },
-});
-export { expect };
-```
-
-**Table-driven tests** (parametrize):
-
-```ts
+// Table-driven tests (money in minor units: integers, not floats)
 const cases = [
-  { name: 'ten percent', subtotal: 10000, coupons: ['SAVE10'], expected: 9000 },     // money in minor units: integers, not floats
+  { name: 'ten percent', subtotal: 10000, coupons: ['SAVE10'], expected: 9000 },
   { name: 'never below zero', subtotal: 300, coupons: ['FIVEOFF'], expected: 0 },
 ];
 for (const c of cases) {
@@ -580,94 +603,96 @@ for (const c of cases) {
     expect((await res.json()).total).toBe(c.expected);
   });
 }
-```
 
-**Idempotency:**
-
-```ts
-import { randomUUID } from 'node:crypto';
-
+// Idempotency
 test('same idempotency key charges once', async ({ request }) => {
-  const key = randomUUID();
-  const body = { amount: 5000, currency: 'EUR' };
-
-  const a = await request.post('/payments', { data: body, headers: { 'Idempotency-Key': key } });
-  const b = await request.post('/payments', { data: body, headers: { 'Idempotency-Key': key } });
-
+  const key = crypto.randomUUID();
+  const send = () => request.post('/payments', { data: { amount: 5000, currency: 'EUR' }, headers: { 'Idempotency-Key': key } });
+  const [a, b] = [await send(), await send()];
   expect(b.status()).toBe(a.status());
   expect((await b.json()).paymentId).toBe((await a.json()).paymentId);
 });
 ```
 
-**Polling instead of sleeping** (`expect.poll`):
-
-```ts
-test('order is eventually shipped', async ({ request }) => {
-  const { id } = await (await request.post('/orders', { data: { sku: 'SKU-1', qty: 1 } })).json();
-  await expect
-    .poll(async () => (await (await request.get(`/orders/${id}`)).json()).status, { timeout: 15_000 })
-    .toBe('SHIPPED');
-});
-```
-
-**Mocking the network in a UI test:**
-
-```ts
-test('shows a message when the price service fails', async ({ page }) => {
-  await page.route('**/api/prices', (route) => route.fulfill({ status: 503, json: { error: 'unavailable' } }));
-  await page.goto('/checkout');
-  await expect(page.getByRole('alert')).toContainText('prices are unavailable');
-});
-```
-
-**Property-based tests in TypeScript:** `fast-check` plays the role of Hypothesis (`fc.assert(fc.property(fc.integer(), ...))`).
-
 ---
 
-## 10. CI for Python and TypeScript Suites
+## 10. Load Testing and CI for Python and TypeScript Suites
+
+### 10.1 Load testing: Locust (Python) and k6 (JavaScript)
+
+```python
+# locustfile.py: users are plain Python classes
+from locust import HttpUser, task, between
+
+class Shopper(HttpUser):
+    wait_time = between(1, 3)                       # think time between actions
+
+    @task(5)
+    def browse(self):
+        self.client.get("/products", name="/products")
+
+    @task(1)
+    def checkout(self):
+        with self.client.post("/orders", json={"sku": "SKU-1", "qty": 1}, catch_response=True) as r:
+            if r.status_code != 201 or r.elapsed.total_seconds() > 1.0:
+                r.failure(f"slow or failed: {r.status_code}")      # mark by SLO, not only by status
+# run: locust -f locustfile.py --headless -u 200 -r 20 -t 10m --host https://stage.example.com
+```
+
+```js
+// k6 script (JavaScript): thresholds make the run pass or fail in CI
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+export const options = {
+  stages: [{ duration: '2m', target: 100 }, { duration: '5m', target: 100 }, { duration: '1m', target: 0 }],
+  thresholds: { http_req_failed: ['rate<0.01'], http_req_duration: ['p(95)<800'] },    // SLO as a gate
+};
+
+export default function () {
+  const res = http.post(`${__ENV.BASE_URL}/orders`, JSON.stringify({ sku: 'SKU-1', qty: 1 }), { headers: { 'Content-Type': 'application/json' } });
+  check(res, { 'created': (r) => r.status === 201 });
+  sleep(1);
+}
+// run: k6 run -e BASE_URL=https://stage.example.com script.js
+```
+
+Choose Locust when the team writes Python and needs custom logic; k6 when thresholds-as-code and JavaScript fit. Both need realistic data, think time, a production-like environment, and results compared against an SLO. Depth: [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md).
+
+### 10.2 CI
+
+TypeScript sharding, `merge-reports`, caching and gates are in [TypeScript_Reference.md section 11](TypeScript_Reference.md#11-ci-sharding-merging-reports-caching). A Python job:
 
 ```yaml
-name: tests
+name: python-tests
 on: { pull_request: {}, schedule: [{ cron: '0 2 * * *' }] }
 
 jobs:
   python:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { group: [1, 2, 3, 4] }                    # pytest-split shards by recorded duration
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12', cache: pip }
       - run: pip install -e ".[dev]" && playwright install --with-deps chromium
       - run: ruff check . && mypy src
-      - run: pytest -n auto -m "not slow" --alluredir=allure-results --cov=src/qa --cov-report=xml
+      - run: pytest -n auto --splits 4 --group ${{ matrix.group }} -m "not slow" --junitxml=results/junit-${{ matrix.group }}.xml --cov=src/qa --cov-report=xml
         env:
           QA_BASE_URL: ${{ vars.STAGING_URL }}
           QA_API_TOKEN: ${{ secrets.QA_API_TOKEN }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: python-results
+          name: python-results-${{ matrix.group }}
           path: |
-            allure-results
+            results
             coverage.xml
-
-  typescript:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: { shard: [1, 2, 3, 4] }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci && npx playwright install --with-deps
-      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=blob
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: blob-report-${{ matrix.shard }}, path: blob-report }
 ```
 
-The patterns (sharding, merging reports, secrets, caching and gates) are explained in [Automation 7](SDET_Automation_Reference.md#7-cicd-integration). Python-specific points: cache pip (or uv) by lock file, run `ruff` and `mypy` before the tests, use `pytest-xdist` for parallelism inside a job and a matrix or `pytest-split` across jobs, and keep the Playwright browsers in a cache keyed by version.
+Python-specific points: cache pip (or uv) by lock file, run `ruff` and `mypy` before the tests, use `pytest-xdist` inside a job and `pytest-split` across jobs, run `pytest-randomly` in CI to catch order dependence, and keep Playwright browsers cached by version. General pipeline patterns: [Automation 7](SDET_Automation_Reference.md#7-cicd-integration).
 
 ---
 
@@ -702,6 +727,24 @@ The patterns (sharding, merging reports, secrets, caching and gates) are explain
 
 ### 11.10 How would you test money-handling code in Python?
 **Answer:** Never `float`. Use `Decimal` (or integers in minor units) with an explicit rounding mode from the business rule, `ROUND_HALF_EVEN` or `ROUND_HALF_UP`. Table-driven tests for the documented cases, a Hypothesis property that allocation sums to the total and differs by at most one unit, tests for currency exponents (0, 2 and 3 decimals), and assertions on the ledger, not only on the response. See the [Fintech guide](SDET_Domain_Fintech.md).
+
+### 11.11 In Playwright TypeScript, when do you use a fixture instead of `beforeEach`?
+**Answer:** Almost always. A fixture is requested by name, so a test declares its dependencies; it builds only when used, composes with other fixtures, can be worker-scoped to share expensive setup, and tears down even if the test fails. `beforeEach` runs for every test in its block whether needed or not, and its state is hidden in shared variables. I keep `beforeEach` for tiny per-file steps, and put anything reusable in a typed `test.extend` fixture ([TypeScript Reference 4](TypeScript_Reference.md#4-fixtures-typed-scoped-composable)).
+
+### 11.12 `workers`, `projects` and `--shard`: what is the difference?
+**Answer:** `workers` are parallel processes on one machine. `projects` are different configurations of the same tests (browsers, roles, environments, or a setup step that others depend on). `--shard=2/4` splits the suite across separate CI machines, after which `merge-reports` combines their results. They combine: four shards, each with several workers, each running the projects that apply ([TypeScript Reference 3 and 11](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters)).
+
+### 11.13 TypeScript says the response is an `Order`, yet the test fails on `undefined`. Why, and what do you do?
+**Answer:** Types are erased at runtime and `as Order` only asserts; nothing validated the JSON. I validate at the boundary with Zod (`OrderSchema.parse`) and derive the type with `z.infer`, or generate types from the OpenAPI spec, so a contract change fails with the exact field name at the point of the call ([TypeScript Reference 6](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients)).
+
+### 11.14 Why is `expect(await locator.isVisible()).toBe(true)` a bad assertion?
+**Answer:** It evaluates once and does not retry, so it is flaky on any page that is still rendering. `await expect(locator).toBeVisible()` is web-first: it retries until the expect timeout. The same idea applies to API state with `expect.poll` and `toPass` ([TypeScript Reference 7](TypeScript_Reference.md#7-reliable-waiting-and-assertions)).
+
+### 11.15 You lead a platform team with Java, Python and TypeScript suites across 30 services. How do you avoid chaos?
+**Answer:** I do not force one language; I standardise what crosses boundaries. Contracts (OpenAPI and JSON Schema) generate pydantic, Zod and Java models, and Pact verifies them. Each language gets one versioned shared package (fixtures, clients, config, evidence on failure) with a template repo, lint and type gates, `CODEOWNERS` and a deprecation policy. Metrics are common (flake rate, time-to-feedback, escape rate). I share contracts and practices, not test code.
+
+### 11.16 When would you choose Locust over k6 or JMeter?
+**Answer:** Locust when the team is Python-based and the load scenario needs real code (complex data, custom protocols); k6 when thresholds-as-code, a lightweight JavaScript script and CI gating matter; JMeter when the organisation already has JMeter skills, plugins and protocol coverage. In all cases the value is in realistic data, think time, a production-like environment and results judged against an SLO.
 
 ### Practice prompts (answer aloud)
 1. Port a TestNG page-object test with a `ThreadLocal` driver to pytest and explain how the lifecycle changes.

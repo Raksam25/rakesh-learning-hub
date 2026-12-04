@@ -1,11 +1,13 @@
 # JavaScript Reference for SDETs
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-04.*
 
 > The JavaScript (and a little TypeScript) an SDET needs: language fundamentals, asynchronous code, and how JavaScript is
 > used in test automation. Answers the JavaScript questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md)
 > (Easy 1.11 and Hard 2.9). It is also the language background for the Playwright section of
 > [SDET_Automation_Reference.md](SDET_Automation_Reference.md#2-playwright-typescript).
+
+> Next: [TypeScript_Reference.md](TypeScript_Reference.md) (types, fixtures, config, CI) and [Python_Reference.md](Python_Reference.md).
 
 ## Table of Contents
 1. [Variables, Scope and Hoisting](#1-variables-scope-and-hoisting)
@@ -15,7 +17,9 @@
 5. [Asynchronous JavaScript](#5-asynchronous-javascript)
 6. [JavaScript in Test Automation](#6-javascript-in-test-automation)
 7. [TypeScript Essentials for Playwright](#7-typescript-essentials-for-playwright)
-8. [Question Index](#8-question-index)
+8. [Node.js for SDETs](#8-nodejs-for-sdets)
+9. [Designing a JS/TS Test Framework (Architect View)](#9-designing-a-jsts-test-framework-architect-view)
+10. [Question Index](#10-question-index)
 
 ---
 
@@ -284,6 +288,65 @@ await Promise.all([withdraw(10), withdraw(20)]);   // balance ends 80 or 90, not
 
 Avoid them by: not sharing mutable state between concurrent tasks, doing read-modify-write **without an `await` in between**, running the dependent steps **sequentially**, serialising access through a queue or lock, making operations idempotent, and in tests **waiting for a condition** (an assertion that retries) instead of a fixed delay.
 
+### 5.1 Concurrency Control Patterns
+
+`Promise.all` on 500 items fires 500 requests at once, which trips rate limits and exhausts connections. Senior test code **bounds** concurrency.
+
+```ts
+// Limit concurrency without a library: N workers pulling from a shared index
+async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {          // safe: no await between the check and the increment
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+// In practice: `p-limit` or `p-queue` do this with queueing, priorities and pause/resume.
+```
+
+**Retry with exponential backoff and jitter.** Retry only **transient** failures (network error, 429, 502/503/504), never assertion failures or 4xx, otherwise retries hide real bugs.
+
+```ts
+async function retry<T>(fn: () => Promise<T>, { tries = 4, base = 200, retryable = isTransient } = {}): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await fn(); }
+    catch (e) {
+      if (attempt >= tries || !retryable(e)) throw e;
+      const delay = base * 2 ** (attempt - 1) * (0.5 + Math.random() / 2);   // jitter avoids synchronised retries
+      await new Promise(r => setTimeout(r, delay));
+    }
+  }
+}
+```
+
+**Timeout and cancellation.** A `Promise.race` timeout stops *waiting* but does **not** stop the work. Pass an `AbortSignal` so the underlying request is actually cancelled.
+
+```ts
+const res = await fetch(url, { signal: AbortSignal.timeout(5_000) });   // rejects with TimeoutError, aborts the request
+// manual: const ac = new AbortController(); setTimeout(() => ac.abort(), 5000); fetch(url, { signal: ac.signal });
+```
+
+**Polling for a condition** (eventually-consistent systems, queues, async jobs): poll a function with an interval and an overall deadline, and report the **last observed value** on timeout.
+
+```ts
+await expect.poll(async () => (await api.getOrder(id)).status, { timeout: 30_000, intervals: [500, 1000, 2000] }).toBe('PAID');
+await expect(async () => { /* several assertions */ }).toPass({ timeout: 15_000 });   // retries the whole block
+```
+
+**Other points a senior engineer should know**
+- **`Promise.any`** resolves with the first **fulfilled** promise (rejects with `AggregateError` only if all reject). `race` settles on the first settle, success or failure.
+- **`for await...of`** consumes async iterables (paged APIs, streams): `for await (const page of fetchPages()) { ... }`. An `async function*` yields values over time and gives natural back-pressure.
+- **`Array.prototype.forEach` does not await** its callback. `items.forEach(async x => await f(x))` fires everything and returns immediately. Use `for...of` (sequential) or `Promise.all(map)` (parallel).
+- **Fail-fast vs collect-all:** `Promise.all` rejects on the first failure but the *other promises keep running* (and their later rejections are swallowed). Use `allSettled` when cleanup must wait for everything.
+- **Always clean up in `finally`**, and give teardown its own timeout so one hung cleanup does not hide the original failure.
+- **Node event loop phases:** timers, pending callbacks, poll (I/O), `setImmediate` (check), close callbacks. `process.nextTick` runs **before** promise microtasks, and recursive `nextTick`/microtasks can **starve** I/O.
+- **CPU-bound work blocks everything** (JSON-parsing a 200 MB HAR, hashing, image diffing). Move it to `worker_threads` or a child process, or the "async" test runner stalls and timeouts fire spuriously.
+
 ---
 
 ## 6. JavaScript in Test Automation
@@ -341,6 +404,20 @@ await locator.scrollIntoViewIfNeeded();                                 // usual
 
 **Cypress vs Selenium JavaScript execution:** Selenium sends commands from **outside** the browser (separate process, WebDriver protocol), so page JavaScript is reached through `executeScript`. Cypress runs the test code **inside the browser, next to the app**, with direct access to the page's `window` and DOM, at the cost of being JavaScript-only and having a single-tab model. Playwright runs outside the browser like Selenium, over a faster, richer connection, and uses `evaluate` to run code in the page. See the comparison table in [Automation Reference 2.2](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress).
 
+### 6.4 How Playwright Works (Internals Worth Knowing)
+
+- **Architecture:** your test process (Node) talks to the browser over a persistent connection (CDP for Chromium, patched protocols for Firefox and WebKit). Commands are **ordered and asynchronous**, which is why every call returns a promise.
+- **Auto-waiting and actionability:** before `click` it waits until the element is **attached, visible, stable (not animating), enabled, and receives events** (not covered). This is the behaviour a JS-executor `click()` bypasses (see 6.1).
+- **Locators are lazy and re-resolved on every action.** `page.locator(...)` finds nothing; the lookup happens at action time, so there is **no `StaleElementReferenceException`**. `ElementHandle` is a fixed reference and *can* go stale, so prefer locators.
+- **Strict mode:** a locator matching more than one element **throws** on an action. That is a feature: it exposes ambiguous selectors instead of silently clicking the first one.
+- **Web-first assertions** (`await expect(locator).toBeVisible()`) **retry** until a timeout. A plain `expect(await locator.isVisible()).toBe(true)` evaluates **once**, which is a classic source of flakiness. `expect.soft` records a failure and continues.
+- **Isolation:** each test gets a fresh **BrowserContext** (cookies, storage, cache) in the same browser process. That is cheap (milliseconds), so tests do not share state and can run in parallel.
+- **`page.evaluate` serialises** arguments and return values (JSON-like). You cannot pass a closure variable, DOM node or class instance across the boundary; pass data as an argument.
+- **Network:** `page.route` intercepts and mocks, `waitForResponse` waits for a **specific** call. Prefer waiting on the response or on a UI state over `waitForLoadState('networkidle')`, which is discouraged because modern pages never go idle.
+- **Debugging:** `trace: 'on-first-retry'` records DOM snapshots, network and console; open it with `npx playwright show-trace`. Retries are for **diagnosis and signal**, not for hiding flakiness: track the retry rate.
+
+Deeper coverage: [Automation Reference 2.4](SDET_Automation_Reference.md#24-locators-and-auto-waiting), [2.8](SDET_Automation_Reference.md#28-api-testing-and-network-control), [2.16](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests).
+
 ---
 
 ## 7. TypeScript Essentials for Playwright
@@ -366,9 +443,32 @@ const role = user.role ?? 'user';                                      // narrow
 - **Typing page objects:** class fields typed as `Locator` and `Page`, constructor parameter properties (`constructor(readonly page: Page) {}`), and methods returning `Promise<NextPage>`.
 - **Modules:** `import { test, expect } from '@playwright/test'` and `export`. Use a `fixtures.ts` file to share typed fixtures.
 
+### 7.1 Advanced TypeScript
+
+Utility types, discriminated unions, `as const satisfies`, type guards, typed fixtures, runtime validation (Zod, OpenAPI), `tsconfig` strictness and lint rules now live in [TypeScript_Reference.md, section 1](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code) and [section 2](TypeScript_Reference.md#2-project-setup-tsconfig-eslint-scripts).
+
 ---
 
-## 8. Question Index
+## 8. Node.js for SDETs
+
+- **ESM vs CommonJS:** `import/export` (ESM, `"type": "module"`) vs `require/module.exports`. They differ in loading (ESM is async, has no `__dirname`; use `import.meta.url` or `import.meta.dirname`), and **mixing them is a frequent source of "cannot use import outside a module" errors**. Pick one per repo.
+- **`package.json` hygiene:** commit the **lockfile**, pin test-tooling versions (a browser or Playwright minor bump can change behaviour), use `npm ci` in CI (reproducible, fails if the lockfile is out of sync), and keep `scripts` as the single entry point (`test`, `test:smoke`, `lint`, `typecheck`).
+- **Configuration and secrets:** layer config as **defaults, then environment file, then environment variables, then CLI flags**. Validate it at start-up (fail fast with a clear message). Never commit secrets: inject them from the CI secret store, and **mask them in logs, traces, HAR files and screenshots** (a trace can contain tokens in headers).
+- **Files and streams:** use `fs/promises`. For large artifacts (logs, HAR, CSV fixtures) **stream** (`createReadStream`, `readline`, `stream/promises.pipeline`) instead of `readFile`, which loads everything into memory.
+- **`child_process` and exit codes:** the process **exit code** is what CI reads. An unhandled rejection or a swallowed error that leaves exit code 0 turns a broken run green. Set `process.exitCode`, and handle `unhandledRejection` in custom scripts.
+- **Memory leaks in long runs:** unbounded arrays or caches, listeners added and never removed (`emitter.on` in a loop), and unclosed browsers, pages or DB pools. Symptoms are workers killed with OOM late in a run. Diagnose with `--inspect`, heap snapshots, and `process.memoryUsage()`.
+- **Time and randomness:** inject a **clock** and a **seeded random** so tests are reproducible. Log the seed on failure. Avoid `new Date()` and `Math.random()` directly in test logic. Use `page.clock` (Playwright) or fake timers.
+- **Dependency risk:** audit with `npm audit`, prefer few, well-maintained dependencies, and review lockfile diffs. Test frameworks are part of your supply chain.
+
+---
+
+## 9. Designing a JS/TS Test Framework (Architect View)
+
+The framework design guidance (layers, fixtures, data, auth, speed, reliability, reporting, governance, shared packages, contracts, trade-offs) is maintained in one place: [TypeScript_Reference.md, section 12](TypeScript_Reference.md#12-designing-a-typescript-test-framework-architect-view). The Python equivalent is [Python_Reference.md, section 11](Python_Reference.md#11-designing-a-python-test-framework-architect-view); shared architecture is in [SDET_Framework_Design.md](SDET_Framework_Design.md).
+
+---
+
+## 10. Question Index
 
 | Interview section | Covered in |
 |---|---|
@@ -377,3 +477,19 @@ const role = user.role ?? 'user';                                      // narrow
 | Hard 2.9: asynchronous JavaScript, callbacks vs promises, promise states, async/await, event loop, microtask queue, error handling, callback hell, race conditions | 5 |
 | Hard 2.9, automation-specific: `executeScript`, when to use the JS executor, dynamic elements, scrolling, hidden elements, page-load waits, shadow DOM, Cypress vs Selenium | 6 |
 | TypeScript for Playwright (supporting) | 7 |
+| Lead/architect level: concurrency limiting, retry with backoff and jitter, timeouts and `AbortController`, polling, `forEach` + `async`, Node event loop phases, CPU-bound blocking | 5.1 |
+| Lead/architect level: Playwright internals (actionability, lazy locators, strict mode, contexts, web-first assertions) | 6.4 |
+| Lead/architect level: utility types, discriminated unions, runtime validation, typed fixtures, lint rules | [TypeScript Reference 1-2](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code) |
+| Lead/architect level: ESM vs CommonJS, lockfiles, config and secrets, streams, exit codes, memory leaks, deterministic time | 8 |
+| Lead/architect level: framework layering, data, auth, sharding, flake policy, governance, shared packages, contract tests | 9, [TypeScript Reference 12](TypeScript_Reference.md#12-designing-a-typescript-test-framework-architect-view) |
+
+### Staff-Level Scenario Questions (practise answering aloud)
+
+1. **"Design a test framework that 50 teams will adopt."** Cover layers, shared versioned package, templates, lint gates, CODEOWNERS, upgrade and deprecation policy, support model (Section 9).
+2. **"Cut a 90-minute suite to 15 minutes."** Measure first (slowest tests, setup cost); push checks down to API level; API-based data and auth; remove fixed waits; shard and parallelise; run only impacted tests on PRs; cache dependencies (5.1, 9).
+3. **"A test fails only in CI."** Compare environment, resources, timing and parallelism; open the trace; check shared data and ordering; reproduce with the CI container, CPU limits and `--repeat-each`; look for missing `await` and race conditions (5, 6.4).
+4. **"Flake rate is 8%. What do you do?"** Classify causes, quarantine with owners and deadlines, fix the top offenders, add lint rules to stop recurrence, track the rate as a metric; do not just raise retries (9).
+5. **"Migrate Selenium/Java to Playwright/TypeScript across 3 teams."** Pilot on one critical flow; strangler approach, running both; shared fixtures and data layer first; training; decide per suite on rewrite vs retire; measure before and after ([Automation Reference 2.17](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it)).
+6. **"How do you test an eventually-consistent, event-driven system?"** Poll with deadlines and last-value reporting, assert on outcomes not timing, idempotent operations, correlation ids, contract tests at the boundaries (5.1, 9).
+7. **"What is a good test, and what do you reject in review?"** One behaviour, deterministic, independent, readable failure message, no logic or sleeps, correct level of the pyramid.
+8. **"How do you prove the test suite is trustworthy?"** Mutation testing or seeded defects, flake and escape-rate metrics, failure triage turnaround, coverage of risk rather than of lines.
