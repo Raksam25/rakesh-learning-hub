@@ -143,7 +143,7 @@ A retail bank lets customers send instant payments from a mobile app. The paymen
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Mob["Mobile app"] --> GW["API gateway"]
     GW --> PS["Payment service"]
     PS --> Fraud["Fraud and sanctions screening"]
@@ -214,6 +214,84 @@ sequenceDiagram
 - The conservation invariant ("money is neither created nor destroyed") catches most ledger bugs.
 - Make the clock and the business date controllable, or batch tests cannot be written.
 - Scarce core environments push you to test rules at the unit level and keep end-to-end tests few.
+
+### 8.7 Inside the payment service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    API["Payment API"] --> Val["Validation and limits"]
+    Val --> Idem["Idempotency guard"]
+    Idem --> Orch["Payment orchestrator"]
+    Orch --> Scr["Screening client"]
+    Orch --> CoreA["Core adapter"]
+    Orch --> RailA["Rail adapter"]
+    Orch --> Rev["Reversal handler"]
+    CoreA --> Core["Core banking system"]
+    RailA --> Rail["Clearing system"]
+    Orch --> SM["Payment state machine"]
+    SM --> DB[("Payment DB")]
+    SM --> Out["Outbox"]
+    Out --> Bus{{"Event stream"}}
+```
+
+#### Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Received
+    Received --> Screened : screening clear
+    Received --> Blocked : screening hit
+    Screened --> Debited : core posted debit
+    Debited --> Sent : rail accepted message
+    Sent --> Settled : clearing confirmed
+    Sent --> Rejected : rail rejected
+    Rejected --> Reversed : debit reversed
+    Settled --> Returned : return received
+    Returned --> Reversed : debit reversed
+    Reversed --> [*]
+    Settled --> [*]
+    Blocked --> [*]
+```
+
+`Rejected` must always lead to exactly one `Reversed`. Two reversals refund the customer twice.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Balances and ledger entries | Core banking system | Conservation check: totals before and after |
+| Payment status and history | Payment service | State machine and idempotency tests |
+| ISO 20022 messages | Rail adapter maps to and from them | Golden files per message type; schema validation |
+| Sanctions lists | Screening provider | Stale list and timeout behavior |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant O as Orchestrator
+    participant C as Core
+    participant R as Rail
+    participant V as Reversal handler
+    O->>C: Debit payer 250.00
+    C-->>O: Posted
+    O->>R: Send payment message
+    R-->>O: Rejected
+    O->>V: Reverse debit with key K1
+    V->>C: Credit payer 250.00
+    V->>C: Same reversal retried after a timeout
+    C-->>V: Already applied for K1
+```
+
+#### Where the tests attach
+
+- **Core adapter:** fake core that times out after posting; the retry must not double-debit.
+- **Reversal handler:** idempotent by payment id; assert one credit even when invoked twice.
+- **Rail adapter:** reject, timeout and late-return scenarios from a rail simulator.
+- **Orchestrator:** crash after each step; on restart the payment resumes or reverses, never hangs in `Debited`.
 
 ## 9. Interview Questions with Model Answers
 
