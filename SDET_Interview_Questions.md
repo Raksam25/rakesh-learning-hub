@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-04.*
 > Ordered: Easy → Hard → Hardest. Each group starts with a **Study from** line linking to where the answers are explained.  
-> Covers: Core Java · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
+> Covers: Core Java · Python · TypeScript · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
 
 ---
 
@@ -26,6 +26,8 @@
   - [1.16 Playwright — Easy](#116-playwright--easy)
   - [1.17 CI/CD & Docker — Easy](#117-cicd--docker--easy)
   - [1.18 Testing Fundamentals — Easy](#118-testing-fundamentals--easy)
+  - [1.19 Python — Easy](#119-python--easy)
+  - [1.20 TypeScript — Easy](#120-typescript--easy)
 - [🔥 Section 2 — Hard](#-section-2--hard)
   - [2.1 Java Internals — Hard](#21-java-internals--hard)
   - [2.2 Collections Deep Dive — Hard](#22-collections-deep-dive--hard)
@@ -45,6 +47,8 @@
   - [2.16 Test Strategy & Contract Testing — Hard](#216-test-strategy--contract-testing--hard)
   - [2.17 Non-Functional Testing — Hard](#217-non-functional-testing--hard)
   - [2.18 Mobile & Cloud Grids — Hard](#218-mobile--cloud-grids--hard)
+  - [2.19 Python & pytest — Hard](#219-python--pytest--hard)
+  - [2.20 TypeScript & Playwright Framework — Hard](#220-typescript--playwright-framework--hard)
 - [🔴 Section 3 — Hardest](#-section-3--hardest)
   - [3.1 Java Memory Model & JVM Internals — Hardest](#31-java-memory-model--jvm-internals--hardest)
   - [3.2 Advanced Concurrency Design — Hardest](#32-advanced-concurrency-design--hardest)
@@ -63,6 +67,8 @@
   - [3.15 Quality Metrics, Leadership & Organization — Hardest](#315-quality-metrics-leadership--organization--hardest)
   - [3.16 Playwright & Framework Migration — Hardest](#316-playwright--framework-migration--hardest)
   - [3.17 Industry Domain Scenarios — Hardest](#317-industry-domain-scenarios--hardest)
+  - [3.18 Python Framework & Platform Design — Hardest](#318-python-framework--platform-design--hardest)
+  - [3.19 TypeScript Framework & Platform Design — Hardest](#319-typescript-framework--platform-design--hardest)
 
 ---
 
@@ -219,7 +225,7 @@
 
 ## 1.11 JavaScript — Easy
 
-> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting)
+> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting) · [Python 1 Fundamentals](Python_Reference.md#1-fundamentals-that-cause-real-test-bugs) · [TypeScript 1 Type System](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code)
 
 77. Difference between var, let, and const?
 78. What is hoisting?
@@ -310,7 +316,7 @@
 
 ## 1.16 Playwright — Easy
 
-> **Study from:** [Automation 2.1 What Playwright Is](SDET_Automation_Reference.md#21-what-playwright-is) · [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.13 Core Objects and Running Tests](SDET_Automation_Reference.md#213-core-objects-and-running-tests)
+> **Study from:** [Automation 2.1 What Playwright Is](SDET_Automation_Reference.md#21-what-playwright-is) · [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.13 Core Objects and Running Tests](SDET_Automation_Reference.md#213-core-objects-and-running-tests) · [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [JavaScript 6.4 How Playwright Works](JavaScript_Reference.md#64-how-playwright-works-internals-worth-knowing)
 
 127. What is Playwright and which browsers and languages does it support?
 128. What is auto-waiting, and why do Playwright tests need far fewer explicit waits than Selenium tests?
@@ -350,6 +356,40 @@
 148. What is the difference between a bug's severity and its priority?
 149. What is risk-based testing?
 150. Which tests would you automate first on a new project, and which would you leave manual?
+
+---
+
+## 1.19 Python — Easy
+
+> **Study from:** [Python 1 Fundamentals That Cause Real Test Bugs](Python_Reference.md#1-fundamentals-that-cause-real-test-bugs) · [Python 2 Functions, Closures, Decorators and Context Managers](Python_Reference.md#2-functions-closures-decorators-and-context-managers) · [Python 6 Exceptions and Assertions](Python_Reference.md#6-exceptions-and-assertions) · [Python and TypeScript Examples 3 pytest Essentials](SDET_Python_Reference.md#3-pytest-essentials)
+
+151. What is the difference between mutable and immutable types in Python? Give examples of each.
+152. What is the difference between `is` and `==`, and when is `is` correct?
+153. What is the mutable default argument problem, and how do you avoid it?
+154. What is the difference between a list, a tuple, a set and a dictionary, and when would you use each in a test?
+155. What is a list comprehension, and what is a generator expression?
+156. What does a decorator do, and why use `functools.wraps`?
+157. What is a context manager, and why is `with` safer than manual cleanup?
+158. Why should you never use `float` for money, and what do you use instead?
+159. What is a pytest fixture, and how does it differ from `setUp` and `tearDown`?
+160. How do you run the same test with several sets of data in pytest?
+
+---
+
+## 1.20 TypeScript — Easy
+
+> **Study from:** [JavaScript 7 TypeScript Essentials for Playwright](JavaScript_Reference.md#7-typescript-essentials-for-playwright) · [TypeScript 1 The Type System You Use in Test Code](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code) · [TypeScript 2 Project Setup](TypeScript_Reference.md#2-project-setup-tsconfig-eslint-scripts) · [TypeScript 5 Page Objects and Components](TypeScript_Reference.md#5-page-objects-and-components)
+
+161. What does TypeScript add to JavaScript, and what happens to the types at runtime?
+162. What is the difference between `interface` and `type`?
+163. What is the difference between `any`, `unknown` and `never`, and which should you prefer?
+164. What does `strict: true` in `tsconfig.json` turn on, and why keep it enabled?
+165. What does `async` do to a function's return type, and what is `Promise<T>`?
+166. What happens if you forget `await` in a Playwright test, and which lint rule catches it?
+167. What is a union type, and what is narrowing?
+168. What are optional properties (`?`), the `??` operator and optional chaining (`?.`)?
+169. How do you type a page object's `Page` and `Locator` fields in a constructor?
+170. What does `tsc --noEmit` do, and why run it in CI when Playwright already runs TypeScript?
 
 ---
 
@@ -525,7 +565,7 @@
 
 ## 2.9 JavaScript — Hard
 
-> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting)
+> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting) · [JavaScript 5.1 Concurrency Control Patterns](JavaScript_Reference.md#51-concurrency-control-patterns) · [JavaScript 8 Node.js for SDETs](JavaScript_Reference.md#8-nodejs-for-sdets) · [Python 7 Concurrency](Python_Reference.md#7-concurrency-gil-threads-asyncio-processes)
 
 104. What is closure? Give a real automation example.
 105. Arrow functions vs normal functions — how does `this` behave differently?
@@ -656,7 +696,7 @@
 
 ## 2.14 Playwright — Hard
 
-> **Study from:** [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.6 Fixtures and Page Objects](SDET_Automation_Reference.md#26-fixtures-and-page-objects) · [Automation 2.8 API Testing and Network Control](SDET_Automation_Reference.md#28-api-testing-and-network-control) · [Automation 2.9 Authentication, Contexts and State](SDET_Automation_Reference.md#29-authentication-contexts-and-state) · [Automation 2.10 Parallelism, CI and Debugging](SDET_Automation_Reference.md#210-parallelism-ci-and-debugging) · [Automation 2.14 Authentication State and Fixtures in Depth](SDET_Automation_Reference.md#214-authentication-state-and-fixtures-in-depth) · [Automation 2.15 Network Control, UI-Plus-API Tests and Special Cases](SDET_Automation_Reference.md#215-network-control-ui-plus-api-tests-and-special-cases) · [Automation 2.16 Scaling Execution and Fixing Flaky Tests](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it)
+> **Study from:** [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.6 Fixtures and Page Objects](SDET_Automation_Reference.md#26-fixtures-and-page-objects) · [Automation 2.8 API Testing and Network Control](SDET_Automation_Reference.md#28-api-testing-and-network-control) · [Automation 2.9 Authentication, Contexts and State](SDET_Automation_Reference.md#29-authentication-contexts-and-state) · [Automation 2.10 Parallelism, CI and Debugging](SDET_Automation_Reference.md#210-parallelism-ci-and-debugging) · [Automation 2.14 Authentication State and Fixtures in Depth](SDET_Automation_Reference.md#214-authentication-state-and-fixtures-in-depth) · [Automation 2.15 Network Control, UI-Plus-API Tests and Special Cases](SDET_Automation_Reference.md#215-network-control-ui-plus-api-tests-and-special-cases) · [Automation 2.16 Scaling Execution and Fixing Flaky Tests](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data)
 
 186. Explain how Playwright's actionability checks (visible, stable, enabled, receives events) work before a click.
 187. How do you share a logged-in state across tests without logging in through the UI every time (`storageState`)?
@@ -745,6 +785,44 @@
 
 ---
 
+## 2.19 Python & pytest — Hard
+
+> **Study from:** [Python 4 Classes, Dataclasses and Protocols](Python_Reference.md#4-classes-dataclasses-and-protocols) · [Python 5 Type Hints, mypy and pydantic](Python_Reference.md#5-type-hints-mypy-and-pydantic) · [Python 7 Concurrency](Python_Reference.md#7-concurrency-gil-threads-asyncio-processes) · [Python 9 pytest Internals](Python_Reference.md#9-pytest-internals-hooks-plugins-and-fixtures) · [Python 10 Reliability Toolkit](Python_Reference.md#10-reliability-toolkit-retry-polling-time-and-logging) · [Python and TypeScript Examples 11 Model Answers](SDET_Python_Reference.md#11-interview-questions-with-model-answers)
+
+242. What does the GIL mean for test automation, and when do you choose threads, `asyncio` or processes?
+243. Two pytest tests pass alone and fail together. What are the likely causes in Python code, and how do you find them?
+244. Explain fixture scopes and how pytest resolves fixtures. What are the dangers of a session-scoped fixture that tests modify?
+245. How does `pytest-xdist` run tests, and what goes wrong with shared state, session fixtures and ports?
+246. What are pytest hooks? Write a hook that attaches a screenshot to every failed UI test.
+247. How do you add a custom command-line option, and use it to select the environment or skip destructive tests?
+248. Where do people go wrong with `unittest.mock.patch`, and how do you decide what to mock?
+249. How do you validate an API response in Python, and why are type hints not enough?
+250. How do you test code that depends on the current time, random values or the system clock?
+251. How would you implement retries with exponential backoff and jitter, and which failures should you never retry?
+252. A blocking `requests.get` inside an `async` test makes the whole suite slow. Why, and how do you fix it?
+253. What is property-based testing, and where would you use Hypothesis in a payments or booking suite?
+
+---
+
+## 2.20 TypeScript & Playwright Framework — Hard
+
+> **Study from:** [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 6 API Contracts](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data) · [TypeScript 9 Visual, Accessibility and Time Control](TypeScript_Reference.md#9-visual-accessibility-and-time-control) · [Python and TypeScript Examples 11 Model Answers](SDET_Python_Reference.md#11-interview-questions-with-model-answers)
+
+254. When do you use a Playwright fixture instead of `beforeEach`? What are test-scoped and worker-scoped fixtures?
+255. What is the difference between `workers`, `projects` and `--shard`, and how do they combine?
+256. The type says the response is an `Order`, yet the test fails on `undefined`. Why, and how do you fix it?
+257. Why is `expect(await locator.isVisible()).toBe(true)` a weak assertion, and what do you use instead?
+258. What are `expect.poll` and `toPass`, and when do you use each?
+259. How do you log in once and reuse it for every test, and how do you run the same tests as different roles?
+260. How do you start waiting for a response that a click triggers without a race?
+261. When should you mock the network in a UI test, and when should you keep the backend real?
+262. How do you make parallel tests independent when they share one environment and one database?
+263. How do you test time-dependent behaviour such as expiry, session timeout and month-end?
+264. Why do visual tests pass locally and fail in CI, and how do you make them stable?
+265. What do `satisfies`, discriminated unions and utility types such as `Partial` and `Pick` give you in test helpers? Give an example for each.
+
+---
+
 # 🔴 Section 3 — Hardest
 > System design, architecture, concurrent programming, senior-level investigation.  
 > Expected from Senior SDET, Lead SDET, and Test Architect.
@@ -780,7 +858,7 @@
 
 ## 3.3 Test Automation Framework Design — Hardest
 
-> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design) · [SDET Java 10 Design Patterns for Test Automation](SDET_Java_Reference.md#10-design-patterns-for-test-automation)
+> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design) · [SDET Java 10 Design Patterns for Test Automation](SDET_Java_Reference.md#10-design-patterns-for-test-automation) · [TypeScript 12 Framework Design](TypeScript_Reference.md#12-designing-a-typescript-test-framework-architect-view) · [Python 11 Framework Design](Python_Reference.md#11-designing-a-python-test-framework-architect-view) · [Python 9 pytest Hooks and Plugins](Python_Reference.md#9-pytest-internals-hooks-plugins-and-fixtures)
 
 14. Design a test automation framework from scratch. Cover: folder structure, driver management, config management, test data, reporting, logging, and parallel execution.
 15. How do you execute tests in parallel safely? Cover WebDriver isolation (ThreadLocal), shared resources, and thread-safe configuration loading.
@@ -1148,7 +1226,7 @@
 
 ## 3.16 Playwright & Framework Migration — Hardest
 
-> **Study from:** [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.11 Worked Example: Selenium/TestNG Framework Ported to Playwright](SDET_Automation_Reference.md#211-worked-example-seleniumtestng-framework-ported-to-playwright) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case)
+> **Study from:** [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.11 Worked Example: Selenium/TestNG Framework Ported to Playwright](SDET_Automation_Reference.md#211-worked-example-seleniumtestng-framework-ported-to-playwright) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case) · [TypeScript 3 and 11 Config and CI](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [Python and TypeScript Examples 9 Side-by-Side](SDET_Python_Reference.md#9-side-by-side-the-same-scenario-in-java-python-and-typescript)
 
 171. Plan a migration of a 2,000-test Selenium/TestNG suite to Playwright without a big-bang rewrite.
 172. What are the risks of running both frameworks in parallel for six months, and how do you control them?
@@ -1179,6 +1257,36 @@
 190. How do you test an eligibility rules engine that must change on a fixed legal date, and keep the service accessible?
 191. Design the test approach for an over-the-air update mechanism on a fleet of devices.
 192. Compare the dominant risks of travel, payments, banking and healthcare, and explain how your test strategy differs for each.
+
+---
+
+## 3.18 Python Framework & Platform Design — Hardest
+
+> **Study from:** [Python 11 Designing a Python Test Framework](Python_Reference.md#11-designing-a-python-test-framework-architect-view) · [Python 9 pytest Internals](Python_Reference.md#9-pytest-internals-hooks-plugins-and-fixtures) · [Python and TypeScript Examples 9 Side-by-Side](SDET_Python_Reference.md#9-side-by-side-the-same-scenario-in-java-python-and-typescript) · [Framework Design 10.13 Language Mapping](SDET_Framework_Design.md#1013-language-mapping-where-each-principle-is-implemented)
+
+193. Design a pytest-based framework that thirty teams will share. Cover the plugin, fixtures, configuration, versioning and governance.
+194. Design the fixtures for an API suite that needs an authenticated client, a cleaned-up order and a unique user per test, running with `-n 8`.
+195. Your Python suite takes 70 minutes. Walk through how you measure it and cut it to 15 without losing coverage.
+196. A UI test fails only in CI. List what you check, and which pytest and Playwright options and hooks help you diagnose it.
+197. Python or Java for a new organisation-wide test framework? State the criteria, the trade-offs and what you would do if both already exist.
+198. Port a TestNG page-object framework that uses a `ThreadLocal` driver to pytest. Explain how lifecycle, parallelism and reporting change.
+199. How do you keep a shared Python test package from rotting: typing, linting, testing the framework itself, releases and deprecation?
+200. How do you share contracts between a Python suite and a TypeScript suite without sharing test code?
+
+---
+
+## 3.19 TypeScript Framework & Platform Design — Hardest
+
+> **Study from:** [TypeScript 12 Designing a TypeScript Test Framework](TypeScript_Reference.md#12-designing-a-typescript-test-framework-architect-view) · [TypeScript 11 CI: Sharding, Merging Reports, Caching](TypeScript_Reference.md#11-ci-sharding-merging-reports-caching) · [JavaScript 5.1 Concurrency Control Patterns](JavaScript_Reference.md#51-concurrency-control-patterns) · [Framework Design 10.13 Language Mapping](SDET_Framework_Design.md#1013-language-mapping-where-each-principle-is-implemented)
+
+201. Design a TypeScript and Playwright framework that fifty teams will share. Cover the package, fixtures, types, configuration, versioning and governance.
+202. Your Playwright suite takes 60 minutes. Walk through how you measure it and cut it to 10.
+203. A UI test passes locally and fails in CI. What do you check, and which Playwright features help you diagnose it?
+204. How do you keep API types in the tests in sync with a changing service, and fail early when a contract breaks?
+205. Design the CI pipeline for a Playwright suite: gates on pull requests, sharding, report merging, retries, flake tracking and caching.
+206. Flake rate is 8%. Describe the classification, quarantine policy, fixes and the lint rules that stop it coming back.
+207. Compare Selenium/Java, Playwright/TypeScript and Cypress for a new programme, and describe how you would migrate three teams from the first to the second.
+208. Write a bounded-concurrency helper and a retry with backoff in TypeScript, and say where you would use them in a test framework.
 
 ---
 

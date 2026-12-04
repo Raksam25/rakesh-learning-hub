@@ -701,3 +701,20 @@ Consequences: Each provider runs verification in CI; a Pact broker is required; 
 - *Monorepo or multi-repo for tests?* Keep service tests with the service, publish the shared framework as a versioned package, and keep a small separate repository for cross-service end-to-end tests. A monorepo is fine if your organization already has the tooling.
 - *Teams are not adopting the framework. Why, and what do you do?* Ask them. Usual causes: it is hard to extend, slow to start, poorly documented, or owned by a team that does not respond. Fix the experience, add extension points and docs, and measure time to first test. Mandating it without fixing the cause creates forks.
 - *How do you stop a framework from becoming legacy?* Ownership, ADRs with review dates, deprecation and removal, metrics on cost and adoption, and regular upgrades.
+
+### 10.13 Language Mapping: Where Each Principle Is Implemented
+
+The principles in 10.1-10.12 are language-neutral. The language pages show them in code:
+
+| Principle (this section) | Java | Python | TypeScript |
+|---|---|---|---|
+| Layered architecture (10.2) | [SDET Java Reference](SDET_Java_Reference.md) | [Python 11](Python_Reference.md#11-designing-a-python-test-framework-architect-view) | [TypeScript 5 and 12](TypeScript_Reference.md#5-page-objects-and-components) |
+| Shared library and distribution (10.4) | Maven artifact | private index package + pytest plugin ([Python 8-9](Python_Reference.md#9-pytest-internals-hooks-plugins-and-fixtures)) | private npm package, `mergeTests` ([TypeScript 4](TypeScript_Reference.md#4-fixtures-typed-scoped-composable)) |
+| Extension points (10.5) | interfaces, listeners | hooks, `Protocol`, entry-point plugins | fixtures, custom matchers, reporters |
+| Configuration (10.6) | properties + profiles | `pydantic-settings` ([Python 5](Python_Reference.md#5-type-hints-mypy-and-pydantic)) | `projects` + validated env ([TypeScript 3](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters)) |
+| API contracts (7, 10.2) | POJOs, JSON Schema | pydantic | Zod, OpenAPI types ([TypeScript 6](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients)) |
+| Reporting and analytics (10.7) | Allure, Extent | Allure, JUnit, failure-evidence hook | merged blob report, trace ([TypeScript 11](TypeScript_Reference.md#11-ci-sharding-merging-reports-caching)) |
+| Execution architecture (10.8) | TestNG parallel, Grid | xdist, `pytest-split` | workers, shards |
+| Testing the framework itself (10.9) | unit tests in the library | pytest + mypy + ruff gate | `fast-check`, `tsc`, ESLint ([TypeScript 10](TypeScript_Reference.md#10-property-based-and-unit-tests-for-helpers)) |
+
+Share **contracts and practices** across languages, not test code.
