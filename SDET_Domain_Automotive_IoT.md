@@ -178,7 +178,7 @@ A manufacturer updates software on connected vehicles over the air (OTA). The cl
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Rel["Release and signing service"] --> Camp["Campaign manager"]
     Camp --> Dev["Device management and fleet registry"]
     Dev --> Broker["IoT message broker"]
@@ -250,6 +250,83 @@ sequenceDiagram
 - A/B slots with a health check and rollback make "power loss at every step" a testable guarantee.
 - Fleet-scale behavior needs simulation; a bench alone cannot show duplicates, drift or reconnect storms.
 - Safety and security evidence (traceability, signed artifacts) is part of the deliverable, not an extra.
+
+### 8.7 Inside the vehicle update client
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    Msg["Message handler"] --> Cond["Condition checker: battery, parked, compatibility"]
+    Cond --> Dl["Resumable downloader"]
+    Dl --> Ver["Signature and version verifier"]
+    Ver --> Slot["Slot manager: active and inactive"]
+    Slot --> Inst["Installer per ECU"]
+    Inst --> Health["Health checker"]
+    Health --> Roll["Rollback manager"]
+    Health --> Rep["Status reporter"]
+    Roll --> Slot
+    Rep --> Buf[("Persistent status buffer")]
+    Buf --> Msg
+    Inst --> ECUs["ECU A and ECU B"]
+```
+
+#### Lifecycle of an update
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Offered : campaign message received
+    Offered --> Downloading : conditions met
+    Offered --> Idle : conditions not met
+    Downloading --> Verified : package and signature valid
+    Downloading --> Failed : corrupt or bad signature
+    Verified --> Installing : inactive slot writable
+    Installing --> Rebooting : install complete
+    Installing --> Failed : error or power loss
+    Rebooting --> Confirmed : health check passed
+    Rebooting --> RolledBack : health check failed
+    Failed --> Idle : old version still active
+    RolledBack --> Idle : old version restored
+    Confirmed --> Idle
+```
+
+After every arrow into `Failed` or `RolledBack`, the car must still run a working version.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Update package and manifest | Release service (signed) | Tampered, old and wrong-variant packages are rejected |
+| Active and inactive slots | Update client | Power loss at each step leaves one valid slot |
+| Campaign state | Cloud campaign manager | Duplicate and out-of-order status messages |
+| ECU installation | ECU supplier interface | Hardware-in-the-loop with fault injection |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant U as Update client
+    participant S as Slot manager
+    participant E as ECU
+    participant R as Status reporter
+    U->>S: Select inactive slot B
+    S->>E: Write image to slot B
+    E-->>S: Power lost at 60 percent
+    S->>S: On boot slot A is still marked active
+    U->>R: Report failed with reason
+    R->>R: Buffer status until the network is back
+    R-->>U: Delivered once, deduplicated in the cloud
+```
+
+#### Where the tests attach
+
+- **Slot manager:** cut power at every step on a bench; the car always boots a valid slot.
+- **Verifier:** unsigned, wrongly signed, replayed old and downgrade packages.
+- **Downloader:** connection drops and resumes; the final hash matches.
+- **Status buffer:** reconnect after days offline; messages arrive in order or are safely reordered.
 
 ## 9. Interview Questions with Model Answers
 
