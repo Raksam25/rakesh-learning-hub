@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: cancellation refund, pro-rata and short-rate](#6-example-cancellation-refund-pro-rata-and-short-rate)
 7. [Example: claim payment as of the date of loss](#7-example-claim-payment-as-of-the-date-of-loss)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: a motor policy from quote to claim payment](#8-case-study-a-motor-policy-from-quote-to-claim-payment)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -160,7 +161,95 @@ void paymentFollowsCoverageOnDateOfLoss(String name, BigDecimal loss, BigDecimal
 
 Whether the limit applies before or after the deductible is **policy specific**. Get it written down, and test each variant the product supports.
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: a motor policy from quote to claim payment
+
+> A **composite reference architecture** built from common industry patterns, not any one insurer's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+An insurer sells motor policies through its website and brokers. The quote is priced by a rating engine using versioned rate tables; the policy is bound and documents are produced. Mid-term changes (a new car, an address) create endorsements with additional or return premium. When a loss happens, the claim is assessed **as of the date of loss**, using the policy version and rates in force on that date.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Web["Customer site"] --> Q["Quote service"]
+    Brk["Broker portal"] --> Q
+    Q --> Rate["Rating engine"]
+    Rate --> RT[("Rate tables by version")]
+    Q --> Data["External data: vehicle, credit, claims history"]
+    Q --> Pol["Policy admin system"]
+    Pol --> PDB[("Policy versions by effective date")]
+    Pol --> Doc["Document generation"]
+    Pol --> Bill["Billing and payments"]
+    Pol --> Clm["Claims system"]
+    Clm --> PDB
+    Clm --> Pay["Claim payments"]
+    Bill --> GL[("General ledger")]
+    Pay --> GL
+    Pol --> Rein["Reinsurance and reporting"]
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant Q as Quote service
+    participant R as Rating engine
+    participant P as Policy admin
+    participant B as Billing
+    participant L as Claims
+    C->>Q: Request quote
+    Q->>R: Rate with current table version
+    R-->>Q: Premium
+    C->>P: Bind policy from 1 March
+    P->>B: Create invoice
+    C->>P: Mid-term change on 1 July
+    P->>B: Additional premium
+    C->>L: Report loss dated 20 June
+    L->>P: Get policy version as of 20 June
+    P-->>L: Version in force
+    L->>L: Assess cover and excess
+    L-->>C: Claim payment
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Quote | Quote `Priced` | Wrong rate table version; a discount applied twice |
+| Bind | Policy `In force` | Effective date or time zone wrong; documents show the wrong terms |
+| Endorse | New policy version | Premium difference uses the wrong day count; version overlaps or leaves a gap |
+| Claim | Claim `Open` | System uses today's policy instead of the version at the date of loss |
+| Cancel | Policy `Cancelled` | Refund uses pro-rata where short-rate applies |
+| Migrate | Legacy to new system | Old policies lose history or effective dates |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Premium calculation, pro-rata, short-rate, taxes | Decision tables per rate version |
+| Contract | Data providers and document service | Stubs with recorded responses |
+| Component | Policy versioning and date logic | Tests with effective dates before, on and after a change |
+| Integration | Quote to bind to billing to ledger | Containers; seeded rate tables |
+| E2E | A few journeys: new business, endorsement, claim, cancellation | Configured package platform; keep long-lived data under control |
+| Batch | Renewals and document runs | Renew a representative sample; compare with expected premiums |
+| Production | Ledger agrees | Premium and claims vs ledger reconciliation |
+
+### 8.5 A traced end-to-end test
+
+1. Load rate table v1 (effective 1 Jan) and v2 (effective 1 June).
+2. Quote and bind a policy from 1 March. Assert the premium uses v1.
+3. Endorse on 1 July (new vehicle). Assert two policy versions exist with no gap and no overlap, and the additional premium is pro-rata from 1 July using v2.
+4. Open a claim with a loss date of 20 June. Assert the claim uses the **first** policy version and its excess.
+5. Cancel on 1 September; assert the refund method matches the cancellation reason, and the ledger totals match billing.
+
+### 8.6 Lessons
+
+- Three dates matter and are often confused: effective date, transaction date and date of loss. Name them in every test.
+- Test around boundaries: the day before, the day of and the day after a change.
+- Migration tests compare old and new systems' outputs for the same policies.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How do you test insurance premium calculations?
 
