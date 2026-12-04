@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: economy conservation under concurrency](#6-example-economy-conservation-under-concurrency)
 7. [Example: the server does not trust the client](#7-example-the-server-does-not-trust-the-client)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: a multiplayer game with a virtual economy and in-app purchases](#8-case-study-a-multiplayer-game-with-a-virtual-economy-and-in-app-purchases)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -161,7 +162,92 @@ void serverRejectsImpossibleMovement() {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: a multiplayer game with a virtual economy and in-app purchases
+
+> A **composite reference architecture** built from common industry patterns, not any one studio's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A mobile multiplayer game has real-time matches, a currency earned by playing and bought with real money, and a store. The server is the authority: clients only send intent. Players actively try to cheat, replay purchase receipts and exploit rewards. A launch or event brings sudden traffic.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Cl["Game client"] --> GW["Gateway and login"]
+    GW --> MM["Matchmaking"]
+    MM --> GS["Game servers"]
+    GS --> Eco["Economy service"]
+    Cl --> Store["Store service"]
+    Store --> Plat["Platform store: Apple or Google"]
+    Store --> Val["Receipt validation"]
+    Val --> Plat
+    Val --> Eco
+    Eco --> EDB[("Wallets and inventory ledger")]
+    GS --> Tel{{"Telemetry stream"}}
+    Tel --> Anti["Anti-cheat analytics"]
+    Tel --> Lead["Leaderboards"]
+    Eco --> Live["Live-ops: events and offers"]
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant P as Player client
+    participant S as Store service
+    participant X as Platform store
+    participant V as Receipt validation
+    participant E as Economy
+    participant G as Game server
+    P->>X: Buy 500 gems
+    X-->>P: Receipt
+    P->>S: Submit receipt
+    S->>V: Validate with platform
+    V-->>S: Valid and not used before
+    S->>E: Credit 500 gems once
+    E-->>P: New balance
+    P->>G: Join match and spend 100 gems
+    G->>E: Debit with match id
+    G-->>P: Result and rewards
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Purchase | Receipt received | Receipt replayed or forged; purchase refunded by the platform later but gems kept |
+| Credit | Wallet increased | Duplicate credit on retry; two concurrent spends overspend the wallet |
+| Match | Match `Running` | Server trusts a client value (position, damage, reward); lag causes unfair results |
+| Reward | Items granted | Reward claimed twice by racing requests; event reward outside its window |
+| Telemetry | Events stored | Dropped events skew leaderboards and cheat detection |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Economy math, reward rules, matchmaking scoring | Table-driven; property tests on conservation |
+| Contract | Platform receipt format; client-server protocol | Recorded receipts, including refunded ones |
+| Component | Wallet under concurrency | Many parallel spends and credits; assert no negative balance |
+| Integration | Purchase to credit to spend | Sandbox purchases with the platform test accounts |
+| E2E | A match and a purchase on real devices | Small device matrix; bots driving the client |
+| Load | Launch day and events | Bot swarms; matchmaking queue time and server tick under load |
+| Security | The server does not trust the client | Tampered requests, speed and damage hacks, replayed receipts |
+
+### 8.5 A traced end-to-end test
+
+1. Complete a sandbox purchase of 500 gems; submit the same receipt twice and from two sessions at once.
+2. Assert the wallet gained 500 once and the second attempt is rejected as already used.
+3. Fire 50 parallel requests that each spend 100 gems from a 500 balance. Assert at most 5 succeed and the balance never goes below zero.
+4. Send a tampered "I dealt 99999 damage" request. Assert the server rejects it and the event is flagged.
+5. Refund the purchase in the platform sandbox and assert the entitlement is revoked or the account flagged.
+6. Check that `sources - sinks` of the currency equals the total of all wallets.
+
+### 8.6 Lessons
+
+- The server-authoritative rule is the main thing to test: assume every client value is hostile.
+- Economy bugs are infinite-money bugs; the conservation check is a cheap, powerful monitor.
+- Device and network variety is large; choose a device matrix from your player analytics.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How would you test a multiplayer game?
 
