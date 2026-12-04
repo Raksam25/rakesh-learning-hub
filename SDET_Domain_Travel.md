@@ -12,7 +12,8 @@
 5. [Test strategy for supplier-heavy systems](#5-test-strategy-for-supplier-heavy-systems)
 6. [Example: a booking state machine test](#6-example-a-booking-state-machine-test)
 7. [Example: idempotent booking on retry](#7-example-idempotent-booking-on-retry)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: flight booking through a GDS and an NDC supplier](#8-case-study-flight-booking-through-a-gds-and-an-ndc-supplier)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -146,7 +147,98 @@ void retryAfterTimeoutDoesNotCreateSecondBooking() {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: flight booking through a GDS and an NDC supplier
+
+> A **composite reference architecture** built from common industry patterns, not any one company's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+An online travel agency sells flights from two sources: a GDS (PNR-based) and an airline NDC API (order-based). It must price live, book, take payment, issue tickets, and handle exchanges and refunds. Money moves to the customer's card, from the agency to the airline through BSP settlement, and back on refunds. Supplier calls are slow (1–5 s), rate-limited and sometimes wrong.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Web["Web and mobile apps"] --> GW["API gateway"]
+    GW --> Shop["Search and pricing service"]
+    GW --> Book["Booking service"]
+    GW --> Pay["Payment service"]
+    Shop --> Cache[("Fare cache")]
+    Shop --> GDS["GDS"]
+    Shop --> NDC["Airline NDC API"]
+    Book --> GDS
+    Book --> NDC
+    Book --> DB[("Booking DB")]
+    Book --> Bus{{"Event bus"}}
+    Pay --> PSP["Payment gateway"]
+    Bus --> Tkt["Ticketing worker"]
+    Tkt --> GDS
+    Bus --> Notify["Email and notifications"]
+    Bus --> Fin["Finance and BSP reconciliation"]
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant B as Booking service
+    participant S as Supplier
+    participant P as Payment
+    participant T as Ticketing
+    participant F as Finance
+    C->>B: Select priced offer
+    B->>S: Re-price and create PNR
+    S-->>B: PNR held with time limit
+    B->>P: Authorize card
+    P-->>B: Authorized
+    B->>T: Issue ticket
+    T->>S: Ticket request
+    S-->>T: Ticket numbers
+    T-->>B: Ticketed
+    B->>P: Capture
+    B-->>C: Confirmation
+    B->>F: Booking event
+    F->>F: Reconcile with BSP report later
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Re-price | Offer to priced booking | Fare changed since search; the cached price is stale |
+| Create PNR | `Created`, then `Held` | Supplier creates the PNR but the response is lost, so a retry duplicates it |
+| Authorize | Payment `Authorized` | Authorization expires before ticketing finishes |
+| Ticket | `Held` to `Ticketed` | Ticketing fails after the card is authorized, leaving a held PNR with a time limit running |
+| Capture | Payment `Captured` | Captured for an amount that differs from the ticketed fare and taxes |
+| Reconcile | Booking to `Settled` | Supplier invoice differs from the booking record (taxes, ROE, exchange fees) |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Fare and tax arithmetic, rounding, ROE, state transitions | Table-driven tests; every `(from, to)` pair of the state machine |
+| Contract | Our requests and mappings match the supplier schema | Consumer-driven contracts against recorded supplier responses |
+| Component | Booking service handles supplier failures | Supplier virtualization (a stub that can time out, double-respond, change price) |
+| Integration | Booking, payment and events work together | Real DB and bus in containers, stubbed suppliers and PSP |
+| E2E | The happy path and 3–5 critical journeys | Real UI or API against supplier sandboxes |
+| Production | The system stays correct | Reconciliation job, synthetic bookings, alerts on held-PNR age |
+
+Not tested end to end: every fare rule combination (covered at the unit level) and supplier internals.
+
+### 8.5 A traced end-to-end test
+
+1. Stub the supplier: price rises by 12.00 between search and book; the first create-PNR response is dropped.
+2. Book with idempotency key `K1`; the client times out and retries with `K1`.
+3. Assert: exactly one PNR at the supplier; the customer sees the new price and must confirm it; one authorization at the PSP.
+4. Make ticketing fail once, then succeed. Assert the booking stays `Held`, then becomes `Ticketed`, and capture happens once.
+5. Assert the booking event reaches finance, and the reconciliation job reports zero differences.
+
+### 8.6 Lessons
+
+- The expensive bugs sit **between** systems: the lost response, the stale price, the expiring authorization.
+- Weak supplier sandboxes mean you must build your own supplier simulator with failure modes.
+- Add a metric for "held PNRs older than the time limit"; it detects ticketing failures that no test caught.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How would you test a booking flow that depends on several unreliable suppliers?
 
