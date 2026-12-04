@@ -173,7 +173,7 @@ A mobile multiplayer game has real-time matches, a currency earned by playing an
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Cl["Game client"] --> GW["Gateway and login"]
     GW --> MM["Matchmaking"]
     MM --> GS["Game servers"]
@@ -246,6 +246,78 @@ sequenceDiagram
 - The server-authoritative rule is the main thing to test: assume every client value is hostile.
 - Economy bugs are infinite-money bugs; the conservation check is a cheap, powerful monitor.
 - Device and network variety is large; choose a device matrix from your player analytics.
+
+### 8.7 Inside the economy service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    API["Economy API"] --> Auth["Session and player check"]
+    Auth --> Rules["Reward and price rules"]
+    Auth --> Wallet["Wallet service"]
+    Wallet --> Led[("Append-only transaction ledger")]
+    Wallet --> Bal[("Balances")]
+    Store["Store service"] --> RV["Receipt validator client"]
+    RV --> Plat["Platform store"]
+    RV --> Seen[("Used receipt ids")]
+    RV --> Wallet
+    Rules --> Wallet
+    Wallet --> Abuse["Anti-abuse signals"]
+    Wallet --> Out["Outbox"]
+    Out --> Bus{{"Event stream"}}
+```
+
+#### Lifecycle of a purchase
+
+```mermaid
+stateDiagram-v2
+    [*] --> Initiated
+    Initiated --> ReceiptReceived : client submits receipt
+    ReceiptReceived --> Rejected : invalid or already used
+    ReceiptReceived --> Validated : platform confirms
+    Validated --> Credited : wallet credited once
+    Credited --> Refunded : platform refund received
+    Refunded --> Reversed : currency removed or account flagged
+    Rejected --> [*]
+    Credited --> [*]
+    Reversed --> [*]
+```
+
+Every change to a balance is a ledger entry with a unique transaction id. The balance is derived and can be rebuilt.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Wallet balances | Economy service (single writer) | Concurrency tests; never negative |
+| Receipts | Platform store is the source of truth | Recorded valid, forged, replayed and refunded receipts |
+| Price and reward rules | Live-ops configuration | Rule table tests, including event windows |
+| Ledger | Economy service | Sum of entries equals each balance; sources minus sinks equals total |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant P1 as Request 1
+    participant P2 as Request 2
+    participant W as Wallet
+    P1->>W: Spend 100 gems with tx T1
+    P2->>W: Spend 100 gems with tx T2
+    W->>W: Atomic check and debit for T1 leaves 400
+    W->>W: Atomic check and debit for T2 leaves 300
+    P1->>W: Retry T1
+    W-->>P1: Already applied so no second debit
+```
+
+#### Where the tests attach
+
+- **Wallet:** 50 parallel spends from a balance of 500; at most 5 succeed.
+- **Receipt validator:** same receipt twice, in two sessions at once; one credit.
+- **Ledger:** rebuild every balance from the ledger and compare.
+- **Rules:** rewards claimed twice, outside the event window and with a manipulated client clock.
 
 ## 9. Interview Questions with Model Answers
 
