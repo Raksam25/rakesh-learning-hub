@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: tenant isolation sweep](#6-example-tenant-isolation-sweep)
 7. [Example: plan and entitlement matrix](#7-example-plan-and-entitlement-matrix)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: a multi-tenant SaaS from signup to invoice](#8-case-study-a-multi-tenant-saas-from-signup-to-invoice)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -159,7 +160,91 @@ void downgradeKeepsDataAndBlocksNewUse() {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: a multi-tenant SaaS from signup to invoice
+
+> A **composite reference architecture** built from common industry patterns, not any one vendor's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A B2B SaaS product serves thousands of customer organisations (tenants) on shared infrastructure. A customer signs up, connects single sign-on (SSO), provisions users by SCIM, uses the product, and is billed on seats plus metered usage. Plans decide which features are on. One customer must never see another's data.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    User["Users"] --> Edge["Gateway and auth"]
+    IdP["Customer IdP"] -. "SSO and SCIM" .-> Edge
+    Edge --> App["Application services"]
+    App --> Ent["Entitlement service"]
+    Ent --> Plans[("Plans and feature flags")]
+    App --> DB[("Tenant data: shared schema with tenant id")]
+    App --> Ev{{"Usage events"}}
+    Ev --> Meter["Metering pipeline"]
+    Meter --> Bill["Billing system"]
+    Bill --> PSP["Payment provider"]
+    App --> Search[("Search index")]
+    App --> Hook["Customer webhooks"]
+    Admin["Admin and support tools"] --> App
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant A as Admin of tenant T1
+    participant E as Edge and auth
+    participant S as App services
+    participant N as Entitlements
+    participant M as Metering
+    participant B as Billing
+    A->>E: Sign up and configure SSO
+    A->>S: Provision users through SCIM
+    S->>N: Check feature for plan
+    N-->>S: Allowed
+    S->>M: Usage event per API call
+    M->>M: Aggregate by tenant and period
+    M->>B: Usage totals at period end
+    B-->>A: Invoice with seats and usage
+    A->>S: Upgrade plan mid-period
+    S->>B: Prorated charge
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| SSO and SCIM | Users created, disabled | A removed user keeps access; group-to-role mapping wrong |
+| Request | Tenant context set | Missing tenant filter returns another tenant's rows; cache key lacks tenant id |
+| Entitlement | Feature on or off | Downgrade leaves paid features on; trial expiry not enforced |
+| Metering | Usage counted | Duplicate or lost events; late events change a closed period |
+| Billing | Invoice issued | Proration wrong; tax by region wrong |
+| Offboarding | Data deleted or exported | Deleted tenant data remains in backups, search or logs |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Entitlement rules, proration, metering aggregation | Plan matrix: plan x feature x state |
+| Contract | IdP, SCIM and webhook payloads | Schema and conformance tests |
+| Component | Tenant isolation in every data path | Isolation sweep: every endpoint with a token from tenant T2 |
+| Integration | Usage events to invoice | Containers; replay duplicate and late events |
+| E2E | Signup, SSO login, upgrade, invoice | Test IdP; a few journeys only |
+| Security | Authorization and secrets | Negative tests for each role; scan for missing tenant filters |
+| Production | Isolation and billing health | Canary tenants; alerts on cross-tenant query patterns |
+
+### 8.5 A traced end-to-end test
+
+1. Create tenants T1 and T2 with data. Call every list and get endpoint as a T1 user using T2 ids; assert 404 or 403 and no data leaks, including in search and exports.
+2. Provision a user through SCIM and log in via the test IdP. Disable the user in the IdP and assert access ends within the agreed time.
+3. Send 1,000 usage events, 30 of them duplicates and 10 late. Assert the aggregate counts 1,000 and the late events land in the right period.
+4. Downgrade T1 and assert the premium feature is blocked, existing data is retained and the invoice shows the prorated credit.
+5. Delete T1 and assert its data is gone from the database, search index and exports.
+
+### 8.6 Lessons
+
+- Tenant isolation is the top risk; test it **systematically** (every endpoint, every cache, every export) rather than by sample.
+- Entitlements are a matrix; generate the tests from the plan table.
+- Production-sized tenants reveal performance and migration problems that small test tenants hide.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How do you test multi-tenant isolation in a SaaS product?
 
