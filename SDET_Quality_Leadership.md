@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-03.*
 
-> Lead SDET / Test Architect / Principal Test Engineer topics that are not tools: role scope, quality metrics, tool selection, maturity and roadmap, team models, people leadership, stakeholder communication, test debt and migrations, and model answers to leadership interview questions. Technical depth is in [SDET_Framework_Design.md](SDET_Framework_Design.md) and [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md).
+> Lead SDET / Test Architect / Principal Test Engineer topics that are not tools: role scope, quality metrics, tool selection, maturity and roadmap, team models, people leadership, stakeholder communication, test debt and migrations, model answers to leadership interview questions, and planning (OKRs), budget, career ladders, vendor management and compliance evidence. Technical depth is in [SDET_Framework_Design.md](SDET_Framework_Design.md) and [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md).
 
 ## Table of Contents
 1. [Role Scope: Lead, Architect, Principal](#1-role-scope-lead-architect-principal)
@@ -14,6 +14,7 @@
 7. [Stakeholders and Release Readiness](#7-stakeholders-and-release-readiness)
 8. [Test Debt, Migrations and the Business Case](#8-test-debt-migrations-and-the-business-case)
 9. [Model Answers to Leadership Questions](#9-model-answers-to-leadership-questions)
+10. [Planning, Budget, Career Growth, Vendors and Compliance](#10-planning-budget-career-growth-vendors-and-compliance)
 
 ---
 
@@ -538,6 +539,108 @@ Use business language, one page, in this order: **the decision needed, the recom
 
 ---
 
+## 10. Planning, Budget, Career Growth, Vendors and Compliance
+
+> The parts of a lead or principal role that code skills do not cover: setting goals, owning a budget, defining levels, managing outside vendors and producing audit evidence.
+
+### 10.1 OKRs and Quarterly Planning for Quality
+An objective says where you want to go. Key results prove you got there with numbers. Quality OKRs fail when they measure activity (tests written) instead of outcomes.
+
+| Objective | Weak key result (activity) | Strong key result (outcome) |
+|---|---|---|
+| Teams ship with confidence | Add 500 automated tests | Change failure rate from 18% to 10%; PR gate feedback under 15 minutes |
+| Trustworthy automation | Fix 50 flaky tests | Flake rate under 2%; quarantine older than 14 days is zero |
+| Cheaper, faster releases | Migrate to new tool | Regression cycle from 3 days to 4 hours; release without a manual sign-off for low-risk changes |
+| Fewer production escapes | Increase coverage to 85% | Customer-reported defects per release down 30% in the top three components |
+
+**Planning rules:**
+- Pick **three to five** objectives per quarter and drop the rest. A roadmap with ten priorities has none.
+- Reserve **20 to 30% of capacity** for support, flaky-test upkeep and unplanned work. Plans that assume 100% slip.
+- Tie each objective to a **business reason** and a **single owner**.
+- Review mid-quarter, and report **misses as well as wins** with what you learned.
+
+### 10.2 Budget and Capacity Planning
+A test platform has four cost lines. Know each number before you are asked to justify it.
+
+| Cost line | Examples | How to reduce it |
+|---|---|---|
+| **People** | SDETs, platform engineers, contractors | Raise leverage with shared tooling instead of hiring per team |
+| **Infrastructure** | CI minutes, ephemeral environments, device farms, cloud grid | Shard, cache, auto-shutdown environments, right-size runners, run expensive suites less often |
+| **Tooling and licences** | Test management, visual testing, device cloud, performance SaaS | Review usage yearly; drop seats and tools with low use |
+| **Opportunity cost** | Engineers waiting on slow pipelines, manual regression | Measure wait time and cost per hour of delay |
+
+**A simple cost-of-quality model:**
+`cost of quality = prevention (design, tooling) + appraisal (running tests) + internal failure (rework, reruns) + external failure (incidents, refunds, churn)`
+
+Good investment moves money from the last two terms to the first two. Show it with a number: *"CI flaky reruns cost 220 engineer-hours and 9,000 in runner time a quarter; the fix costs 3 weeks."*
+
+**When asked to cut the budget:** rank every spend by *risk reduced per currency unit*, cut the lowest, propose one trade-off to leadership with the risk stated in business terms (see [9.18](#918-leadership-wants-to-cut-the-qa-budget-by-30-what-do-you-propose)).
+
+**FinOps habits for test infrastructure:** tag every resource with team and purpose, set budgets and alerts, expire ephemeral environments automatically, and review the top ten cost drivers monthly.
+
+### 10.3 Career Ladder and Levelling for SDETs
+A ladder makes expectations visible and promotions defensible. Define each level by **scope, autonomy and impact**, not by years or tools.
+
+| Level | Scope | Autonomy | Typical evidence |
+|---|---|---|---|
+| **SDET I** | Tests for a defined feature | Works with guidance | Reliable tests, follows standards |
+| **SDET II / Senior** | A feature area end to end | Plans and delivers alone | Designs test approach, fixes flakiness, reviews others' code |
+| **Staff / Lead** | One team's quality | Sets team direction | Metrics improved, people grown, standards adopted |
+| **Architect / Principal** | Several teams or the organisation | Defines direction, resolves cross-team problems | Reference architecture, ADRs adopted, outcomes changed across teams |
+
+**Dimensions to assess at every level:** technical depth, design and architecture, delivery, influence and communication, and growing others. Evidence comes from work products (designs, reviews, metrics), not from interview performance alone.
+
+**Two tracks:** a **management track** (people and delivery) and an **individual-contributor track** (technical depth and breadth). Moving up the IC track must not require managing people, or you lose your best engineers or promote them into roles they dislike.
+
+**Promotion packet:** a short document with scope, impact with numbers, examples of mentoring, and peer feedback. A calibration meeting across managers keeps the bar consistent.
+
+### 10.4 Vendor and Outsourced QA Management
+| Decision | Guidance |
+|---|---|
+| What to outsource | Repeatable, well-specified work (device matrix runs, manual regression, translation checks). Keep **strategy, architecture and quality ownership** in house. |
+| How to select | Pilot with a real task, check references, review the security model, and compare on outcomes and total cost, not hourly rate. |
+| Contract | Define **deliverables and acceptance criteria**, response times, a defect-escape clause, knowledge-transfer duties and an exit plan. |
+| Governance | A named owner on both sides, a weekly working review, a monthly outcome review (escape rate, defect quality, rework). |
+| Risks | Hidden coupling to the vendor's tooling, knowledge loss, security exposure of test data, and rate-card creep. Mitigate with documentation in your repository, synthetic data and periodic re-bids. |
+| Quality bar | Vendor tests go through the **same code review and flake policy** as in-house tests. |
+
+### 10.5 Compliance and Audit Evidence
+In regulated domains (payments, health, banking, public sector) testing is also **evidence** that controls work. The framework you design should produce that evidence automatically.
+
+| Regulation / standard | What testing must show | Where the evidence comes from |
+|---|---|---|
+| **PCI DSS** | Card data is not stored or logged; segmentation works; vulnerability scans pass | DAST and SAST reports, log-scrubbing tests, network tests |
+| **SOX / change control** | Changes are tested, reviewed and approved before release; **segregation of duties** | Pipeline records: who approved, which tests passed, which commit |
+| **HIPAA / GDPR** | Access control, audit trail, consent, deletion and export work; no real personal data in test environments | Authorization tests, data-subject-request tests, synthetic data checks |
+| **ISO 27001 / SOC 2** | Controls operate consistently over time | Retained pipeline logs, scan history, access reviews |
+| **Accessibility law** (ADA, EN 301 549) | The product meets WCAG | Accessibility reports and manual audit notes |
+
+**Design rules:**
+1. **Traceability:** link requirement or risk → test → result → release. Test names or tags carry the requirement ID.
+2. **Immutable evidence:** store test reports, scan results and approvals with the commit and build ID in a retained, tamper-evident location.
+3. **Gates that cannot be bypassed quietly:** protected branches, required checks, and a logged exception process.
+4. **No production data in tests** unless masked, and never in logs or screenshots (see [Non-Functional 2.8](SDET_NonFunctional_Testing.md#28-security-of-the-test-framework-itself)).
+5. **Retention and access:** keep evidence for the required period and limit who can change it.
+
+### 10.6 Interview Questions with Model Answers
+
+**How do you set quality goals for your team for a quarter?**
+Start from business pain (escapes, release delay, incident cost), choose three to five objectives, and write key results as outcomes with a baseline and a target: change failure rate, time to feedback, flake rate, escaped defects. Give each one an owner, reserve capacity for unplanned work, review mid-quarter, and report misses honestly.
+
+**How would you justify a 200,000 yearly investment in a test platform?**
+Quantify current cost: engineer-hours lost to slow or flaky pipelines, rerun cost, incident cost, delayed releases. Show the expected saving with a range and the assumptions. Propose a staged rollout with a measurable checkpoint so leadership can stop early (see [8.3](#83-making-the-business-case)).
+
+**How do you decide whether to promote someone to lead?**
+By evidence of scope and impact at the next level, not tenure: do they already improve outcomes beyond their own tasks, mentor others, handle ambiguity and influence without authority? I would give a stretch assignment first and collect peer feedback.
+
+**You inherit an outsourced QA vendor that misses defects. What do you do?**
+Measure escapes by origin, review a sample of their work against acceptance criteria, share findings, agree on a corrective plan with dates, and add outcome metrics to the contract. In parallel I would document knowledge in our repository so we can change vendor or bring work in house if the plan fails.
+
+**An auditor asks you to prove every release was tested. How is your pipeline set up for that?**
+Every release records the commit, the test results, scan results and the approver in a retained system. Required checks on protected branches stop untested changes, tests are tagged with requirement IDs for traceability, and exceptions are logged with a reason. Evidence is produced by the pipeline, not assembled by hand before the audit.
+
+---
+
 ## Quick Self-Assessment for Lead, Architect and Principal Roles
 
 Can you, with a real example each:
@@ -550,3 +653,4 @@ Can you, with a real example each:
 - [ ] Describe how you mentored someone and what changed?
 - [ ] Explain how you influenced a decision without formal authority?
 - [ ] Give the numbers: escape rate, change failure rate, time to feedback, flake rate?
+- [ ] Set quality OKRs, justify a budget, define a career ladder, or produce audit evidence from a pipeline (see [10](#10-planning-budget-career-growth-vendors-and-compliance))?

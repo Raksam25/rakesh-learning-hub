@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-03.*
 
-> Lead SDET / Test Architect topics beyond "does it work": security, accessibility, visual regression, performance beyond JMeter, and other quality attributes. For test strategy and environments see [SDET_Framework_Design.md](SDET_Framework_Design.md); for JMeter see [SDET_Automation_Reference.md section 8](SDET_Automation_Reference.md#8-performance-testing-with-jmeter).
+> Lead SDET / Test Architect topics beyond "does it work": security, accessibility, visual regression, performance beyond JMeter, other quality attributes, and resilience, localization and data-migration testing in depth. For test strategy and environments see [SDET_Framework_Design.md](SDET_Framework_Design.md); for JMeter see [SDET_Automation_Reference.md section 8](SDET_Automation_Reference.md#8-performance-testing-with-jmeter).
 
 ## Table of Contents
 1. [Making Non-Functional Requirements Testable](#1-making-non-functional-requirements-testable)
@@ -12,6 +12,7 @@
 5. [Performance Testing with k6, Gatling and Locust](#5-performance-testing-with-k6-gatling-and-locust)
 6. [Other Quality Attributes](#6-other-quality-attributes)
 7. [Where Each Check Runs in the Pipeline](#7-where-each-check-runs-in-the-pipeline)
+8. [Resilience, Localization and Data Migration in Depth](#8-resilience-localization-and-data-migration-in-depth)
 
 ---
 
@@ -512,3 +513,105 @@ Run it with `k6 run -e BASE_URL=https://test.example.com script.js`. A non-zero 
 | Synthetic monitoring and SLO alerts | | | | | Continuous |
 
 Adjust this to your pipeline speed: the more often a check runs, the faster and less flaky it must be (the same rule as in [Framework Design 1.5](SDET_Framework_Design.md#15-shift-left-and-where-each-check-runs)).
+
+---
+
+## 8. Resilience, Localization and Data Migration in Depth
+
+> Section 6 lists these attributes in one line each. This section gives the approach and the model answers expected at lead and architect level.
+
+### 8.1 Resilience Testing
+
+Resilience means the system keeps serving, or fails in a controlled way, when a dependency is slow, wrong or gone. Test the **failure behaviour**, not only the happy path.
+
+| Pattern under test | What to verify | How to inject the fault |
+|---|---|---|
+| **Timeouts** | Every outbound call has a timeout shorter than the caller's own deadline | Delay a dependency with WireMock, Toxiproxy or a service-mesh fault |
+| **Retries with backoff and jitter** | Retries happen only for safe, transient errors; the count is capped; the operation is **idempotent** | Return 503 twice, then 200; assert the call count and a single side effect |
+| **Circuit breaker** | After N failures it opens, fails fast, then half-opens and recovers | Fail a dependency, watch the state metric, restore it |
+| **Bulkhead / rate limit** | One slow dependency cannot exhaust all threads or connections | Slow one downstream and confirm unrelated endpoints stay fast |
+| **Fallback / graceful degradation** | A cached or reduced response is served, and the user sees a clear message | Disable the recommendation service; checkout still works |
+| **Failover and recovery** | Traffic moves to a healthy node or region; no data is lost; recovery time is within the target | Kill a pod, node or database primary in a test environment |
+| **Back-pressure** | A slow consumer or a traffic spike does not crash the service | Load above capacity and check it sheds load with 429/503 |
+
+```yaml
+# Toxiproxy: add 3 s latency and 10% timeouts between the service and its database
+toxics:
+  - { name: slow_db, type: latency, attributes: { latency: 3000, jitter: 500 } }
+  - { name: flaky_db, type: timeout, attributes: { timeout: 0 }, toxicity: 0.1 }
+```
+
+**Chaos experiments follow the scientific method:** state a **steady-state hypothesis** ("checkout success stays above 99.5%"), inject **one** fault with a limited **blast radius**, observe, and have an **abort condition**. Start in a test environment, then move to production behind feature flags with the team watching. Tools: Chaos Mesh, LitmusChaos, Gremlin, AWS Fault Injection Service. See [Framework Design 9.6](SDET_Framework_Design.md#96-chaos-and-resilience-testing).
+
+**Targets to agree and measure:** **RTO** (how long recovery may take) and **RPO** (how much data loss is acceptable). A backup you have not restored in a drill is not a backup, so schedule **restore tests**.
+
+### 8.2 Localization (l10n) and Internationalization (i18n)
+
+i18n is building the product so it *can* support many locales. l10n is adapting it for one locale. Most defects are i18n defects found late.
+
+| Area | Typical defect | Test |
+|---|---|---|
+| **Text expansion** | German or Finnish text is 30% longer and truncates or overflows | Pseudo-localization (`[!!! Ĥéļļö Ŵöŕļď !!!]`) and long-string checks |
+| **Hard-coded strings** | English appears in a translated screen | Pseudo-localization shows every string that was not externalised |
+| **Right-to-left** | Arabic and Hebrew layouts do not mirror | Visual tests with `dir="rtl"` |
+| **Formats** | `1,234.56` vs `1.234,56`; `03/04/2026` means different dates | Assert with the locale's formatter, not hard-coded strings |
+| **Currency and rounding** | Wrong symbol, decimals (JPY has none), tax display | Table-driven tests per currency and locale |
+| **Time zones and DST** | Booking shown on the wrong day; a missing or repeated hour at the DST change | Run with several time zones; test dates around DST, month end and leap day; store UTC |
+| **Unicode** | Names with accents, emoji, combining characters; truncation inside a character | Names such as `Zoë`, `O'Brien`, `李雷`, `Åsa`; test sorting, search and length limits in characters, not bytes |
+| **Pluralization and grammar** | "1 items", Russian and Arabic plural forms | Use ICU message format and test each plural category |
+| **Input** | Address, phone and postcode formats differ per country | Country-specific validation tests |
+
+```ts
+// Playwright: run the same suite per locale and time zone
+projects: [
+  { name: 'de-DE', use: { locale: 'de-DE', timezoneId: 'Europe/Berlin' } },
+  { name: 'ar-EG', use: { locale: 'ar-EG', timezoneId: 'Africa/Cairo' } },
+  { name: 'ja-JP', use: { locale: 'ja-JP', timezoneId: 'Asia/Tokyo' } },
+]
+```
+**Strategy:** run full functional suites in one or two locales, and run **locale-sensitive checks** (layout, formats, validation) across all. Use pseudo-localization in the pull-request pipeline so the problem is caught before translations arrive.
+
+### 8.3 Data Migration Testing
+
+A migration moves data between schemas, systems or platforms. The risk is silent loss or corruption, so verification must be **systematic and independent of the migration script**.
+
+**Phases:**
+
+| Phase | Checks |
+|---|---|
+| **Before** | Profile the source: row counts, nulls, duplicates, orphan keys, invalid formats, volume. Agree the **mapping document** (source field, target field, transformation, default). Decide what is *not* migrated. |
+| **Dry runs** | Run on a masked copy of production-sized data. Measure duration, and confirm the migration is **re-runnable** (idempotent) and can resume after failure. |
+| **Reconciliation** | Compare source and target: row counts per table, sums of numeric columns, checksums or hashes of key fields, **sampled full-record comparison**, referential integrity, and counts of rejected rows with reasons. |
+| **Business validation** | Run real reports and key journeys on migrated data; users verify records they know. |
+| **Cut-over** | Rehearse the sequence and timing, the freeze window, smoke tests after switch-over, and the **rollback** plan with the point of no return stated. |
+| **After** | Monitor errors and data-quality metrics for days, keep the old system read-only for a period, and reconcile again. |
+
+```sql
+-- Reconciliation examples (run against source and target, then diff the results)
+SELECT COUNT(*), SUM(amount), COUNT(DISTINCT customer_id) FROM orders;
+
+SELECT o.id FROM orders o
+LEFT JOIN customers c ON c.id = o.customer_id
+WHERE c.id IS NULL;                         -- orphan check
+
+SELECT MD5(STRING_AGG(id::text || status || amount::text, ',' ORDER BY id)) FROM orders;  -- checksum
+```
+
+**Special cases:** character-set changes (check accents and emoji), time-zone and precision changes (decimals, timestamps), **soft-deleted and archived rows**, large objects, sequences and identity columns after load, and **zero-downtime** approaches (expand and contract: add new columns, dual-write, backfill, switch reads, remove old). For the last, test that **old and new application versions both work** against the intermediate schema.
+
+### 8.4 Interview Questions with Model Answers
+
+**How do you test that a service survives a dependency outage?**
+List its dependencies and the expected behaviour for each failure mode (slow, error, down). Inject each fault in a test environment with a fault proxy, and assert the timeout, retry count, circuit-breaker state, fallback response and a single side effect. Confirm the metrics and alerts fire, and that the service recovers without a restart when the dependency returns.
+
+**What is a good chaos experiment?**
+One with a steady-state hypothesis expressed as a business metric, a single injected fault, a limited blast radius, an abort condition and an action plan for what to fix. It starts in a test environment and moves to production only when the team trusts monitoring and rollback.
+
+**How do you validate a large data migration?**
+Profile the source, write and review a mapping document, run rehearsals on production-sized masked data, and reconcile with counts, sums, checksums, sampled full-record comparisons and orphan checks, using queries independent of the migration code. Validate business reports with users, rehearse cut-over and rollback, and monitor after go-live.
+
+**How would you introduce localization testing to a product that ignored it?**
+Start with pseudo-localization in the pull-request pipeline to find hard-coded text and layout overflow, add right-to-left and long-string visual checks, run locale and time-zone projects for locale-sensitive tests, and cover currency, date and plural rules with table-driven tests. Add a release check with native-speaker review for the highest-revenue locales.
+
+**What is the difference between RTO and RPO, and how do you test them?**
+RTO is the maximum acceptable time to restore service, RPO the maximum acceptable data loss. Test both with a disaster-recovery drill: fail over or restore from backup, time it, and compare the restored data with the last known good state.

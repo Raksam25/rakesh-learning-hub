@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-03.*
 
-> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, and multi-team framework architecture. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §12.
+> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, multi-team framework architecture, test impact analysis, mutation testing and flaky-test management. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §15.
 
 ## Table of Contents
 1. [Test Strategy](#1-test-strategy)
@@ -718,3 +718,93 @@ The principles in 10.1-10.12 are language-neutral. The language pages show them 
 | Testing the framework itself (10.9) | unit tests in the library | pytest + mypy + ruff gate | `fast-check`, `tsc`, ESLint ([TypeScript 10](TypeScript_Reference.md#10-property-based-and-unit-tests-for-helpers)) |
 
 Share **contracts and practices** across languages, not test code.
+
+### 10.14 Test Impact Analysis and Selective Execution
+
+Running every test on every change does not scale. Once a regression suite passes about 20 minutes, selective execution is an architectural decision, not an optimization.
+
+| Technique | How it chooses tests | Strength | Risk |
+|---|---|---|---|
+| **Path or tag mapping** | Changed folder or service maps to a test group (`/payments/**` runs `@payments`) | Simple, transparent, easy to audit | Mapping rots; shared code changes miss dependents |
+| **Build-graph selection** | The build tool (Bazel, Nx, Gradle, Turborepo) computes which modules depend on the change | Accurate for compiled and package dependencies | Needs a monorepo or well-declared dependencies |
+| **Coverage-based test impact analysis** | Record which tests execute which lines; on a change, run the tests that touched those lines | Precise, works inside one module | Coverage data must be refreshed; weak for config, data and cross-service behaviour |
+| **Failure-history prioritisation** | Run recently failing and historically flaky-prone tests first | Fast feedback on likely failures | Does not reduce total cost, only reorders it |
+| **Predictive selection (ML)** | A model scores tests by change features and past failures | Can cut runtime sharply | Hard to explain; needs data, monitoring and a fallback |
+
+**Safe design rules:**
+1. **Select on pull requests, run everything on a schedule.** Selection is allowed to miss something only if a nightly or pre-release full run catches it.
+2. **Fail open.** If the mapping is missing or the selector errors, run the full suite for that change.
+3. **Always include a small fixed smoke set** regardless of the diff.
+4. **Treat shared code as high blast radius.** A change to the framework library, a base image, a schema or a config file runs everything.
+5. **Measure the selector.** Track *escaped defects* (bugs the selected set missed but the full run found) and *time saved*. Review the mapping when escapes appear.
+6. **Make the choice visible.** The pipeline prints which tests were selected and why, so a developer can trust or challenge it.
+
+**Related techniques that reduce cost without selection:**
+- Shard and run in parallel (see [10.8](#108-execution-architecture) and [Automation 7.5](SDET_Automation_Reference.md#75-parallel-execution-and-scaling)).
+- Move checks down the pyramid ([1.1](#11-test-levels-pyramid-trophy-and-honeycomb)).
+- Use **contract tests** so a service change does not need the whole system ([7](#7-contract-testing-with-pact)).
+- Cache dependencies, browsers and build outputs, and reuse test data setup.
+
+**Common interview question:** *"The suite takes 3 hours. How do you get a PR gate under 15 minutes without losing safety?"*
+Measure first (slowest tests, queue time, setup cost). Move the slow checks down the pyramid, shard what remains, and add selection on the PR path with a fail-open rule. Keep a full run on merge and nightly. Report escaped defects to prove the selector is safe, and keep flaky tests out of the gate (see [Quality Leadership 9.4](SDET_Quality_Leadership.md#94-your-regression-suite-takes-3-hours-get-it-to-under-20-minutes)).
+
+### 10.15 Mutation Testing: Testing the Tests
+
+Coverage says a line **ran**. It does not say a test would **notice** if the line were wrong. Mutation testing changes the production code in small ways (a *mutant*: `>` becomes `>=`, `+` becomes `-`, a condition is negated, a return value is removed) and re-runs the tests.
+
+- A mutant **killed** by a failing test means the suite checks that behaviour.
+- A mutant that **survives** means the code was exercised but nothing asserted on it. That is a real gap, such as a test with no assertion or a weak assertion.
+
+**Mutation score = killed mutants ÷ total mutants (excluding equivalent ones).**
+
+| Language | Tool |
+|---|---|
+| Java | PIT (Pitest), with Maven or Gradle plugins |
+| JavaScript / TypeScript | StrykerJS |
+| Python | mutmut, Cosmic Ray |
+| C# | Stryker.NET |
+
+```xml
+<!-- Pitest: only mutate the changed package, in CI on pull requests -->
+<plugin>
+  <groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId>
+  <configuration>
+    <targetClasses><param>com.acme.payments.*</param></targetClasses>
+    <mutationThreshold>70</mutationThreshold>
+    <withHistory>true</withHistory>
+  </configuration>
+</plugin>
+```
+
+**How to use it without drowning in cost:**
+- It is **slow** (each mutant needs a test run). Run it **incrementally on changed files** in pull requests, or nightly on critical modules, never on the whole repository per commit.
+- Apply it to **business-critical logic** (pricing, eligibility, money, security checks), where weak assertions are most expensive.
+- Use the **surviving mutants as a review list**, not the score as a target. A mandatory 90% score gets gamed with trivial assertions.
+- **Equivalent mutants** (a change that does not alter behaviour) cause false alarms. Tools filter many, and you mark the rest as ignored.
+
+**Where it sits next to other signals:**
+
+| Signal | Answers |
+|---|---|
+| Line or branch coverage | Was the code executed? |
+| Mutation score | Would a test fail if the code were wrong? |
+| Property-based tests | Does the rule hold for inputs I did not think of? |
+| Escaped-defect rate | Does the whole strategy work in production? |
+
+**Common interview question:** *"Coverage is 85% but bugs keep escaping. What do you do?"*
+Coverage measures execution, not verification. Run mutation testing on the modules behind the recent incidents to find tests without meaningful assertions, add property-based tests for rules with many inputs, and track escaped defects by component to see where the strategy is weakest (see [Quality Leadership 9.8](SDET_Quality_Leadership.md#98-test-coverage-is-85-but-production-incidents-are-rising-how-do-you-investigate)).
+
+### 10.16 Flaky Test Management as a System
+
+Individual fixes do not stop flakiness returning. Treat it as a pipeline with owners and numbers.
+
+1. **Detect:** record every test result with test ID, commit, retry count and environment. Flag a test as flaky when it both passes and fails on the **same commit**, or when its pass rate over the last N runs falls between the thresholds (for example 2% to 98%).
+2. **Triage:** classify the cause: timing and waits, shared state, test data collisions, environment instability, a real intermittent product bug, infrastructure. Many "flaky" tests are real race conditions.
+3. **Quarantine:** move the test out of the blocking gate into a non-blocking job, with an **owner and an expiry date**. A quarantined test that nobody owns is a deleted test.
+4. **Fix or delete:** fix within a service-level target (for example 14 days) or delete it. Do not let the quarantine grow.
+5. **Prevent:** lint for `sleep`, enforce isolation (unique data, no shared mutable state), run new tests many times before merging (a "flake check" for tests added in the PR).
+6. **Report:** publish the flake rate, quarantine size, time in quarantine and the top causes.
+
+**Retries:** a retry hides a flaky test, so it is a stop-gap with a **visible** record. Report a test that needed a retry as "flaky pass", never as a clean pass. Allow retries only at the level of one test, with a low cap, and alert on any growth in retried tests.
+
+Policy and metrics for this are in [Quality Leadership 2](SDET_Quality_Leadership.md#2-quality-metrics); tool-level fixes are in [Automation 1.7](SDET_Automation_Reference.md#17-flaky-tests) and [2.16](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests).

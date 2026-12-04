@@ -1,7 +1,7 @@
 # SDET Java Reference Guide
 
 *Last updated: 2026-12-03.*
-> Covers Core Java, Design Patterns, Concurrency, Java 8+, and Spring Boot — filtered for SDET / Senior SDET / Lead SDET roles.
+> Covers Core Java, Design Patterns, Concurrency, Java 8+, modern Java 17/21, JUnit 5/Mockito/AssertJ, build tools and logging, and Spring Boot — filtered for SDET / Senior SDET / Lead SDET roles.
 
 ---
 
@@ -17,7 +17,10 @@
 9. [Java 8+ for Clean Test Code](#9-java-8-for-clean-test-code)
 10. [Design Patterns for Test Automation](#10-design-patterns-for-test-automation)
 11. [Spring Boot for API & Integration Testing](#11-spring-boot-for-api--integration-testing)
-12. [Test Architect — Moved](#12-test-architect--moved)
+12. [Modern Java for Test Code (Java 17 and 21)](#12-modern-java-for-test-code-java-17-and-21)
+13. [Test Libraries: JUnit 5, Mockito and AssertJ](#13-test-libraries-junit-5-mockito-and-assertj)
+14. [Build Tools, Dependencies and Logging](#14-build-tools-dependencies-and-logging)
+15. [Test Architect — Moved](#15-test-architect--moved)
 
 ---
 
@@ -1401,7 +1404,310 @@ public class ProductController {
 
 ---
 
-## 12. Test Architect — Moved
+## 12. Modern Java for Test Code (Java 17 and 21)
+
+> **Why this matters at senior level:** interviewers expect you to know what changed after Java 8, and to use it where it removes code. LTS versions to know: 11, 17, 21.
+
+### 12.1 Records for Test Data and DTOs
+A record is an immutable data carrier: constructor, accessors, `equals`, `hashCode` and `toString` are generated.
+
+```java
+public record OrderRequest(String sku, int quantity, String currency) {
+    public OrderRequest {                       // compact constructor: validate once
+        if (quantity <= 0) throw new IllegalArgumentException("quantity must be > 0");
+    }
+    public OrderRequest withQuantity(int q) { return new OrderRequest(sku, q, currency); }
+}
+
+record ApiResult(int status, String body, long millis) {}
+```
+
+**Use for:** request/response DTOs, expected-value objects, parameter rows. **Avoid for:** objects that need mutation or inheritance. Jackson 2.12+ serialises records directly.
+
+### 12.2 Sealed Types, Switch Expressions and Pattern Matching
+```java
+sealed interface StepResult permits Passed, Failed, Skipped {}
+record Passed(long millis) implements StepResult {}
+record Failed(String reason, Throwable cause) implements StepResult {}
+record Skipped(String why) implements StepResult {}
+
+static String describe(StepResult r) {
+    return switch (r) {                         // exhaustive: compiler flags a missing case
+        case Passed p  -> "ok in " + p.millis() + " ms";
+        case Failed f  -> "FAILED: " + f.reason();
+        case Skipped s -> "skipped: " + s.why();
+    };
+}
+```
+Switch pattern matching is final in Java 21. Record patterns (`case Failed(var reason, var cause)`) are also final in 21.
+
+### 12.3 Text Blocks and `var`
+```java
+String payload = """
+    {
+      "sku": "%s",
+      "quantity": %d
+    }
+    """.formatted(sku, qty);                    // readable JSON without escape noise
+```
+Use `var` only where the type is obvious from the right-hand side.
+
+### 12.4 Virtual Threads (Java 21)
+Virtual threads are cheap JVM-managed threads. They help **blocking I/O** workloads, which is what API and load-style tests are.
+
+```java
+try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+    List<Future<ApiResult>> futures = ids.stream()
+        .map(id -> executor.submit(() -> client.get("/orders/" + id)))
+        .toList();
+    for (var f : futures) assertThat(f.get().status()).isEqualTo(200);
+}                                               // close() waits for all tasks
+```
+
+| Question | Answer |
+|---|---|
+| Does it speed up CPU-bound work? | No. It only removes the cost of waiting on I/O. |
+| Do I still need a limit? | Yes. A million virtual threads can still overwhelm the system under test, so use a `Semaphore` (see §8.5). |
+| Pitfall | Pinning: blocking inside `synchronized` can pin the carrier thread on Java 21. Prefer `ReentrantLock`. |
+| `ThreadLocal` | Still works, but per-virtual-thread state is costly at large counts. Prefer passing context explicitly. |
+| Status | Structured concurrency (`StructuredTaskScope`) is a preview API in 21. Do not rely on it in production code. |
+
+### 12.5 Interview Questions
+- **Records vs Lombok `@Value`?** Records are a language feature with no annotation processor and are safe for pattern matching. Lombok still helps with builders and mutable classes.
+- **When would you not upgrade the framework's Java version?** When a dependency, the Selenium Grid image or the CI agent pins an older JDK. The answer is to test in a matrix, not to guess.
+- **Platform threads vs virtual threads for a test runner?** Test runners parallelise at class or method level with a bounded pool, so virtual threads matter mainly inside a test that fans out many blocking calls.
+
+---
+
+## 13. Test Libraries: JUnit 5, Mockito and AssertJ
+
+### 13.1 JUnit 5 (Jupiter) for Framework Builders
+```java
+@ExtendWith(ApiClientExtension.class)           // replaces JUnit 4 @Rule/@RunWith
+class OrderApiTest {
+
+    @BeforeAll static void warmUp() { /* once per class */ }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({"STANDARD, 5", "EXPRESS, 2"})
+    void deliveryDays(String tier, int days, ApiClient api) {
+        assertThat(api.quote(tier).days()).isEqualTo(days);
+    }
+
+    @Tag("smoke") @Test void healthIsUp(ApiClient api) { /* ... */ }
+
+    @RepeatedTest(3) void idempotentCreate(ApiClient api) { /* ... */ }
+}
+```
+
+**Custom extension** (the equivalent of a TestNG listener plus a fixture):
+```java
+public class ApiClientExtension implements ParameterResolver, AfterEachCallback, TestWatcher {
+    @Override public boolean supportsParameter(ParameterContext p, ExtensionContext c) {
+        return p.getParameter().getType() == ApiClient.class;
+    }
+    @Override public Object resolveParameter(ParameterContext p, ExtensionContext c) {
+        return c.getStore(ExtensionContext.Namespace.GLOBAL)
+                .getOrComputeIfAbsent("client", k -> new ApiClient(Config.load()));
+    }
+    @Override public void testFailed(ExtensionContext c, Throwable cause) {
+        Artifacts.attach(c.getDisplayName(), cause);
+    }
+    @Override public void afterEach(ExtensionContext c) { /* cleanup created data */ }
+}
+```
+
+**Parallel execution** (`src/test/resources/junit-platform.properties`):
+```properties
+junit.jupiter.execution.parallel.enabled=true
+junit.jupiter.execution.parallel.mode.default=concurrent
+junit.jupiter.execution.parallel.config.strategy=fixed
+junit.jupiter.execution.parallel.config.fixed.parallelism=4
+```
+Guard shared resources with `@ResourceLock("db")` or `@Execution(SAME_THREAD)`.
+
+**JUnit 5 vs TestNG:**
+
+| Concern | JUnit 5 | TestNG |
+|---|---|---|
+| Extensibility | Extension model, composable | Listeners, `IInvokedMethodListener` |
+| Data-driven | `@ParameterizedTest` and sources | `@DataProvider` (more flexible, can return objects lazily) |
+| Dependencies and groups | Tags; no `dependsOnMethods` | `groups`, `dependsOnMethods` |
+| Retry | Needs an extension or a plugin such as `junit-pioneer` | `IRetryAnalyzer` built in |
+| Suite config | `junit-platform.properties`, Gradle/Maven filters | `testng.xml` |
+| Ecosystem | Default in Spring Boot and most new tooling | Common in older Selenium suites |
+
+**Position to take:** choose JUnit 5 for new JVM suites because of the ecosystem, and keep TestNG where `testng.xml`, groups and `DataProvider` are already load-bearing. Migrate by module, not by big bang.
+
+### 13.2 Mockito
+```java
+@ExtendWith(MockitoExtension.class)             // strict stubs: unused stubbing fails the test
+class PaymentServiceTest {
+    @Mock PaymentGateway gateway;
+    @InjectMocks PaymentService service;
+    @Captor ArgumentCaptor<ChargeRequest> captor;
+
+    @Test void chargesOnceWithRoundedAmount() {
+        when(gateway.charge(any())).thenReturn(new ChargeResult("ok"));
+
+        service.pay("C1", new BigDecimal("10.005"));
+
+        verify(gateway, times(1)).charge(captor.capture());
+        assertThat(captor.getValue().amount()).isEqualByComparingTo("10.01");
+        verifyNoMoreInteractions(gateway);
+    }
+
+    @Test void retriesOnTimeout() {
+        when(gateway.charge(any()))
+            .thenThrow(new TimeoutException())
+            .thenReturn(new ChargeResult("ok"));    // consecutive stubbing
+        assertThat(service.pay("C1", BigDecimal.TEN).status()).isEqualTo("ok");
+    }
+}
+```
+
+| Rule | Reason |
+|---|---|
+| Mock **boundaries you own** (gateway interface), not value objects or types you do not own | Mocking third-party types couples the test to their internals. |
+| Prefer a **fake** (in-memory implementation) over a mock when behaviour matters | Mocks verify interactions; fakes verify outcomes and survive refactors. |
+| `spy` only for legacy code you cannot restructure | Spies hide design problems. |
+| `mockStatic` / `mockConstruction` are last resorts | They signal a missing seam. |
+| Never mock the system under test | The test would pass without exercising real code. |
+
+### 13.3 AssertJ
+```java
+assertThat(order.items())
+    .hasSize(2)
+    .extracting(Item::sku)
+    .containsExactlyInAnyOrder("A1", "B2");
+
+assertThat(actual).usingRecursiveComparison()
+    .ignoringFields("id", "createdAt")
+    .isEqualTo(expected);                       // field-by-field, ignores generated values
+
+assertThatThrownBy(() -> service.pay("C1", BigDecimal.ZERO))
+    .isInstanceOf(IllegalArgumentException.class)
+    .hasMessageContaining("amount");
+
+SoftAssertions.assertSoftly(s -> {              // report every failure, not only the first
+    s.assertThat(resp.status()).isEqualTo(201);
+    s.assertThat(resp.header("Location")).isNotBlank();
+    s.assertThat(resp.body().id()).isPositive();
+});
+```
+**Why AssertJ over Hamcrest or raw asserts:** fluent IDE discovery, better failure messages, `usingRecursiveComparison`, soft assertions and Awaitility-friendly `satisfies`. Write **custom assertions** (`assertThat(order).isShipped()`) for domain checks used in many tests.
+
+### 13.4 Awaitility for Asynchronous Checks
+```java
+await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(250))
+       .untilAsserted(() -> assertThat(api.getOrder(id).status()).isEqualTo("SHIPPED"));
+```
+This replaces `Thread.sleep`. It is the Java equivalent of Playwright's `expect.poll`.
+
+### 13.5 Interview Questions
+- **Mock, stub, spy, fake, dummy: what is the difference?** A dummy fills a parameter; a stub returns canned answers; a mock verifies interactions; a spy wraps the real object; a fake is a working lightweight implementation.
+- **Why do strict stubs matter?** Unused stubs mean the test no longer exercises what you think. Failing on them keeps tests honest.
+- **How do you stop assertion libraries from hiding the first failure?** Soft assertions for several independent checks on one response; plain fail-fast for dependent checks.
+
+---
+
+## 14. Build Tools, Dependencies and Logging
+
+### 14.1 Maven for a Shared Test Framework
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>                                 <!-- BOM: one place to pick versions -->
+      <groupId>org.junit</groupId><artifactId>junit-bom</artifactId>
+      <version>5.11.0</version><type>pom</type><scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+
+<build><plugins>
+  <plugin>                                        <!-- unit and component tests -->
+    <artifactId>maven-surefire-plugin</artifactId>
+    <configuration><parallel>classes</parallel><threadCount>4</threadCount></configuration>
+  </plugin>
+  <plugin>                                        <!-- integration tests, runs in `verify` -->
+    <artifactId>maven-failsafe-plugin</artifactId>
+    <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+  </plugin>
+  <plugin>                                        <!-- fail the build on version conflicts -->
+    <artifactId>maven-enforcer-plugin</artifactId>
+    <executions><execution><goals><goal>enforce</goal></goals>
+      <configuration><rules><dependencyConvergence/></rules></configuration></execution></executions>
+  </plugin>
+</plugins></build>
+```
+
+| Skill | Command or practice |
+|---|---|
+| See why a version was chosen | `mvn dependency:tree -Dverbose` |
+| Find unused or undeclared dependencies | `mvn dependency:analyze` |
+| Run a subset | `-Dtest=OrderApiTest#create*`, `-Dgroups=smoke` |
+| Multi-module framework | Parent POM with `dependencyManagement`; modules `core`, `ui`, `api`, `tests` |
+| Publish the shared library | Version it with semver and release to an internal repository so teams pin a version |
+
+### 14.2 Gradle in One Page
+```kotlin
+// build.gradle.kts
+tasks.test {
+    useJUnitPlatform { includeTags("smoke") }
+    maxParallelForks = Runtime.getRuntime().availableProcessors() / 2
+    systemProperty("env", System.getProperty("env", "stage"))
+    testLogging { events("failed"); exceptionFormat = FULL }
+}
+```
+```toml
+# gradle/libs.versions.toml (version catalog: one source of truth for versions)
+[versions]
+junit = "5.11.0"
+[libraries]
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+```
+**Maven vs Gradle:** Maven is convention-first and predictable. Gradle is faster on large builds thanks to incremental builds, the build cache and parallel project execution, but it is easier to write unreadable build logic. Pick what the organisation already runs unless build time is a measured problem.
+
+### 14.3 Dependency Hygiene (Architect Concern)
+- **Conflicts:** transitive versions of Jackson, Guava or Netty clash with Selenium and Spring. Use a BOM and `dependencyConvergence`.
+- **Supply chain:** automate updates with Dependabot or Renovate, scan with OWASP Dependency-Check, and generate an SBOM (CycloneDX).
+- **Reproducibility:** pin plugin versions and lock files so a test run from last month can be reproduced.
+
+### 14.4 Logging in Test Code (SLF4J and Logback)
+```java
+private static final Logger log = LoggerFactory.getLogger(OrderApiTest.class);
+
+@BeforeEach void tag(TestInfo info) {
+    MDC.put("test", info.getDisplayName());               // correlate every log line to a test
+    MDC.put("correlationId", UUID.randomUUID().toString());
+}
+@AfterEach void clear() { MDC.clear(); }                  // threads are reused in pools
+
+log.info("created order id={} total={}", id, total);      // parameterised: no string concat cost
+```
+```xml
+<!-- logback-test.xml: JSON to stdout so CI log tools can index it -->
+<appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+  <encoder class="net.logstash.logback.encoder.LogstashEncoder"/>
+</appender>
+```
+
+| Rule | Why |
+|---|---|
+| Use an SLF4J **facade**, one backend (Logback) | Libraries bring different loggers; the facade avoids duplicate bindings. |
+| Never log tokens, passwords or full card numbers | Test logs are archived and widely readable. See [Non-Functional 2.8](SDET_NonFunctional_Testing.md#28-security-of-the-test-framework-itself). |
+| MDC for test name and correlation ID | Needed to read interleaved output from parallel tests. Always clear it. |
+| Log at INFO for steps, DEBUG for payloads; attach request and response on **failure** only | Keeps CI output readable and cheap. |
+| Send the correlation ID as a header | Lets you follow the test into service traces ([Observability 4.1](SDET_Observability.md#41-correlation-tie-every-test-to-its-telemetry)). |
+
+### 14.5 Interview Questions
+- **Two dependencies need different versions of the same library. What do you do?** Inspect with `dependency:tree`, align through the BOM or an explicit `dependencyManagement` entry, then enforce convergence so it cannot regress. If the versions are incompatible, isolate one in a separate module or classloader.
+- **Why does logging get confusing under parallel execution, and how do you fix it?** Output interleaves. Put test name and correlation ID in MDC, clear it after each test, and emit structured logs.
+- **Surefire vs Failsafe?** Surefire runs unit tests in `test`. Failsafe runs integration tests in `integration-test` and still lets `post-integration-test` teardown run before `verify` fails the build.
+
+---
+
+## 15. Test Architect — Moved
 
 The Lead SDET / Test Architect topics that used to live here now have their own files:
 
@@ -1409,5 +1715,5 @@ The Lead SDET / Test Architect topics that used to live here now have their own 
 - [SDET_Automation_Reference.md](SDET_Automation_Reference.md): BDD/Cucumber, REST Assured, CI/CD, cloud and grid testing, performance testing.
 
 
-*Document covers SDET → Senior SDET scope. Section 12 links to the Lead SDET → Test Architect material.*
+*Document covers SDET → Senior SDET scope. Section 15 links to the Lead SDET → Test Architect material.*
 *Source: Recap.docx — Java Complete Reference Guide*
