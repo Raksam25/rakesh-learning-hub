@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: power loss at every step of a firmware update](#6-example-power-loss-at-every-step-of-a-firmware-update)
 7. [Example: duplicate and out-of-order telemetry](#7-example-duplicate-and-out-of-order-telemetry)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: an over-the-air update campaign for a vehicle fleet](#8-case-study-an-over-the-air-update-campaign-for-a-vehicle-fleet)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -166,7 +167,91 @@ def test_duplicate_and_late_messages_do_not_corrupt_the_series(ingest, store):
 
 The same pattern as the event handling in the [Logistics guide](SDET_Domain_Logistics.md) and the webhooks in the [Fintech guide](SDET_Domain_Fintech.md): decide the truth from a sequence number or event time, not from arrival order.
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: an over-the-air update campaign for a vehicle fleet
+
+> A **composite reference architecture** built from common industry patterns, not any one manufacturer's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A manufacturer updates software on connected vehicles over the air (OTA). The cloud decides which vehicles get a release, a telematics gateway in the car downloads it, and the update is installed on one or more electronic control units (ECUs). Cars lose connectivity, lose power mid-install and sit in garages for weeks. A failed update must never leave a car unusable or unsafe, and the update path itself must be secure.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Rel["Release and signing service"] --> Camp["Campaign manager"]
+    Camp --> Dev["Device management and fleet registry"]
+    Dev --> Broker["IoT message broker"]
+    Rel --> CDN["Update package storage and CDN"]
+    Broker <--> GW["Vehicle telematics gateway"]
+    CDN --> GW
+    GW --> Upd["Update client"]
+    Upd --> ECU1["ECU A"]
+    Upd --> ECU2["ECU B"]
+    GW -. "status and telemetry" .-> Broker
+    Broker --> Mon["Fleet monitoring and rollback"]
+    Mon --> Camp
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant C as Campaign manager
+    participant B as Broker
+    participant G as Vehicle gateway
+    participant U as Update client
+    participant E as ECU
+    participant M as Monitoring
+    C->>B: Offer release 2.1 to 1 percent of fleet
+    B->>G: Update available
+    G->>G: Check conditions: battery, parked, signature
+    G->>U: Download and verify package
+    U->>E: Install to inactive slot
+    E-->>U: Installed
+    U->>E: Switch slot and reboot
+    E-->>U: Health check passed
+    G->>B: Status success
+    B->>M: Aggregate results
+    M->>C: Widen to 10 percent or halt
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Eligibility | Vehicle in campaign | Wrong hardware variant gets the package; dependencies between ECUs ignored |
+| Download | Package received | Connection drops; resume corrupts the file; signature not verified |
+| Install | Slot B written | Power loss mid-write; storage full |
+| Switch | Boot from slot B | New version fails its health check and the car does not roll back |
+| Report | Status sent | Messages arrive duplicated or out of order; the fleet view is wrong |
+| Rollout | Stage widened | A bad release continues to widen because the halt signal is slow |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Version, compatibility and campaign rules | Table of hardware x software x dependency |
+| Contract | Broker topics, package manifest, signature format | Schema checks; reject tampered packages |
+| Software-in-the-loop | Update client logic | Simulated ECUs with fault injection |
+| Hardware-in-the-loop | Real ECU behavior | Bench with real hardware; cut power at each install step |
+| Fleet simulation | Thousands of virtual cars | Simulated gateways with unreliable networks and clock drift |
+| Security | Only signed, newer packages install | Replay old packages, tampered images, downgrade attempts |
+| Field | Staged rollout health | Canary percentage, automatic halt on failure rate |
+
+### 8.5 A traced end-to-end test
+
+1. Build release 2.1 signed correctly, and 2.1-bad with an invalid signature.
+2. On the bench, start the update and cut power after each of the first N steps (download, write, verify, switch). Assert that after every cut the car boots a **working** version (old or new) and the campaign records the failure.
+3. Offer 2.1-bad; assert the gateway rejects it and reports a security event.
+4. In the fleet simulator, run 10,000 virtual vehicles with 20 percent packet loss and duplicate status messages. Assert the final status counts match the vehicles' real states.
+5. Make 3 percent of vehicles fail the health check; assert they roll back and the campaign halts automatically.
+
+### 8.6 Lessons
+
+- A/B slots with a health check and rollback make "power loss at every step" a testable guarantee.
+- Fleet-scale behavior needs simulation; a bench alone cannot show duplicates, drift or reconnect storms.
+- Safety and security evidence (traceability, signed artifacts) is part of the deliverable, not an extra.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. What are MIL, SIL, PIL and HIL, and how do you decide what to run where?
 **Model answer:** They are increasing levels of fidelity for running the control software against a simulated environment: the model, the compiled code on a host, the code on the target processor, and the real ECU on a bench with simulated inputs and real outputs. The cheaper levels run in CI and give fast, scalable regression; HIL is slower and limited by the number of benches, so I keep it for what needs real hardware: timing, electrical behaviour, fault injection with real signals, and final safety evidence. A defect should be caught at the cheapest level that can show it.
