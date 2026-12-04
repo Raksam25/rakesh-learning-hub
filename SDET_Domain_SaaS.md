@@ -171,7 +171,7 @@ A B2B SaaS product serves thousands of customer organisations (tenants) on share
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     User["Users"] --> Edge["Gateway and auth"]
     IdP["Customer IdP"] -. "SSO and SCIM" .-> Edge
     Edge --> App["Application services"]
@@ -243,6 +243,80 @@ sequenceDiagram
 - Tenant isolation is the top risk; test it **systematically** (every endpoint, every cache, every export) rather than by sample.
 - Entitlements are a matrix; generate the tests from the plan table.
 - Production-sized tenants reveal performance and migration problems that small test tenants hide.
+
+### 8.7 Inside the entitlement and metering service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    Req["Request with tenant context"] --> Chk["Entitlement checker"]
+    Chk --> Plans[("Plans, features, limits")]
+    Chk --> Cache["Entitlement cache keyed by tenant"]
+    Req --> Col["Usage collector"]
+    Col --> Dedup["Deduplicator by event id"]
+    Dedup --> Raw[("Raw usage store")]
+    Raw --> Agg["Aggregator by tenant and period"]
+    Agg --> Close["Period closer"]
+    Close --> Exp["Invoice export"]
+    Exp --> Bill["Billing system"]
+    Plans --> Chg["Plan change handler"]
+    Chg --> Cache
+```
+
+#### Lifecycle of a subscription
+
+```mermaid
+stateDiagram-v2
+    [*] --> Trial
+    Trial --> Active : payment method added
+    Trial --> Expired : trial ended
+    Active --> PastDue : payment failed
+    PastDue --> Active : payment recovered
+    PastDue --> Suspended : grace period over
+    Suspended --> Active : paid
+    Active --> Cancelled : customer cancels
+    Suspended --> Cancelled : customer cancels
+    Cancelled --> Deleted : retention period over
+    Expired --> [*]
+    Deleted --> [*]
+```
+
+Each state decides which features work, which data is kept and what is billed.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Plan and feature definitions | Entitlement service (one source) | Matrix test: plan x feature x state |
+| Usage events | Application services publish | Duplicate, late and out-of-order events |
+| Cache | Entitlement service | A plan change shows up everywhere within the agreed time |
+| Invoice lines | Billing system | Usage totals match the invoice |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant A as App
+    participant M as Metering
+    participant P as Period closer
+    participant B as Billing
+    A->>M: Usage event E1 on 30 June
+    P->>M: Close June
+    M->>B: June totals
+    A->>M: Event E2 dated 30 June arrives on 2 July
+    M->>M: Period closed so late rule applies
+    M->>B: Adjustment on the next invoice
+```
+
+#### Where the tests attach
+
+- **Entitlement checker:** generate the plan matrix as parameterized tests; one extra case per tenant-specific override.
+- **Cache:** a downgrade must take effect on the next request; keys must include the tenant id.
+- **Deduplicator and aggregator:** repeated and reordered events; totals equal the raw count.
+- **Period closer:** events just before and after the close; the late-event rule is applied once.
 
 ## 9. Interview Questions with Model Answers
 
