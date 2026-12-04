@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: table-driven rating](#6-example-table-driven-rating)
 7. [Example: mediation de-duplication and late records](#7-example-mediation-de-duplication-and-late-records)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: post-paid mobile, from order to invoice](#8-case-study-post-paid-mobile-from-order-to-invoice)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -160,7 +161,93 @@ void duplicateAndLateRecordsAreHandled() {
 
 The last assertion is the **reconciliation invariant**: every record in is either rated, dropped as a duplicate, or rejected. Nothing disappears silently.
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: post-paid mobile, from order to invoice
+
+> A **composite reference architecture** built from common industry patterns, not any one company's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A mobile operator sells post-paid plans. A new customer orders a plan, the order is decomposed into provisioning tasks on the network, and from then on usage records flow through mediation and rating into a monthly bill. Revenue assurance compares the network's view, the billing view and the ledger. Systems come from several vendors.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Ch["Channels: web, shops, call center"] --> CRM["CRM and order capture"]
+    CRM --> OM["Order management"]
+    OM --> Prov["Provisioning and activation"]
+    Prov --> HLR["Network: HLR, HSS, core"]
+    HLR --> Med["Mediation"]
+    Med --> Rate["Rating and charging"]
+    Rate --> Bill["Billing"]
+    Bill --> GL[("General ledger")]
+    Bill --> Inv["Invoice and payment"]
+    CRM --> Cat[("Product catalog")]
+    Rate --> Cat
+    HLR --> RA["Revenue assurance"]
+    Bill --> RA
+    GL --> RA
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant O as Order management
+    participant P as Provisioning
+    participant N as Network
+    participant M as Mediation
+    participant R as Rating
+    participant B as Billing
+    C->>O: Order plan with SIM
+    O->>P: Activate subscriber
+    P->>N: Create profile and services
+    N-->>P: Active
+    N->>M: Usage records
+    M->>M: Deduplicate and normalize
+    M->>R: Clean records
+    R->>B: Rated charges
+    B-->>C: Monthly invoice
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Order | Order `Open` | Catalog version mismatch; bundle rules misapplied |
+| Activate | Subscriber `Active` | Order half done: billing active but network not, or the reverse |
+| Mediation | Records normalized | Duplicate or late records; unknown record formats dropped |
+| Rating | Charges calculated | Wrong rate, tier or bundle allowance; roaming rates stale |
+| Bill run | Invoice produced | Proration at plan change is wrong; rounding differs by one cent per line |
+| Revenue assurance | Cross-system check | Network records not billed (leakage) or billed twice |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Rating tiers, proration, bundles, rounding | Table-driven rating tests with fixed inputs |
+| Contract | Vendor interfaces (order, usage file formats) | Schema and golden-file checks |
+| Component | Mediation de-duplication and late records | Replayed record files with repeats and gaps |
+| Integration | Order-to-activate across vendor systems | Lab network or simulator; assert both sides active |
+| E2E | Usage-to-cash for sample subscribers | Generate usage, run the bill cycle, compare with an independent calculator |
+| Batch | Bill run is correct and repeatable | Fixed bill date; run twice; compare totals |
+| Production | No leakage | Revenue-assurance counts at each hop |
+
+### 8.5 A traced end-to-end test
+
+1. Order a plan (10 GB, 100 minutes) on 10 June with a bill cycle starting on 1 June.
+2. Assert provisioning created the subscriber in the network and billing with the same plan id and dates.
+3. Replay a record file with 1,000 records where 20 are exact duplicates and 5 arrive 3 days late.
+4. Assert mediation passes 980 unique records plus 5 late ones, and none is billed twice.
+5. Run the bill cycle. Compare each charge with an independent rating calculation, including prorated first-month fee and allowance overage.
+6. Assert network records = rated records = billed records, apart from documented rejects.
+
+### 8.6 Lessons
+
+- An independent calculator ("oracle") is the main tool for testing rating and billing.
+- Half-completed orders (active in one system, not the other) are the classic order bug; test failure at each provisioning step.
+- Costly vendor stacks mean few lab environments, so protect them with strong lower-level tests.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How would you test a telecom billing system?
 
