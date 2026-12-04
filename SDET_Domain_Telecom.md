@@ -172,7 +172,7 @@ A mobile operator sells post-paid plans. A new customer orders a plan, the order
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Ch["Channels: web, shops, call center"] --> CRM["CRM and order capture"]
     CRM --> OM["Order management"]
     OM --> Prov["Provisioning and activation"]
@@ -246,6 +246,81 @@ sequenceDiagram
 - An independent calculator ("oracle") is the main tool for testing rating and billing.
 - Half-completed orders (active in one system, not the other) are the classic order bug; test failure at each provisioning step.
 - Costly vendor stacks mean few lab environments, so protect them with strong lower-level tests.
+
+### 8.7 Inside mediation and rating
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    Col["File collector"] --> Parse["Parser"]
+    Parse --> Valid["Validator"]
+    Valid --> Dedup["Deduplication store"]
+    Dedup --> Enr["Enrichment: subscriber and plan lookup"]
+    Enr --> Rate["Rating engine"]
+    Cat[("Rate catalog by version")] --> Rate
+    Rate --> RStore[("Rated records")]
+    Valid --> Rej["Reject queue"]
+    Enr --> Susp["Suspense queue for unknown subscriber"]
+    RStore --> Bill["Billing"]
+```
+
+#### Lifecycle of a usage record
+
+```mermaid
+stateDiagram-v2
+    [*] --> Received
+    Received --> Rejected : bad format
+    Received --> Duplicate : seen before
+    Received --> Valid : parsed and checked
+    Valid --> Suspended : subscriber unknown
+    Suspended --> Valid : subscriber found
+    Valid --> Rated : charge calculated
+    Rated --> Billed : included in a bill run
+    Rated --> Adjusted : late rate correction
+    Rejected --> [*]
+    Duplicate --> [*]
+    Billed --> [*]
+```
+
+Records arriving after a bill run has closed need an explicit rule: bill in the next cycle or adjust.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Raw records | Network element vendors (file formats) | Golden files per vendor format; malformed samples |
+| Deduplication key | Mediation (record id plus source plus time) | Replay the same file twice |
+| Rate catalog | Product team, versioned by effective date | Table-driven rating tests for each version |
+| Rated records | Mediation and rating, consumed by billing | Count and amount reconciliation with billing |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant N as Network
+    participant M as Mediation
+    participant R as Rating
+    participant B as Billing
+    N->>M: File F1 with 1000 records
+    M->>R: 1000 unique records
+    R->>B: Rated records
+    N->>M: File F1 sent again after a retry
+    M->>M: All 1000 found in dedup store
+    M-->>N: Ignored as duplicate
+    N->>M: 5 records dated before the bill close
+    M->>R: Late records
+    R->>B: Adjustment for the next cycle
+```
+
+#### Where the tests attach
+
+- **Deduplication:** replay whole files and individual records; the counts at each hop stay equal.
+- **Rating engine:** an independent calculator as the oracle for tiers, bundles, proration and rounding.
+- **Suspense queue:** subscriber created after usage arrives; assert the records are rated once the subscriber exists.
+- **Bill cut-off:** records at 23:59:59 and 00:00:00 on the last day of the cycle.
 
 ## 9. Interview Questions with Model Answers
 
