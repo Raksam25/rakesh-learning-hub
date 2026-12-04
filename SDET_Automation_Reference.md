@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-03.*
 
-> Tool-level automation: Selenium, SQL and database testing, BDD, API testing, CI/CD, grid, cloud and mobile testing, JMeter performance testing, Playwright, and AI/LLM in testing. Together with [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Framework_Design.md](SDET_Framework_Design.md), it covers the tool-based questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The JavaScript questions are in [JavaScript_Reference.md](JavaScript_Reference.md).
+> Tool-level automation: Selenium, SQL and database testing, BDD, API testing, CI/CD, grid, cloud and mobile testing, JMeter performance testing, Playwright, AI/LLM in testing, and event-driven (Kafka), GraphQL, gRPC and WebSocket testing. Together with [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Framework_Design.md](SDET_Framework_Design.md), it covers the tool-based questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The JavaScript questions are in [JavaScript_Reference.md](JavaScript_Reference.md).
 
 ## Table of Contents
 1. [Selenium WebDriver (Java)](#1-selenium-webdriver-java)
@@ -14,6 +14,7 @@
 7. [CI/CD Integration](#7-cicd-integration)
 8. [Performance Testing with JMeter](#8-performance-testing-with-jmeter)
 9. [AI and LLMs in Testing](#9-ai-and-llms-in-testing)
+10. [Testing Event-Driven and Non-REST Systems](#10-testing-event-driven-and-non-rest-systems)
 
 ---
 
@@ -2713,3 +2714,130 @@ Run the golden dataset for steps 2 to 6 across many prompts and gate on the **pa
 | Hardest 3.7: framework design, integrating with Selenium/Playwright/REST Assured, quality gate, preventing hallucinations, manual-to-automation, exploratory testing, tracking effectiveness, AI + BDD, self-healing, security and privacy | 9.3 to 9.6 |
 | Hardest 3.7: no fixed expected output, hallucination detection, scaling AI testing, LLM-as-a-judge | 9.7 to 9.12 |
 | Scenario D: AI chatbot across API, UI, DB and evaluation | 9.13 |
+
+---
+
+## 10. Testing Event-Driven and Non-REST Systems
+
+> Most senior interviews drift past REST: "How do you test a Kafka consumer?", "How do you test GraphQL?", "What breaks when a message is delivered twice?". This section gives the model answers. REST fundamentals are in [section 4](#4-api-testing--rest-assured), contracts in [Framework Design 7](SDET_Framework_Design.md#7-contract-testing-with-pact).
+
+### 10.1 Why Asynchronous Systems Are Harder to Test
+
+| Property | Consequence for the test |
+|---|---|
+| The result appears **later**, not in the response | Poll for the outcome with a timeout. Never `sleep`. |
+| Delivery is usually **at-least-once** | The same message can arrive twice, so consumers must be idempotent. |
+| **Ordering** is guaranteed only within a partition or key | Tests must not assume global order. |
+| Failures are **silent** (a message goes to a retry or dead-letter topic) | Assert on the dead-letter queue and on metrics, not only on the happy path. |
+| Producer and consumer are **deployed separately** | Schema changes break the other side. Use contract and schema-compatibility tests. |
+
+### 10.2 Testing Kafka (or Any Broker)
+
+**Test at four levels:**
+
+| Level | What it proves | Tooling |
+|---|---|---|
+| **Unit** | Handler logic, given a message object | Plain JUnit/pytest, no broker |
+| **Component** | The consumer and producer against a real broker | Testcontainers Kafka, or embedded Kafka |
+| **Contract** | The message schema is compatible in both directions | Pact message pacts, or Schema Registry compatibility checks |
+| **End to end** | The business outcome across services | A few tests only, using polling on the final state |
+
+**Component test (Java, Testcontainers):**
+```java
+@Testcontainers
+class OrderConsumerTest {
+    @Container static KafkaContainer kafka =
+        new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.0"));
+
+    @Test void orderPlaced_updatesInventoryOnce() {
+        producer.send(new ProducerRecord<>("orders", "order-42", orderPlacedJson()));
+        producer.send(new ProducerRecord<>("orders", "order-42", orderPlacedJson())); // duplicate
+
+        await().atMost(Duration.ofSeconds(15))
+               .untilAsserted(() -> assertThat(inventory.stockOf("SKU-1")).isEqualTo(9));
+        // idempotent: stock reduced once, although the message arrived twice
+    }
+}
+```
+
+**What to test, in priority order:**
+1. **Idempotency:** send the same message twice; the effect happens once.
+2. **Poison message:** malformed payload goes to the dead-letter topic and does not block the partition.
+3. **Retries with backoff:** a transient downstream failure is retried; a permanent failure is not retried forever.
+4. **Ordering within a key:** events for one order are processed in order.
+5. **Schema evolution:** an old consumer reads a new producer's message (added optional field), and the reverse. Use backward and forward compatibility modes in Schema Registry (Avro or Protobuf).
+6. **Consumer lag and rebalance:** a consumer restart mid-batch does not lose or duplicate work (offset commit after processing).
+7. **Outbox pattern:** the database row and the event are produced together, so a crash cannot leave one without the other.
+
+**Test helper that avoids flakiness:** read from the topic with a **unique consumer group per test** and a **unique key per test**, so parallel tests do not see each other's messages.
+
+### 10.3 Testing GraphQL
+GraphQL uses one endpoint, so status codes are not enough: a response can be `200` and still contain `errors`.
+
+```java
+given().contentType(JSON)
+  .body(Map.of("query", "query($id: ID!){ order(id:$id){ id status items{ sku qty } } }",
+               "variables", Map.of("id", "42")))
+.when().post("/graphql")
+.then().statusCode(200)
+  .body("errors", nullValue())
+  .body("data.order.status", equalTo("SHIPPED"));
+```
+
+| Test | Why |
+|---|---|
+| Assert `errors` is absent, and assert the error shape when it is expected | HTTP 200 does not mean success. |
+| **Authorization per field and per object** | A user can request fields the UI never shows. Test field-level and object-level access (BOLA). |
+| **Depth and complexity limits** | Deeply nested queries are a denial-of-service vector. |
+| **Introspection disabled in production** | It leaks the schema. |
+| **N+1 queries** | Count database calls for a list query; a resolver that calls the DB per item is a performance bug. |
+| **Schema change safety** | Use a schema-diff check (for example GraphQL Inspector) in CI to catch breaking changes. |
+| **Batching and aliases** | Aliases can bypass naive rate limiting by sending many operations in one request. |
+
+### 10.4 Testing gRPC
+- **Contract:** the `.proto` file is the contract. Generate the client in the test project from the same `.proto`, and run `buf breaking` in CI to block incompatible changes (removed fields, changed numbers).
+- **Test with a real client**, for example `grpcurl` for exploration, and generated stubs for automated tests.
+- **Status codes are gRPC codes**, not HTTP: assert `NOT_FOUND`, `INVALID_ARGUMENT`, `UNAUTHENTICATED`, `DEADLINE_EXCEEDED`.
+- **Deadlines:** every call needs one. Test that the server stops work when the client deadline passes.
+- **Streaming:** test the first message, the last message, an error in the middle of the stream and a client cancel.
+- **Metadata:** auth tokens and correlation IDs travel in metadata, not in the body.
+
+### 10.5 Testing WebSocket and Server-Sent Events
+```ts
+// Playwright (TypeScript): a WebSocket test against a real page or directly
+test('price updates arrive in order', async ({ page }) => {
+  const frames: string[] = [];
+  page.on('websocket', ws => ws.on('framereceived', f => frames.push(String(f.payload))));
+  await page.goto('/trading');
+  await expect.poll(() => frames.length, { timeout: 10_000 }).toBeGreaterThan(3);
+});
+```
+Check: connection, **authentication on connect** (an unauthenticated socket is rejected), **reconnect with backoff** after a dropped connection, **message ordering**, **back-pressure** (a slow client does not exhaust server memory), and **heartbeat/ping** timeouts.
+
+### 10.6 Choosing the Right Test for the Interface
+
+| Interface | Best primary test | Watch out for |
+|---|---|---|
+| REST | Contract plus API tests | Over-testing through the UI |
+| GraphQL | Query tests plus schema-diff check | `200` with `errors`, field-level auth |
+| gRPC | Generated-client tests plus `buf breaking` | Missing deadlines |
+| Message queue / Kafka | Component test with a real broker, plus message contract | Duplicates, ordering, dead letters |
+| WebSocket / SSE | Connection tests with polling assertions | Reconnect and back-pressure |
+| Batch / file feed | Golden-file comparison and reconciliation counts | Partial failures and reruns |
+
+### 10.7 Interview Questions with Model Answers
+
+**How do you test a Kafka consumer that updates a database?**
+Unit-test the handler without a broker. Then run a component test with a Testcontainers broker and a real or containerised database: publish a message, poll for the database change with a timeout, and assert idempotency by sending a duplicate. Add a poison-message case that must reach the dead-letter topic. Add a schema-compatibility check in CI so the producer team cannot break the consumer.
+
+**The same message was processed twice in production. How do you prevent it and test for it?**
+Delivery is at-least-once, so the consumer must be idempotent: store a processed-message ID or use a natural idempotency key and make the write conditional. The test publishes the same message twice and asserts the effect happened once. For a concurrent duplicate, publish both at the same time.
+
+**How do you make an asynchronous end-to-end test stable?**
+Poll for the final state with a bounded timeout and a short interval, use unique keys per test, never share a consumer group, and assert on the business outcome instead of intermediate messages. Keep the number of these tests small and push most coverage down to component and contract tests.
+
+**REST vs GraphQL vs gRPC: what changes for testing?**
+REST relies on status codes and resource paths. GraphQL needs response-body error checks, field-level authorization tests and query-cost limits. gRPC needs contract enforcement on the `.proto`, gRPC status codes and deadlines. In all three, the contract and the authorization model are the highest-value tests.
+
+**How do you test eventual consistency?**
+Assert the invariant after a bounded wait, not at one instant. Test the window: read-your-own-write behaviour, what the user sees before convergence, and what happens when the second step fails (compensation or retry).
