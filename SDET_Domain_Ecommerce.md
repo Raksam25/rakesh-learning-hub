@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: promotion stacking as a decision table](#6-example-promotion-stacking-as-a-decision-table)
 7. [Example: the last-item race](#7-example-the-last-item-race)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: checkout, inventory and order fulfilment](#8-case-study-checkout-inventory-and-order-fulfilment)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -153,7 +154,94 @@ void lastItemCanOnlyBeSoldOnce() throws Exception {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: checkout, inventory and order fulfilment
+
+> A **composite reference architecture** built from common industry patterns, not any one company's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+An online retailer sells its own stock and marketplace sellers' stock. Peak days (a flash sale) bring 20 times normal traffic. The checkout must apply promotions, reserve stock, take payment and hand the order to a warehouse, with returns and partial refunds afterwards. Stock lives in several places: the warehouse system, the store systems and seller feeds.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Shop["Storefront and app"] --> BFF["Backend for frontend"]
+    BFF --> Cart["Cart service"]
+    BFF --> Promo["Promotion engine"]
+    BFF --> Inv["Inventory service"]
+    BFF --> Chk["Checkout and order service"]
+    Cart --> Redis[("Cart cache")]
+    Inv --> IDB[("Stock and reservations")]
+    Chk --> Pay["Payment service"]
+    Chk --> Tax["Tax service"]
+    Chk --> Bus{{"Event bus"}}
+    Bus --> OMS["Order management"]
+    OMS --> WMS["Warehouse system"]
+    WMS --> Ship["Carrier and tracking"]
+    Bus --> Ret["Returns and refunds"]
+    Sellers["Seller feeds"] --> Inv
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant U as Shopper
+    participant C as Checkout
+    participant I as Inventory
+    participant Pr as Promotions
+    participant Pa as Payment
+    participant O as Order management
+    participant W as Warehouse
+    U->>C: Place order
+    C->>Pr: Price with promotions and tax
+    C->>I: Reserve items with expiry
+    I-->>C: Reserved
+    C->>Pa: Authorize and capture
+    Pa-->>C: Paid
+    C->>O: Create order event
+    O->>W: Release for picking
+    W-->>O: Shipped with tracking
+    O-->>U: Shipment email
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Price | Cart to priced order | Promotions stack wrongly; tax or rounding differs from the cart total |
+| Reserve | Stock reserved | Two buyers get the last item; reservation never expires and blocks stock |
+| Pay | Order `Paid` | Payment succeeds, but the order is never created (or the reverse) |
+| Release | `Paid` to `Released` | Order event lost or duplicated; the warehouse ships twice |
+| Return | `Delivered` to `Returned` | Refund ignores the promotion share, so a partial refund is wrong |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Promotion rules and stacking, tax, rounding | Decision tables with every combination of rules |
+| Contract | Service and warehouse messages | Consumer-driven contracts |
+| Component | Inventory reservation under concurrency | Threaded tests; last-item race |
+| Integration | Checkout, payment and order creation | Containers; fail the order step after payment |
+| E2E | 3–4 purchase journeys through the UI | Browser tests with seeded catalog and test payment |
+| Performance | Flash-sale behavior | Load test with the real catalog and a hot item |
+| Production | Stock and orders agree | Reconciliation of stock vs warehouse; oversell alert |
+
+### 8.5 A traced end-to-end test
+
+1. Seed one item with stock 1 and a "10 percent off over 100" promotion.
+2. Start two shoppers at the same moment checking out that item.
+3. Assert exactly one order succeeds; the other gets a clear "out of stock" and is **not charged**.
+4. For the winner, assert order total, tax and discount equal the priced cart.
+5. Cancel the winner's payment step once (simulate failure after reserve). Assert the reservation is released after expiry and the stock returns to 1.
+6. Return one of two items bought and assert the refund includes the right share of the discount.
+
+### 8.6 Lessons
+
+- The cart total must equal the order total; test the price at every hop.
+- Reservations need an expiry and a release path, and both need tests.
+- Peak load exposes the hot-item problem; test with skewed, not uniform, traffic.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How would you test promotions and coupons?
 
