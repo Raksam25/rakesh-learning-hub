@@ -165,7 +165,7 @@ A merchant platform accepts card payments through a payment service provider (PS
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     App["Checkout app"] --> API["Payments API"]
     API --> Idem[("Idempotency store")]
     API --> Orch["Payment orchestrator"]
@@ -238,6 +238,81 @@ Not tested end to end: card network behavior and PSP internals (sandboxes cannot
 - Idempotency keys and a webhook inbox (store, deduplicate, then process) prevent most duplicate-money incidents.
 - Reconciliation is the final safety net, so test it as a first-class feature, not an afterthought.
 - Never use real card data in tests; use the PSP's test cards and tokens.
+
+### 8.7 Inside the payment orchestrator and webhook receiver
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    API["Payments API"] --> Idem["Idempotency guard"]
+    Idem --> Orch["Payment orchestrator"]
+    Orch --> SM["Payment state machine"]
+    Orch --> PSPC["PSP client"]
+    PSPC --> PSP["PSP"]
+    PSP -. "webhook" .-> Sig["Signature check"]
+    Sig --> Inbox[("Webhook inbox")]
+    Inbox --> Proc["Event processor"]
+    Proc --> SM
+    SM --> Repo[("Payment DB")]
+    SM --> Out["Outbox"]
+    Out --> Bus{{"Event bus"}}
+```
+
+#### Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Created
+    Created --> Pending : sent to PSP
+    Pending --> Authorized : webhook authorized
+    Pending --> Failed : webhook declined
+    Authorized --> Captured : capture confirmed
+    Authorized --> Voided : authorization cancelled
+    Authorized --> Expired : authorization timed out
+    Captured --> PartiallyRefunded : partial refund
+    Captured --> Refunded : full refund
+    PartiallyRefunded --> Refunded : remaining refunded
+    Captured --> Disputed : chargeback opened
+    Disputed --> Captured : dispute won
+```
+
+A late or repeated webhook may arrive for a state we already passed. The processor must ignore it, not move backward.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Payment record, idempotency keys | Orchestrator (its own DB) | Same key returns the same result, different body returns an error |
+| Card data | PSP only (the platform keeps tokens) | Scan logs and DB for card numbers |
+| Webhook payloads | PSP defines, receiver validates | Recorded payloads; forged signature rejected |
+| `PaymentCaptured`, `PaymentRefunded` | Published through the outbox | Ledger consumer contract |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant O as Orchestrator
+    participant P as PSP
+    participant H as Webhook receiver
+    O->>P: Capture with key K1
+    P-->>H: Webhook captured
+    H->>H: Store in inbox then process
+    H->>O: State becomes Captured
+    P-->>H: Same webhook again
+    H->>H: Inbox sees duplicate id and skips
+    P-->>O: Capture response arrives late
+    O->>O: Already Captured so no second charge
+```
+
+#### Where the tests attach
+
+- **Idempotency guard:** same key twice, same key with a different body, two parallel requests with one key.
+- **Inbox:** deliver duplicate, out-of-order and forged webhooks; the final state and ledger entries must be the same.
+- **State machine:** every `(from, to)` pair, including disputes.
+- **Outbox:** crash after the DB write and before publish; the event must still go out exactly once.
 
 ## 9. Interview Questions with Model Answers
 
