@@ -158,7 +158,7 @@ An online travel agency sells flights from two sources: a GDS (PNR-based) and an
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Web["Web and mobile apps"] --> GW["API gateway"]
     GW --> Shop["Search and pricing service"]
     GW --> Book["Booking service"]
@@ -237,6 +237,84 @@ Not tested end to end: every fare rule combination (covered at the unit level) a
 - The expensive bugs sit **between** systems: the lost response, the stale price, the expiring authorization.
 - Weak supplier sandboxes mean you must build your own supplier simulator with failure modes.
 - Add a metric for "held PNRs older than the time limit"; it detects ticketing failures that no test caught.
+
+### 8.7 Inside the booking service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    API["REST API and validation"] --> Idem["Idempotency guard"]
+    Idem --> Orch["Booking orchestrator"]
+    Orch --> SM["Booking state machine"]
+    Orch --> Sup["Supplier adapter"]
+    Orch --> PayC["Payment client"]
+    Sup --> GDS["GDS"]
+    Sup --> NDC["Airline NDC API"]
+    PayC --> PSP["Payment service"]
+    SM --> Repo["Repository"]
+    Repo --> DB[("Booking DB")]
+    SM --> Out["Outbox"]
+    Out --> Bus{{"Event bus"}}
+    Timer["Time limit watcher"] --> SM
+```
+
+#### Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Created
+    Created --> Held : supplier created PNR
+    Created --> Failed : supplier rejected
+    Held --> Ticketed : ticket issued
+    Held --> Expired : time limit passed
+    Ticketed --> Changed : exchange
+    Changed --> Ticketed : new ticket issued
+    Ticketed --> Voided : cancelled same day
+    Ticketed --> Refunded : refund processed
+    Expired --> [*]
+    Failed --> [*]
+    Voided --> [*]
+    Refunded --> [*]
+```
+
+Any transition not drawn above must be rejected. The state machine test generates every `(from, to)` pair.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Booking record, state history | Booking service (its own DB) | Repository tests with real DB in a container |
+| PNR, ticket numbers | Supplier (source of truth) | Contract tests against recorded supplier responses |
+| Authorization and capture | Payment service | Consumer-driven contract on the payment API |
+| `BookingTicketed`, `BookingRefunded` events | Published through the outbox | Schema test; consumer contract with finance |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant B as Booking service
+    participant S as Supplier
+    C->>B: Book with key K1
+    B->>S: Create PNR
+    S-->>B: PNR created but response lost
+    B-->>C: Timeout
+    C->>B: Retry with key K1
+    B->>B: Idempotency guard finds K1 in progress
+    B->>S: Retrieve PNR by reference
+    S-->>B: Existing PNR
+    B-->>C: Same booking id
+```
+
+#### Where the tests attach
+
+- **Idempotency guard:** retry tests with a supplier stub that loses responses.
+- **State machine:** exhaustive transition test plus the time limit watcher on a controllable clock.
+- **Supplier adapter:** contract tests and failure injection (timeout, double response, price change).
+- **Outbox:** assert one event per state change, even when the process crashes between the DB write and the publish.
 
 ## 9. Interview Questions with Model Answers
 
