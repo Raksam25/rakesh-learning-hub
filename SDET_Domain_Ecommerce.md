@@ -165,7 +165,7 @@ An online retailer sells its own stock and marketplace sellers' stock. Peak days
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Shop["Storefront and app"] --> BFF["Backend for frontend"]
     BFF --> Cart["Cart service"]
     BFF --> Promo["Promotion engine"]
@@ -240,6 +240,80 @@ sequenceDiagram
 - The cart total must equal the order total; test the price at every hop.
 - Reservations need an expiry and a release path, and both need tests.
 - Peak load exposes the hot-item problem; test with skewed, not uniform, traffic.
+
+### 8.7 Inside the inventory and reservation service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    API["Inventory API"] --> Res["Reservation logic"]
+    Res --> Stock[("Stock table with atomic update")]
+    Res --> Resv[("Reservation table")]
+    Exp["Expiry job"] --> Resv
+    Exp --> Stock
+    Feed["Seller and warehouse feed importer"] --> Recon["Stock reconciler"]
+    Recon --> Stock
+    Res --> Out["Outbox"]
+    Exp --> Out
+    Out --> Bus{{"Event bus"}}
+    Cache["Availability cache"] --> API
+    Bus --> Cache
+```
+
+#### Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Reserved
+    Reserved --> Confirmed : payment succeeded
+    Reserved --> Released : checkout cancelled
+    Reserved --> Expired : hold time elapsed
+    Confirmed --> Shipped : picked and dispatched
+    Confirmed --> Released : order cancelled before pick
+    Expired --> [*]
+    Released --> [*]
+    Shipped --> [*]
+```
+
+Confirmation after expiry is the classic race: the item may already be reserved by someone else.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Available quantity | Inventory service (one writer) | Concurrency test on the atomic update |
+| Physical stock | Warehouse system (source of truth) | Reconciliation test with differences injected |
+| Reservation expiry time | Inventory service | Clock-controlled expiry tests |
+| `StockReserved`, `StockReleased` | Published through the outbox | Consumer contract with checkout and search |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant A as Buyer A
+    participant B as Buyer B
+    participant I as Inventory
+    participant X as Expiry job
+    A->>I: Reserve last item
+    I-->>A: Reserved for 10 minutes
+    B->>I: Reserve last item
+    I-->>B: Out of stock
+    X->>I: Hold elapsed, release A
+    B->>I: Reserve last item
+    I-->>B: Reserved
+    A->>I: Confirm after payment
+    I-->>A: Rejected because reservation expired
+```
+
+#### Where the tests attach
+
+- **Atomic update:** 100 parallel reservations for stock of 1; exactly one wins.
+- **Expiry job:** advance the clock past the hold and assert the stock returns; run the job twice and assert it releases once.
+- **Confirm after expiry:** the customer is refunded or the order is re-checked, never silently oversold.
+- **Reconciler:** inject a warehouse difference and assert the alert and the correction.
 
 ## 9. Interview Questions with Model Answers
 
