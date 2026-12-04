@@ -172,7 +172,7 @@ An insurer sells motor policies through its website and brokers. The quote is pr
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Web["Customer site"] --> Q["Quote service"]
     Brk["Broker portal"] --> Q
     Q --> Rate["Rating engine"]
@@ -248,6 +248,82 @@ sequenceDiagram
 - Three dates matter and are often confused: effective date, transaction date and date of loss. Name them in every test.
 - Test around boundaries: the day before, the day of and the day after a change.
 - Migration tests compare old and new systems' outputs for the same policies.
+
+### 8.7 Inside the policy administration service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    API["Policy API"] --> Bind["Bind and issue"]
+    API --> End["Endorsement handler"]
+    API --> Can["Cancellation handler"]
+    Bind --> VM["Version manager"]
+    End --> VM
+    Can --> VM
+    VM --> PDB[("Policy versions by effective date")]
+    End --> RateC["Rating client"]
+    Bind --> RateC
+    RateC --> Rate["Rating engine"]
+    VM --> Bill["Billing client"]
+    VM --> Doc["Document trigger"]
+    VM --> Out["Outbox"]
+    Out --> Bus{{"Event bus"}}
+    Claims["Claims system"] --> Q["As-of query: version at a date"]
+    Q --> PDB
+```
+
+#### Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Quoted
+    Quoted --> Bound : customer accepts
+    Bound --> InForce : effective date reached
+    InForce --> InForce : endorsement creates a new version
+    InForce --> Cancelled : cancellation processed
+    InForce --> Lapsed : premium unpaid
+    InForce --> Renewed : renewal accepted
+    InForce --> Expired : term ended without renewal
+    Lapsed --> InForce : reinstated
+    Cancelled --> [*]
+    Expired --> [*]
+    Renewed --> [*]
+```
+
+Every change creates a new version with an effective date and a transaction date. Versions never overlap and never leave a gap.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Policy versions | Policy admin (append-only) | No gaps or overlaps for any sequence of changes |
+| Rate tables | Rating engine, versioned | Premium for each version with fixed inputs |
+| As-of query | Policy admin API for claims | Query at the day before, the day of and the day after a change |
+| Premium and refund amounts | Billing | Same amount in policy, billing and ledger |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant U as Underwriter
+    participant P as Policy admin
+    participant C as Claims
+    U->>P: Backdated endorsement effective 1 June
+    P->>P: Insert new version and close the previous one
+    P->>C: PolicyVersionChanged event
+    C->>C: Re-assess open claims with a loss date after 1 June
+    C-->>U: Review task for changed excess
+```
+
+#### Where the tests attach
+
+- **Version manager:** property test over random sequences of bind, endorse, cancel and reinstate; the version chain stays valid.
+- **As-of query:** dates around every version boundary, in more than one time zone.
+- **Backdated change:** assert existing claims are flagged, not silently recalculated.
+- **Cancellation:** pro-rata and short-rate refunds match an independent calculator.
 
 ## 9. Interview Questions with Model Answers
 
