@@ -27,7 +27,7 @@ This is a common Principal-level question. A good answer is a **method**, not tr
 
 ## 2. Domain Guides
 
-Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenarios, test strategy, worked examples, a **case study** (a composite reference architecture with Mermaid diagrams, an end-to-end flow, a test map and a traced end-to-end test) and model interview answers.
+Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenarios, test strategy, worked examples, a **case study** (a composite reference architecture with Mermaid diagrams at system level, an end-to-end flow, a test map, a traced end-to-end test, and a deep-dive into the riskiest service with its internals, lifecycle, contracts and failure path) and model interview answers.
 
 | Domain | Guide | What it covers |
 |---|---|---|
@@ -45,6 +45,14 @@ Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenar
 | **Automotive, IoT and Embedded** | [`SDET_Domain_Automotive_IoT.md`](SDET_Domain_Automotive_IoT.md) | MIL/SIL/HIL levels, safety evidence, over-the-air updates, unreliable connectivity, fleet simulation and device security. |
 
 **Where to start:** travel, then fintech and payments, then banking (the most reusable skills: idempotency, reconciliation, money correctness, state machines and time). E-commerce and telecom come next; the rest depend on the roles you target.
+
+### How to read the case-study diagrams
+
+| Level | Diagram | Question it answers |
+|---|---|---|
+| System (section 8.2) | Flowchart of services and external parties | What are the parts, and who talks to whom? |
+| Flow (section 8.3) | Sequence diagram of one journey | In what order do things happen, and what changes at each step? |
+| Service (section 8.7) | Internals flowchart, state diagram, failure sequence | Where inside the riskiest service do the tests attach? |
 
 ## 3. Cross-Domain Themes
 
