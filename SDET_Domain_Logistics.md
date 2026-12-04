@@ -12,7 +12,8 @@
 5. [Test strategy](#5-test-strategy)
 6. [Example: tracking events that arrive late or twice](#6-example-tracking-events-that-arrive-late-or-twice)
 7. [Example: property test for a route optimizer](#7-example-property-test-for-a-route-optimizer)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: a parcel from label to proof of delivery](#8-case-study-a-parcel-from-label-to-proof-of-delivery)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -139,7 +140,91 @@ void routesAlwaysRespectConstraints(RepetitionInfo info) {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: a parcel from label to proof of delivery
+
+> A **composite reference architecture** built from common industry patterns, not any one carrier's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A shipping platform lets merchants create labels with several carriers. A parcel moves through pickup, hub sorting, line-haul and last-mile delivery. Each scan produces a tracking event; events come from devices and carrier feeds and often arrive late, twice or out of order. Customers see tracking, and the merchant is billed by carrier charges.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Mer["Merchant system or portal"] --> Ship["Shipment service"]
+    Ship --> Rate["Rate and label service"]
+    Rate --> Car["Carrier APIs"]
+    Ship --> DB[("Shipment DB")]
+    Scan["Scanners and driver apps"] --> Ing["Event ingestion"]
+    Car -. "tracking feeds" .-> Ing
+    Ing --> Bus{{"Event stream"}}
+    Bus --> Track["Tracking projection"]
+    Track --> TDB[("Current status and history")]
+    Track --> Not["Customer notifications"]
+    Bus --> Inv["Inventory and exceptions"]
+    Ship --> Bill["Carrier invoice matching"]
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant M as Merchant
+    participant S as Shipment service
+    participant C as Carrier
+    participant D as Driver app
+    participant T as Tracking
+    participant N as Notifications
+    M->>S: Create shipment
+    S->>C: Request label
+    C-->>S: Label and tracking number
+    D->>T: Picked up scan
+    D->>T: Hub arrival scan
+    D->>T: Out for delivery scan
+    D->>T: Delivered with signature
+    T->>N: Status changes
+    N-->>M: Delivered notification
+    C->>S: Invoice lines
+    S->>S: Match to shipments
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Label | Shipment `Created` | Wrong rate or service level; address fails validation at the carrier |
+| Scan | Status updates | Events arrive late, twice or out of order, so the status moves backward |
+| Exception | `Delay` or `Failed delivery` | Exception not raised; customer not told |
+| Delivered | `Delivered` | Proof of delivery missing; delivered event arrives before out-for-delivery |
+| Invoice | Charges matched | Carrier bills for weight or zone different from the label |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Rates, zones, duties, delivery windows | Table-driven, including time zones and cut-offs |
+| Contract | Carrier label and tracking formats | Recorded payloads; schema checks |
+| Component | Tracking projection with bad event order | Property test: any ordering of valid events gives a valid final state |
+| Integration | Label to event ingest to notification | Containers; carrier simulator |
+| E2E | One journey per carrier | Sandbox carrier or simulator; label rendering checked separately |
+| Device | Scanner and label printing | Real devices on a small matrix; barcode readability |
+| Production | Parcels flow | Alert on parcels with no event for N hours |
+
+### 8.5 A traced end-to-end test
+
+1. Create a shipment with the carrier simulator; assert the label, tracking number and rate.
+2. Send events in this order: `Delivered`, `Picked up`, `Out for delivery`, `Picked up` again (a duplicate).
+3. Assert the tracking history is sorted by event time, duplicates are ignored, and the current status is `Delivered`.
+4. Send a "failed delivery" event dated **before** delivered and assert it does not overwrite the final status.
+5. Assert exactly one "delivered" notification went out.
+6. Import a carrier invoice with a weight difference; assert the matching flags it.
+
+### 8.6 Lessons
+
+- Order by **event time**, not arrival time, and deduplicate by event id.
+- Time zones and cut-offs create the most delivery-window bugs.
+- A "no event for N hours" monitor finds stuck parcels better than any test.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How would you test a route optimization engine?
 
