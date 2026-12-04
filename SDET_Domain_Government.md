@@ -176,7 +176,7 @@ A public agency lets citizens apply online for a means-tested benefit. The citiz
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Cit["Citizen"] --> Portal["Web portal"]
     Portal --> IdP["National identity provider"]
     Portal --> App["Application service"]
@@ -251,6 +251,82 @@ sequenceDiagram
 - The law changes on a date, so test **every boundary date** and keep old versions of rules for appeals.
 - Accessibility is a legal requirement, so run it in the pipeline, not once before launch.
 - Legacy batches need idempotency and a reject path; both are rarely specified and often broken.
+
+### 8.7 Inside the eligibility rules engine and payment batch
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    Intake["Application intake"] --> Eval["Evaluator"]
+    Loader["Rule loader by effective date"] --> Eval
+    Rules[("Rule versions")] --> Loader
+    Eval --> Dec[("Decision store")]
+    Eval --> Expl["Explanation generator"]
+    Expl --> Notice["Notice builder"]
+    Dec --> Exp["Batch exporter"]
+    Exp --> File["Payment file"]
+    File --> Legacy["Legacy payments system"]
+    Legacy --> Rej["Reject handler"]
+    Rej --> Dec
+    Eval --> Aud[("Audit log")]
+    Rej --> Aud
+```
+
+#### Lifecycle of a case
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Submitted : citizen submits
+    Submitted --> UnderReview : documents need checking
+    Submitted --> Approved : rules met
+    Submitted --> Refused : rules not met
+    UnderReview --> Approved : caseworker approves
+    UnderReview --> Refused : caseworker refuses
+    Approved --> Paid : payment confirmed
+    Approved --> PaymentFailed : payment rejected
+    PaymentFailed --> Approved : corrected and resubmitted
+    Refused --> Appealed : citizen appeals
+    Appealed --> Approved : appeal upheld
+    Appealed --> Refused : appeal dismissed
+```
+
+An appeal is decided with the rules in force on the **application date**, not today's rules.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Rule versions | Policy team, with effective dates | Boundary dates for each change; old versions stay readable |
+| Decisions and reasons | Decision store (append-only) | Every decision has a rule version and a reason code |
+| Payment file | Batch exporter, format defined by the legacy system | Golden files; one record per approved case |
+| Bank confirmations | Legacy system returns accepted and rejected lines | Rejected line returns the case to a work queue |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant B as Batch exporter
+    participant L as Legacy payments
+    participant R as Reject handler
+    participant C as Caseworker queue
+    B->>L: Payment file with 1000 lines
+    L-->>B: 998 accepted and 2 rejected
+    B->>R: Rejected lines
+    R->>C: Two cases back to a work queue
+    B->>L: Rerun of the same file after a crash
+    L-->>B: Duplicate file id so no second payment
+```
+
+#### Where the tests attach
+
+- **Evaluator:** decision tables for the day before, on and after each rule change; assert the stated reason.
+- **Rule loader:** an application dated in the past uses the old version, even when decided today.
+- **Batch exporter:** run twice, one payment per case; kill it halfway and resume.
+- **Audit:** every state change and every caseworker override has who, when and why.
 
 ## 9. Interview Questions with Model Answers
 
