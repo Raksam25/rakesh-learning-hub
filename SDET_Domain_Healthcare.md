@@ -155,7 +155,7 @@ A hospital orders lab tests in its electronic health record (EHR). The order tra
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Clin["Clinician in the EHR"] --> EHR["EHR application"]
     EHR --> MPI["Patient index (MPI)"]
     EHR --> IE["Interface engine"]
@@ -225,6 +225,78 @@ sequenceDiagram
 - Risk is physical: rank tests by patient harm first, then by likelihood.
 - Units and patient identity are the highest-value test areas.
 - Sandboxes of vendor EHRs rarely behave like production; keep your own simulator and use synthetic data only.
+
+### 8.7 Inside the interface engine
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    In["Inbound listener: MLLP or HTTPS"] --> Parse["HL7 parser and validator"]
+    Parse --> Match["Patient identity check"]
+    Match --> Map["Field mapping and unit rules"]
+    Map --> Route["Router"]
+    Route --> Out["Outbound sender"]
+    Out --> Dest["Lab, EHR or other system"]
+    Parse --> DLQ["Dead-letter queue"]
+    Out --> Retry["Retry with backoff"]
+    Retry --> DLQ
+    Route --> Aud[("Audit log")]
+    Q[("Persistent message queue")] --- Route
+```
+
+#### Lifecycle of a message
+
+```mermaid
+stateDiagram-v2
+    [*] --> Received
+    Received --> Rejected : parse or validation error
+    Received --> Queued : stored durably
+    Queued --> Mapped : fields transformed
+    Mapped --> Sent : delivered to destination
+    Sent --> Acknowledged : ACK received
+    Sent --> Retrying : ACK missing
+    Retrying --> Sent : resend
+    Retrying --> DeadLettered : retries exhausted
+    Acknowledged --> [*]
+    Rejected --> [*]
+```
+
+A message is stored before it is acknowledged to the sender, so a crash cannot lose it.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Orders and results | Source systems (EHR, lab) | Golden messages per type and version |
+| Mapping rules | Interface engine configuration | Table of source field to target field, including units |
+| Patient identifiers | Patient index | Wrong-patient and merged-patient scenarios |
+| Audit trail | Interface engine | Each message and each failure leaves an entry |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant L as Lab system
+    participant I as Interface engine
+    participant E as EHR
+    L->>I: Result ORU 6.8 mmol per L
+    I->>E: Mapped result
+    E-->>I: ACK lost
+    I->>E: Resend same message id
+    E->>E: Duplicate message id ignored
+    L->>I: Corrected result 4.8
+    I->>E: Corrected result replaces the first
+```
+
+#### Where the tests attach
+
+- **Parser:** malformed segments, unexpected encodings, very long fields and unusual characters in names.
+- **Mapper:** every unit and reference-range mapping; a unit change must never pass silently.
+- **Retry and dead letter:** destination down for hours; no message is lost or applied twice.
+- **Ordering:** a corrected result arriving before the original must still end as the current value.
 
 ## 9. Interview Questions with Model Answers
 
