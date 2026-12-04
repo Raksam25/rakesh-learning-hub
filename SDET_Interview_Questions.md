@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-04.*
 > Ordered: Easy → Hard → Hardest. Each group starts with a **Study from** line linking to where the answers are explained.  
-> Covers: Core Java · Python · TypeScript · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
+> Covers: Core Java · Modern Java & JUnit 5/Mockito · Python · TypeScript · Event-Driven (Kafka/GraphQL/gRPC) · Resilience & Migration · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
 
 ---
 
@@ -28,6 +28,7 @@
   - [1.18 Testing Fundamentals — Easy](#118-testing-fundamentals--easy)
   - [1.19 Python — Easy](#119-python--easy)
   - [1.20 TypeScript — Easy](#120-typescript--easy)
+  - [1.21 Modern Java, Test Libraries & Build Tools — Easy](#121-modern-java-test-libraries--build-tools--easy)
 - [🔥 Section 2 — Hard](#-section-2--hard)
   - [2.1 Java Internals — Hard](#21-java-internals--hard)
   - [2.2 Collections Deep Dive — Hard](#22-collections-deep-dive--hard)
@@ -49,6 +50,9 @@
   - [2.18 Mobile & Cloud Grids — Hard](#218-mobile--cloud-grids--hard)
   - [2.19 Python & pytest — Hard](#219-python--pytest--hard)
   - [2.20 TypeScript & Playwright Framework — Hard](#220-typescript--playwright-framework--hard)
+  - [2.21 JUnit 5, Mockito, AssertJ & Build/Logging — Hard](#221-junit-5-mockito-assertj--buildlogging--hard)
+  - [2.22 Event-Driven, GraphQL, gRPC & WebSocket Testing — Hard](#222-event-driven-graphql-grpc--websocket-testing--hard)
+  - [2.23 Resilience, Localization & Data Migration — Hard](#223-resilience-localization--data-migration--hard)
 - [🔴 Section 3 — Hardest](#-section-3--hardest)
   - [3.1 Java Memory Model & JVM Internals — Hardest](#31-java-memory-model--jvm-internals--hardest)
   - [3.2 Advanced Concurrency Design — Hardest](#32-advanced-concurrency-design--hardest)
@@ -69,6 +73,9 @@
   - [3.17 Industry Domain Scenarios — Hardest](#317-industry-domain-scenarios--hardest)
   - [3.18 Python Framework & Platform Design — Hardest](#318-python-framework--platform-design--hardest)
   - [3.19 TypeScript Framework & Platform Design — Hardest](#319-typescript-framework--platform-design--hardest)
+  - [3.20 Selective Execution, Mutation Testing & Flaky-Test Systems — Hardest](#320-selective-execution-mutation-testing--flaky-test-systems--hardest)
+  - [3.21 Planning, Budget, Career Growth, Vendors & Compliance — Hardest](#321-planning-budget-career-growth-vendors--compliance--hardest)
+  - [3.22 Event-Driven, Resilience & Migration Design — Hardest](#322-event-driven-resilience--migration-design--hardest)
 
 ---
 
@@ -390,6 +397,22 @@
 168. What are optional properties (`?`), the `??` operator and optional chaining (`?.`)?
 169. How do you type a page object's `Page` and `Locator` fields in a constructor?
 170. What does `tsc --noEmit` do, and why run it in CI when Playwright already runs TypeScript?
+
+## 1.21 Modern Java, Test Libraries & Build Tools — Easy
+
+> **Study from:** [SDET Java 12 Modern Java for Test Code](SDET_Java_Reference.md#12-modern-java-for-test-code-java-17-and-21) · [SDET Java 13 JUnit 5, Mockito and AssertJ](SDET_Java_Reference.md#13-test-libraries-junit-5-mockito-and-assertj) · [SDET Java 14 Build Tools, Dependencies and Logging](SDET_Java_Reference.md#14-build-tools-dependencies-and-logging)
+
+171. What is a Java record, and when would you use one for test data?
+172. What is a text block, and why is it useful for JSON payloads in tests?
+173. What is a virtual thread, and what kind of test workload does it help?
+174. What are JUnit 5's main differences from JUnit 4 (annotations, extensions, parameterized tests)?
+175. What is the difference between a mock, a stub and a spy in Mockito?
+176. Why do many teams prefer AssertJ over plain `assertEquals`?
+177. What is the difference between Maven's `test` and `verify` phases, and Surefire and Failsafe?
+178. What is a BOM, and why use `dependencyManagement`?
+179. What is SLF4J, and why log through a facade instead of `System.out.println`?
+180. What does `await().atMost(...)` from Awaitility replace, and why is it better?
+
 
 ---
 
@@ -820,6 +843,58 @@
 263. How do you test time-dependent behaviour such as expiry, session timeout and month-end?
 264. Why do visual tests pass locally and fail in CI, and how do you make them stable?
 265. What do `satisfies`, discriminated unions and utility types such as `Partial` and `Pick` give you in test helpers? Give an example for each.
+
+## 2.21 JUnit 5, Mockito, AssertJ & Build/Logging — Hard
+
+> **Study from:** [SDET Java 13 JUnit 5, Mockito and AssertJ](SDET_Java_Reference.md#13-test-libraries-junit-5-mockito-and-assertj) · [SDET Java 14 Build Tools, Dependencies and Logging](SDET_Java_Reference.md#14-build-tools-dependencies-and-logging) · [SDET Java 12 Modern Java for Test Code](SDET_Java_Reference.md#12-modern-java-for-test-code-java-17-and-21)
+
+266. How do you write a JUnit 5 extension that injects a configured API client and attaches evidence when a test fails?
+267. Compare JUnit 5 and TestNG for a framework you are starting today, and say when you would keep TestNG.
+268. How do you run JUnit 5 tests in parallel safely, and how do you protect a shared resource?
+269. Why do strict stubs matter in Mockito, and what does an unused stubbing tell you?
+270. When should you use a fake instead of a mock? Give an example from a payment or order service.
+271. What does `usingRecursiveComparison()` do, and how do soft assertions change a failure report?
+272. Two dependencies need different versions of the same library. How do you diagnose and resolve it, and how do you stop it coming back?
+273. How do you make logs readable when tests run in parallel? Explain MDC and what must happen after each test.
+274. What are sealed types and pattern-matching `switch`, and where do they simplify test result handling?
+275. A test uses virtual threads to call an API 5,000 times and takes the service down. What went wrong, and what limits do you add?
+
+---
+
+## 2.22 Event-Driven, GraphQL, gRPC & WebSocket Testing — Hard
+
+> **Study from:** [Automation 10 Testing Event-Driven and Non-REST Systems](SDET_Automation_Reference.md#10-testing-event-driven-and-non-rest-systems)
+
+276. Why are asynchronous systems harder to test than REST services? Name five properties that change how you write the test.
+277. How do you test a Kafka consumer that updates a database? Name the levels of test you would write.
+278. The same message was processed twice in production. How do you design the consumer and the test to prevent it?
+279. What is a poison message and a dead-letter topic, and how do you test that one bad message does not block a partition?
+280. How do you test that an old consumer still reads messages from a new producer? Name the tools and compatibility modes.
+281. What is the outbox pattern, and what failure does it prevent?
+282. A GraphQL call returns HTTP 200. Why is that not enough, and what else do you assert?
+283. List five GraphQL-specific risks to test (authorization, depth, introspection, N+1, aliases).
+284. What is the contract in gRPC, how do you protect it in CI, and which status codes and deadlines do you assert?
+285. How do you test a WebSocket feed for authentication, reconnection, ordering and back-pressure?
+286. How do you make an asynchronous end-to-end test stable, and how many of them should you have?
+287. How do you test eventual consistency, including the window before the system converges?
+
+---
+
+## 2.23 Resilience, Localization & Data Migration — Hard
+
+> **Study from:** [Non-Functional 8.1 Resilience Testing](SDET_NonFunctional_Testing.md#81-resilience-testing) · [Non-Functional 8.2 Localization and Internationalization](SDET_NonFunctional_Testing.md#82-localization-l10n-and-internationalization-i18n) · [Non-Functional 8.3 Data Migration Testing](SDET_NonFunctional_Testing.md#83-data-migration-testing)
+
+288. What failure behaviours do you test for a service with three downstream dependencies? List timeout, retry, circuit breaker, bulkhead and fallback checks.
+289. How do you inject latency, errors and timeouts into a dependency in a test environment?
+290. Why must retries be idempotent, and how do you test that a retry produced one side effect?
+291. What makes a good chaos experiment? Explain the steady-state hypothesis, blast radius and abort condition.
+292. What are RTO and RPO, and how do you test them?
+293. What is pseudo-localization, and what does it find before translations exist?
+294. Name six defect types found only with other locales and time zones, and how you test each.
+295. How do you validate a large data migration without trusting the migration script?
+296. What does a reconciliation check contain? Give the SQL you would run on source and target.
+297. How do you test a zero-downtime schema change using expand and contract?
+
 
 ---
 
@@ -1287,6 +1362,48 @@
 206. Flake rate is 8%. Describe the classification, quarantine policy, fixes and the lint rules that stop it coming back.
 207. Compare Selenium/Java, Playwright/TypeScript and Cypress for a new programme, and describe how you would migrate three teams from the first to the second.
 208. Write a bounded-concurrency helper and a retry with backoff in TypeScript, and say where you would use them in a test framework.
+
+## 3.20 Selective Execution, Mutation Testing & Flaky-Test Systems — Hardest
+
+> **Study from:** [Framework Design 10.14 Test Impact Analysis](SDET_Framework_Design.md#1014-test-impact-analysis-and-selective-execution) · [Framework Design 10.15 Mutation Testing](SDET_Framework_Design.md#1015-mutation-testing-testing-the-tests) · [Framework Design 10.16 Flaky Test Management](SDET_Framework_Design.md#1016-flaky-test-management-as-a-system)
+
+209. The suite takes 3 hours. Design a pull-request gate under 15 minutes without losing safety.
+210. Compare path mapping, build-graph selection, coverage-based impact analysis and predictive selection. Which risks does each carry?
+211. What does fail-open mean for test selection, and which changes must always trigger a full run?
+212. How do you prove a test selector is safe? Which metrics do you publish?
+213. Coverage is 85% but bugs keep escaping. How does mutation testing help, and why not make a 90% mutation score mandatory?
+214. Where do you run mutation testing so that cost stays manageable, and how do you handle equivalent mutants?
+215. Design a flaky-test management system: detection, triage, quarantine with owner and expiry, fix or delete, prevention and reporting.
+216. A team asks to add automatic retries to hide flakiness. What is your policy, and how do you report a test that passed on retry?
+
+---
+
+## 3.21 Planning, Budget, Career Growth, Vendors & Compliance — Hardest
+
+> **Study from:** [Quality Leadership 10 Planning, Budget, Career Growth, Vendors and Compliance](SDET_Quality_Leadership.md#10-planning-budget-career-growth-vendors-and-compliance)
+
+217. Write three quality OKRs for a quarter. Show why each key result is an outcome and not an activity.
+218. Leadership asks you to justify a 200,000 yearly investment in a test platform. Walk through the cost-of-quality case and the staged rollout.
+219. You must cut the test infrastructure bill by 25% without hurting release safety. What do you look at first, and what do you refuse to cut?
+220. Define a career ladder for SDETs from SDET I to Principal. What separates each level, and how do you keep the IC track separate from management?
+221. A strong engineer asks for promotion to lead but has not mentored anyone. What do you do?
+222. You inherit an outsourced QA vendor that misses defects. What do you measure, what do you change in the contract, and when do you bring the work in house?
+223. An auditor asks you to prove every release was tested and approved. How is the pipeline set up to produce that evidence?
+224. Which regulations affect test practice in payments or health products, and what changes in the framework because of them?
+
+---
+
+## 3.22 Event-Driven, Resilience & Migration Design — Hardest
+
+> **Study from:** [Automation 10 Testing Event-Driven and Non-REST Systems](SDET_Automation_Reference.md#10-testing-event-driven-and-non-rest-systems) · [Non-Functional 8.1 Resilience Testing](SDET_NonFunctional_Testing.md#81-resilience-testing) · [Non-Functional 8.3 Data Migration Testing](SDET_NonFunctional_Testing.md#83-data-migration-testing)
+
+225. Design the test strategy for an order platform built on Kafka and 15 microservices: levels, contracts, environments, schema evolution and end-to-end checks.
+226. A payment event is lost once a month. Describe how you find it, and the tests and monitoring that prevent a repeat.
+227. Design a resilience test programme for a checkout flow: fault catalogue, tools, environments, steady-state metrics, schedule and who acts on the results.
+228. Plan the testing of a migration of 400 million records from a legacy database to a new platform with a 4-hour cut-over window.
+229. Design a regional failover drill: what you test, what you measure against RTO and RPO, and what you do if the drill fails.
+230. Your company moves from REST to GraphQL for its mobile app. What changes in your test strategy, security checks and tooling?
+
 
 ---
 
