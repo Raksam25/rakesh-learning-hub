@@ -12,7 +12,8 @@
 5. [Test data and environments](#5-test-data-and-environments)
 6. [Example: the conservation invariant](#6-example-the-conservation-invariant)
 7. [Example: time-dependent interest with a controllable clock](#7-example-time-dependent-interest-with-a-controllable-clock)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: an instant payment, the core ledger and end-of-day batch](#8-case-study-an-instant-payment-the-core-ledger-and-end-of-day-batch)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -131,7 +132,90 @@ void interestFollowsDayCountConvention(String convention, LocalDate start, Local
 
 Verify the expected values against the product's documented formula; the point is that each convention gets its own test cases, including leap years.
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: an instant payment, the core ledger and end-of-day batch
+
+> A **composite reference architecture** built from common industry patterns, not any one company's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A retail bank lets customers send instant payments from a mobile app. The payment passes fraud and sanctions checks, is posted on the core banking ledger, and is sent to the clearing system. Overnight, an end-of-day (EOD) batch accrues interest, charges fees, rolls the business date and produces statements and a regulatory file. The core is an older system with a message interface; the channels are modern.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Mob["Mobile app"] --> GW["API gateway"]
+    GW --> PS["Payment service"]
+    PS --> Fraud["Fraud and sanctions screening"]
+    PS --> Core["Core banking system"]
+    Core --> GL[("Ledger and accounts")]
+    PS --> Rail["Payment rail adapter"]
+    Rail --> Clr["Clearing system"]
+    Clr -. "status and returns" .-> Rail
+    Core --> EOD["EOD batch scheduler"]
+    EOD --> Stmt["Statements"]
+    EOD --> Reg["Regulatory reporting"]
+    Core --> Recon["Reconciliation with clearing and nostro"]
+    Clr --> Recon
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant M as Mobile app
+    participant P as Payment service
+    participant F as Screening
+    participant C as Core ledger
+    participant R as Clearing rail
+    participant E as EOD batch
+    M->>P: Send 250.00 to account B
+    P->>F: Screen payer and payee
+    F-->>P: Clear
+    P->>C: Reserve and debit payer
+    C-->>P: Posted
+    P->>R: Send pacs.008 message
+    R-->>P: Accepted
+    P-->>M: Success
+    E->>C: Accrue interest and roll business date
+    E->>R: Reconcile settled totals
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Screen | Payment held or cleared | Sanctions list stale; false positives block good payments |
+| Debit | Balance reduced | Double debit on retry; overdraft rule or limit ignored |
+| Send to rail | `Sent` to `Accepted` or `Rejected` | Debit posted but rail rejects; money must be reversed exactly once |
+| EOD | Business date rolls | Transaction posted at 23:59:59 lands on the wrong date; a rerun posts interest twice |
+| Reconcile | Ledger vs clearing vs nostro | Breaks from timing, returns or fees; unexplained differences |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Interest, day-count, rounding, fee rules | Table-driven with fixed dates, including leap years |
+| Contract | ISO 20022 message mapping | Schema validation and golden files for each message type |
+| Component | Payment service handles rail failures | Rail simulator: reject, timeout, late return |
+| Integration | Payment service plus core | Core test region with seeded accounts |
+| E2E | Customer journeys across channel, core and rail | Scarce shared environment; keep it to a small, stable suite |
+| Batch | EOD is correct and rerunnable | Controllable clock; run the batch twice and compare |
+| Production | Books balance | Daily reconciliation and the conservation check below |
+
+### 8.5 A traced end-to-end test
+
+1. Seed accounts A (1000.00) and B (0.00). Record the total of all balances plus the suspense account.
+2. Send 250.00 from A to B; make the rail reject it after the debit.
+3. Assert A is back to 1000.00 exactly once, a reversal entry exists, and the customer sees a failed payment.
+4. Send 250.00 again successfully. Set the clock to 23:59:59 and run EOD twice.
+5. Assert interest is posted once, the business date moved once, and the **sum of all balances is unchanged** apart from interest and fees.
+
+### 8.6 Lessons
+
+- The conservation invariant ("money is neither created nor destroyed") catches most ledger bugs.
+- Make the clock and the business date controllable, or batch tests cannot be written.
+- Scarce core environments push you to test rules at the unit level and keep end-to-end tests few.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. What does test strategy look like for a core banking migration?
 
