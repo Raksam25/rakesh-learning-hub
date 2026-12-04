@@ -151,7 +151,7 @@ A shipping platform lets merchants create labels with several carriers. A parcel
 ### 8.2 Architecture
 
 ```mermaid
-flowchart LR
+flowchart TD
     Mer["Merchant system or portal"] --> Ship["Shipment service"]
     Ship --> Rate["Rate and label service"]
     Rate --> Car["Carrier APIs"]
@@ -223,6 +223,75 @@ sequenceDiagram
 - Order by **event time**, not arrival time, and deduplicate by event id.
 - Time zones and cut-offs create the most delivery-window bugs.
 - A "no event for N hours" monitor finds stuck parcels better than any test.
+
+### 8.7 Inside the tracking projection service
+
+> The service that carries the most risk in this design, opened up one level (C4 level 3). Names are illustrative.
+
+#### Internals
+
+```mermaid
+flowchart TD
+    Ing["Ingestion API and feed adapters"] --> Norm["Normalizer"]
+    Norm --> Dedup["Deduplicator by event id"]
+    Dedup --> ES[("Append-only event store")]
+    ES --> Proj["Projector"]
+    Proj --> View[("Current status and history view")]
+    Proj --> Exc["Exception detector"]
+    Exc --> Notif["Notification publisher"]
+    View --> QApi["Tracking query API"]
+    Watch["No-event watcher"] --> View
+    Watch --> Exc
+```
+
+#### Lifecycle of a shipment
+
+```mermaid
+stateDiagram-v2
+    [*] --> Created
+    Created --> PickedUp : pickup scan
+    PickedUp --> InTransit : hub scan
+    InTransit --> OutForDelivery : last mile scan
+    OutForDelivery --> Delivered : proof of delivery
+    OutForDelivery --> Exception : failed delivery
+    Exception --> OutForDelivery : redelivery planned
+    Exception --> Returned : return to sender
+    Delivered --> [*]
+    Returned --> [*]
+```
+
+The projector computes the status from all events sorted by event time. It never trusts the arrival order.
+
+#### Contracts and data ownership
+
+| Item | Owner or interface | Test |
+|---|---|---|
+| Raw events | Carriers and device apps | Recorded feeds; schema checks per carrier |
+| Event ids | Source system (deduplication key) | Same event twice gives one history entry |
+| Current status | The projection (derived, rebuildable) | Rebuild from the event store equals the live view |
+| Customer notifications | Notification publisher | Exactly one message per real status change |
+
+#### Failure path
+
+```mermaid
+sequenceDiagram
+    participant D as Driver app
+    participant T as Tracking
+    participant N as Notifier
+    D->>T: Delivered at 14:02
+    T->>N: Notify delivered
+    D->>T: Out for delivery at 09:10 arrives late
+    T->>T: Sorted by event time so status stays Delivered
+    D->>T: Delivered at 14:02 resent
+    T->>T: Duplicate event id ignored
+```
+
+#### Where the tests attach
+
+- **Projector:** property test: any permutation and duplication of a valid event set gives the same final view.
+- **Rebuild:** wipe the view, replay the store, compare with the previous view.
+- **Notifier:** a replay of old events must not send old notifications again.
+- **No-event watcher:** a parcel silent for N hours raises one exception, not one per run.
 
 ## 9. Interview Questions with Model Answers
 
