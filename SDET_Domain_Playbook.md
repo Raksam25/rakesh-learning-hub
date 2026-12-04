@@ -1,6 +1,6 @@
 # SDET Domain Playbook
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-04.*
 
 > Lead SDET / Test Architect / Principal Test Engineer interviews often ask "how would you test X in our domain?". The testing skills are the same; the **risks, vocabulary and failure modes** are domain-specific. This page holds the method for approaching any domain, the index of the domain guides (one file each) and the cross-domain comparison. General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -27,7 +27,7 @@ This is a common Principal-level question. A good answer is a **method**, not tr
 
 ## 2. Domain Guides
 
-Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenarios, test strategy, Java examples and model interview answers.
+Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenarios, test strategy, worked examples, a **case study** (a composite reference architecture with Mermaid diagrams, an end-to-end flow, a test map and a traced end-to-end test) and model interview answers.
 
 | Domain | Guide | What it covers |
 |---|---|---|
