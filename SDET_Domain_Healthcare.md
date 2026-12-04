@@ -12,7 +12,8 @@
 5. [Test data and environments](#5-test-data-and-environments)
 6. [Example: lab units and critical values](#6-example-lab-units-and-critical-values)
 7. [Example: access control, break-the-glass and audit](#7-example-access-control-break-the-glass-and-audit)
-8. [Interview Questions with Model Answers](#8-interview-questions-with-model-answers)
+8. [Case study: a lab order from the EHR to a critical result](#8-case-study-a-lab-order-from-the-ehr-to-a-critical-result)
+9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
 
 ---
 
@@ -143,7 +144,89 @@ void restrictedRecordRequiresBreakTheGlassAndIsAudited() {
 }
 ```
 
-## 8. Interview Questions with Model Answers
+## 8. Case study: a lab order from the EHR to a critical result
+
+> A **composite reference architecture** built from common industry patterns, not any one organisation's system. Names and numbers are illustrative.
+
+### 8.1 Context
+
+A hospital orders lab tests in its electronic health record (EHR). The order travels through an interface engine to the laboratory information system (LIS), the lab analyzes the sample, and the result returns to the EHR. A critical result (for example very high potassium) must reach a clinician fast. Every access to the record is audited, and a wrong patient or wrong unit can harm someone.
+
+### 8.2 Architecture
+
+```mermaid
+flowchart LR
+    Clin["Clinician in the EHR"] --> EHR["EHR application"]
+    EHR --> MPI["Patient index (MPI)"]
+    EHR --> IE["Interface engine"]
+    IE -- "HL7 v2 ORM order" --> LIS["Laboratory system"]
+    LIS --> Analyzer["Lab analyzers"]
+    Analyzer --> LIS
+    LIS -- "HL7 v2 ORU result" --> IE
+    IE --> EHR
+    EHR --> Alert["Critical result alerting"]
+    Alert --> Pager["Pager or secure message"]
+    EHR --> Audit[("Audit log")]
+    IE --> FHIR["FHIR API for portal and apps"]
+```
+
+### 8.3 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    participant D as Clinician
+    participant E as EHR
+    participant I as Interface engine
+    participant L as Lab system
+    participant A as Alerting
+    D->>E: Order potassium for patient P
+    E->>I: ORM order message
+    I->>L: Order transformed and routed
+    L-->>I: ACK
+    L->>L: Analyze sample
+    L->>I: ORU result 6.8 mmol per L
+    I->>E: Result with units and reference range
+    E->>A: Value above critical limit
+    A->>D: Alert with acknowledgment required
+    E->>E: Write audit entries
+```
+
+| Step | State change | What can go wrong |
+|---|---|---|
+| Order | Order `Placed` | Wrong patient (duplicate record, merge error); missing allergy or encounter data |
+| Transform | HL7 mapped | Field mapped to the wrong segment; character encoding mangles names |
+| Result | Result `Final` | Units differ (mg/dL vs mmol/L); decimal point lost; a corrected result does not replace the old one |
+| Alert | Alert raised | Critical limit wrong for the age group; alert lost when the pager is down |
+| Access | Audit entry | Break-the-glass access is not logged; staff see records they should not |
+
+### 8.4 Test map
+
+| Layer | What it proves | How |
+|---|---|---|
+| Unit | Unit conversion, reference ranges, critical limits | Table-driven by test code, age and sex |
+| Contract | HL7 and FHIR message structure | Validate against profiles; golden messages |
+| Component | Interface engine mappings and retries | Send valid, malformed and duplicate messages |
+| Integration | EHR, engine and lab simulator | Lab simulator returning normal, critical, corrected and late results |
+| E2E | Order to result to alert for a few journeys | Synthetic patients only; never real PHI |
+| Safety and compliance | Audit, access control, validation evidence | Traceability from requirement to test (regulated validation) |
+| Production | Messages are flowing | Interface queue depth and result latency alerts |
+
+### 8.5 A traced end-to-end test
+
+1. Create a synthetic patient with two similar names in the patient index (a near-duplicate).
+2. Order potassium for the intended patient. Assert the order reaches the lab with the right patient identifiers.
+3. Have the lab simulator return 6.8 mmol/L, then a **corrected** result 4.8 a minute later.
+4. Assert the EHR shows the corrected value as current and keeps the first as superseded.
+5. Assert the 6.8 result raised a critical alert that required acknowledgment, and the alert went to the right clinician.
+6. Assert audit entries exist for each view, including one break-the-glass access with its reason.
+
+### 8.6 Lessons
+
+- Risk is physical: rank tests by patient harm first, then by likelihood.
+- Units and patient identity are the highest-value test areas.
+- Sandboxes of vendor EHRs rarely behave like production; keep your own simulator and use synthetic data only.
+
+## 9. Interview Questions with Model Answers
 
 ### Q1. How would you test a patient-matching (MPI) feature?
 
