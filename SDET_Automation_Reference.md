@@ -356,17 +356,6 @@ Sources can be Excel (Apache POI), CSV, JSON (Jackson/Gson) or a database. Keep 
 
 Search → add to cart → fill form → pick a date in a calendar widget → confirm. The design points are: POM per page with fluent navigation; explicit waits on each transition; a calendar helper that navigates months until the target is visible and then clicks the day cell; login that may sit inside an iframe or a new window (switch, act, switch back); a slider through `Actions`; screenshot on failure; and `ThreadLocal` driver for parallel runs.
 
-### 1.13 Question Index
-
-| Interview section | Covered in |
-|---|---|
-| Easy 1.10: components, 3 vs 4, locators, XPath, `get`/`navigate`, `close`/`quit`, alerts, `findElement(s)` | 1.1 to 1.3, 1.5 |
-| Hard 2.8: waits, dynamic elements, dropdowns, mouse actions, windows, tables, AJAX, screenshots, upload/download, JS, scroll | 1.3 to 1.5 |
-| Hard scenarios: changing ids, AJAX tables, drag and drop, file handling, tabs, alerts, suggestion box, retry | 1.3 to 1.5, 1.7 |
-| Medium coding: explicit wait, iframe, windows, POM with constructor injection, `@DataProvider` | 1.4, 1.5, 1.9 |
-| Hardest 3.6 and design: POM framework, POM vs Page Factory, parallel Grid, self-healing, CI/CD, dynamic locators, FluentWait table, shadow DOM, stale element, flaky tests, scale to 1000, what not to automate | 1.6 to 1.11 |
-| Hardest scenarios: checkout, responsive, slider | 1.2, 1.5, 1.12 |
-
 ---
 
 ---
@@ -798,20 +787,6 @@ Isolation rules: no shared mutable state between tests; unique data per test (an
 
 **Deciding not to migrate.** If there is no measured pain (flake rate low, run time acceptable), the Selenium suite is stable and maintained, the browsers you must cover are not supported, or the migration cost exceeds the payback from the business-case model in [Quality Leadership 8.3](SDET_Quality_Leadership.md#83-making-the-business-case), do not migrate. Write down the decision and the trigger that would reopen it, and spend the time fixing the existing suite.
 
-### 2.18 Question Index
-
-| Interview question | Covered in |
-|---|---|
-| Cypress vs Selenium JS execution | 2.2 |
-| Integrating an LLM with Selenium / Playwright | 2.12 (and the Selenium self-healing pattern in [1.8](#18-self-healing-locators)) |
-| Moving a Selenium suite to Playwright; migration plan; custom utilities; parity; when not to | 2.11, 2.17 |
-| Parallelism, workers vs projects vs sharding; CI-only flaky tests; why not raise timeouts | 2.10, 2.16 |
-| Waits, frames, windows, shadow DOM, downloads, dialogs, uploads | 2.4, 2.5, 2.15 |
-| Browser vs context vs page; which locator; running subsets; codegen | 2.13 |
-| `storageState`, fixtures vs `beforeEach`, authenticated API client | 2.6, 2.9, 2.14 |
-| Mocking with `page.route`, UI plus API tests | 2.8, 2.15 |
-| Shared Playwright foundation for many teams | 2.17 |
-
 ---|---|
 | Cypress vs Selenium JS execution | 2.2 |
 | Integrating an LLM with Selenium / Playwright | 2.12 (and the Selenium self-healing pattern in [1.8](#18-self-healing-locators)) |
@@ -1136,7 +1111,7 @@ A common result is a **hybrid**: containerized browsers and emulators for the bu
 
 **Choosing the browser, OS and device matrix.** Start from **your analytics** (the combinations that cover roughly 90 to 95 percent of users) and from contract or regulatory requirements. Add **risk** (payment and login flows on more combinations) and your **support policy** (for example the current and previous two OS versions). Group into tiers: **Tier 1** gets the full regression, **Tier 2** a smoke run, **Tier 3** is best effort and covered by user reports. For mobile include screen-size classes, a low-end device, the main manufacturers, and at least one oldest-supported OS. Review the matrix every quarter, and run the full matrix nightly or per release, not on every commit.
 
-### 3.10 Model Answers: Mobile and Cloud Grids
+### 3.10 Answers: Mobile and Cloud Grids
 
 These answer the Mobile & Cloud Grids group in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) ([2.18](SDET_Interview_Questions.md#218-mobile--cloud-grids--hard), questions 234 to 241), plus questions 16 and 106 on extending a framework to mobile.
 
@@ -1174,20 +1149,6 @@ public final class Screens {
 **241. How do you handle permissions pop-ups, biometric prompts or push notifications in a mobile test?** Avoid the pop-up when it is not the thing under test: **pre-grant permissions** (`autoGrantPermissions`, `adb shell pm grant`, `simctl privacy grant`). When the dialog's behaviour is what you test, interact with it through its accessibility locator or `switchTo().alert()` on iOS. **Biometrics** can be simulated on emulators and simulators; on real devices they usually cannot be automated, so use a test build or flag that mocks the prompt, or a cloud provider feature, and cover the real prompt with a small manual check. **Push notifications:** trigger them from the backend sandbox, open the notification shade (Android) or the system app (iOS), and tap, or open the notification's deep link directly; test payload handling and routing separately from the delivery, since delivery to real devices is outside your control. Details in [3.8](#38-appium-in-depth).
 
 **16 and 106. How would you extend your framework to support mobile tests, and design a hybrid framework for UI, API, DB and mobile?** Layer it so nothing above the driver cares about the platform: scenarios written as behaviours, screen and page objects behind interfaces with web and mobile implementations, a driver factory selected by configuration, shared API and database layers for set-up and verification, one reporting format, and per-platform configuration with CI secrets. Create state through the API, drive the UI, and verify through the API and the database. See [3.7](#37-extending-the-framework-to-mobile-api-and-db).
-
-### 3.11 Question Index
-
-| Interview question | Covered in |
-|---|---|
-| Parallel execution with TestNG and Selenium Grid (ThreadLocal, `testng.xml` thread-count, `DriverManager` lifecycle) | 3.2, 3.3 |
-| Scale UI tests to 1000 (Grid/Docker, parallel TestNG, headless, CI matrix) | 3.1 to 3.5, [7.5](#75-parallel-execution-and-scaling) |
-| Cross-browser launch with a Factory and an Enum | 3.3, 3.5 |
-| Cloud providers, cross-browser and OS matrix | 3.4, 3.5 |
-| Extend the framework to mobile; hybrid framework for UI, API, DB and mobile | 3.6, 3.7 |
-| Selenium Grid 4 architecture; session leaks and timeouts (Hard 2.18, questions 234 and 240) | 3.2, 3.9, 3.10 |
-| Self-hosted grid vs cloud provider; browser, OS and device matrix (questions 235 and 237) | 3.4, 3.5, 3.9, 3.10 |
-| Appium locators, permissions, biometrics, push, real device vs emulator (questions 236, 239, 241) | 3.6, 3.8, 3.9, 3.10 |
-| Same page objects for web and mobile (question 238) | 3.7, 3.10 |
 
 ---
 
@@ -1459,16 +1420,6 @@ verify(2, getRequestedFor(urlEqualTo("/inventory/42")));
 
 **Multiple environments** without code changes: one properties/YAML file per environment, selected by a system property, with secrets injected by the CI system.
 
-### 4.11 Question Index
-
-| Interview section | Covered in |
-|---|---|
-| Easy 1.9: API, REST, SOAP vs REST, methods, status codes, params, headers, PUT vs PATCH, REST Assured basics | 4.1, 4.2 |
-| Hard 2.7: response time, schema, dynamic endpoints, nested JSON, XML, cookies, chaining, logging, data-driven, query params, Basic and OAuth2 | 4.2 to 4.6 |
-| Hard scenarios: DB validation, 404 and retry, transaction consistency, flaky APIs, token refresh, nested price check, filtered response, CSV, 500s, null fields | 4.2, 4.3, 4.5 to 4.7 |
-| Hardest 3.5: reusable framework, environments, flaky APIs, thread-safe tokens, API + JDBC, CI/CD, client layer, rate limits, parallel safety, WireMock, pagination | 4.3, 4.7 to 4.10 |
-| Hardest scenarios: multi-step flow, concurrent updates, email validation, retry with backoff, bulk CSV, audit validation | 4.6, 4.7, 4.9 |
-
 ---
 
 ## 5. SQL and Database Testing
@@ -1690,16 +1641,6 @@ LIMIT 1;
 ```
 
 Assert that the prompt matches what the UI sent, the response is stored, and the timestamp is recent. Also check that a feedback action (thumbs-up) is stored against the right conversation.
-
-### 5.10 Question Index
-
-| Interview section | Covered in |
-|---|---|
-| Easy 1.8: database, DBMS vs RDBMS, keys, normalization, ACID, `DELETE`/`TRUNCATE`/`DROP`, index, schema | 5.1, 5.3, 5.4 |
-| Hard 2.5: `WHERE` vs `HAVING`, joins, `GROUP BY`, second highest, duplicates, `COUNT`, `NULL`, subqueries, `UNION`, indexes, plans, `SELECT *`, deadlock | 5.2 to 5.4 |
-| Hard 2.6: why validate the DB, setup and cleanup, transactions, stored procedures, ETL, integrity, rollback, microservices | 5.5 to 5.7 |
-| Hardest 3.4: validation layer, environment independence, credentials, flakiness, mocking, eventual consistency, migration, audit, replicas, load | 5.6 to 5.8 |
-| Hard 2.13 coding questions on the database (cross-layer mismatch, duplicate test rows, JDBC stored procedure) | 5.5, 5.7 |
 
 ---
 
@@ -1945,15 +1886,6 @@ Set up state through the API (quick and stable), drive only the **behaviour unde
 
 - **Other languages:** Cucumber-js, Behave (Python), SpecFlow/Reqnroll (.NET). For Playwright there are `playwright-bdd` and Cucumber-js integrations, with the same Gherkin, and the Playwright `page` supplied by a world or fixture.
 - **AI and BDD:** an LLM can draft Gherkin from a user story or acceptance criteria and suggest edge cases, and can propose step implementations. Treat the output as a draft: a person must review that the scenarios describe the **intended** behaviour, since a model will happily write plausible but wrong examples. See the AI section.
-
-### 6.11 Question Index
-
-| Interview section | Covered in |
-|---|---|
-| Easy 1.13: BDD vs TDD, advantages, Gherkin and Given-When-Then, Cucumber with Selenium and REST Assured | 6.1 to 6.3 |
-| Hard 2.11: Scenario Outline and Examples, reusing steps, hooks, tags, dynamic data, reports, BDD plus data-driven, securing data | 6.2 to 6.7 |
-| Hardest 3.9: hybrid BDD and data-driven, Excel and JSON data, parallel safety, logging and reporting, project organisation, environments, CI/CD, debugging data sets, enterprise design | 6.5 to 6.8 |
-| Scenarios: checkout across API, UI and DB; login with roles; AI plus BDD | 6.9, 6.10 |
 
 ---
 
@@ -2277,7 +2209,7 @@ Other ways to isolate, from cheapest to most thorough:
 - Pin image tags, cache pulled images on the agent, and watch memory when many test classes start containers in parallel.
 - A real service in a container proves behaviour an in-memory stand-in (H2) can hide: SQL dialect, locking, JSON columns and extensions.
 
-### 7.13 Model Answers: CI/CD, Docker and Testcontainers
+### 7.13 Answers: CI/CD, Docker and Testcontainers
 
 These answer the CI/CD & Docker groups in [SDET_Interview_Questions.md](SDET_Interview_Questions.md): Easy [1.17](SDET_Interview_Questions.md#117-cicd--docker--easy) (questions 135 to 142) and Hard [2.15](SDET_Interview_Questions.md#215-cicd-docker--testcontainers--hard) (questions 198 to 209).
 
@@ -2341,21 +2273,6 @@ To confirm, run the same image with the same CPU and memory limits, record timin
 **208. A pipeline is red on `main` and the team keeps merging anyway. What changes do you make?** It is a process and trust problem as much as a technical one. (1) **Stop the line:** a red `main` is the first priority; whoever's change broke it fixes or reverts within an agreed time (for example 30 minutes), with a rotating "build captain". (2) **Prevent it at the source:** required checks on pull requests, a merge queue that tests the merge result, and branch protection that blocks merging into a red `main`. (3) **Find the reason it is ignored:** if it is red from flaky tests, quarantine them so a red build means something; if the pipeline is too slow, shrink the PR stage. (4) **Make it visible:** a dashboard, chat alert, and time-to-green as a team metric. (5) **Agree a working agreement** with the team and its manager, and review it after a month.
 
 **209. How do you make a pipeline fail when coverage drops, without punishing a team for adding legitimate untested glue code?** Gate on **coverage of the changed lines** (for example 80 percent, using JaCoCo with diff-cover or a patch-coverage tool) and not on the total. Use a **ratchet** (the total may not fall below the current baseline minus a small tolerance) rather than a fixed global number. Exclude generated code and configuration explicitly in the build file so the exclusions are reviewed. Allow a **labelled override** with a named approver and a short reason for genuine exceptions. Add mutation testing on critical modules, since coverage alone only shows what ran, not what was checked. Review exceptions every month.
-
-### 7.14 Question Index
-
-| Interview question | Covered in |
-|---|---|
-| How does the framework integrate with Jenkins/GitHub Actions; parallel jobs; publishing results | 7.1, 7.3 to 7.5, 7.7 |
-| Selenium in CI/CD (Docker, headless, Allure, failure gates) | 7.2, 7.4, 7.7 |
-| API tests in CI/CD (parallel jobs, environment selection, reporting) | 7.3 to 7.7, 7.8 |
-| JMeter in CI/CD and combining functional and performance in one pipeline | 7.8, [8.6](#86-jmeter-in-cicd-and-with-functional-tests) |
-| Hybrid BDD + REST Assured + Selenium CI/CD | 7.8, [6.8](#68-project-structure-for-a-large-suite) |
-| Scale UI tests to 1000; headless file downloads | 7.2, 7.5 |
-| LLMs in CI/CD | 7.10 |
-| CI/CD and Docker basics (Easy 1.17, questions 135 to 142) | 7.1 to 7.4, 7.6, 7.7, 7.11, 7.13 |
-| Pipeline design, sharding, caching, secrets, flaky quarantine, gates (Hard 2.15, questions 198 to 209) | 7.3 to 7.7, 7.13 |
-| Docker for tests; Testcontainers (Hard 2.15, questions 200 to 202, 206) | 7.11, 7.12, 7.13 |
 
 ---
 
@@ -2515,14 +2432,6 @@ jmeter -n -t plan.jmx -l results.jtl -Jusers=200 -Jramp=120 -Jhost=qa.example.co
 
 - **Gatling** (Scala/Java DSL) and **k6** (JavaScript) define load as code, which suits version control and CI. **Locust** (Python) does the same. JMeter's strengths are its protocol coverage, GUI and plugin ecosystem; its weakness is XML `.jmx` files that are hard to review in a diff.
 - Key metrics to track on any tool: response time percentiles, throughput, error rate, and concurrent users; plus server resources.
-
-### 8.9 Question Index
-
-| Interview section | Covered in |
-|---|---|
-| Easy 1.12: performance testing and its types, JMeter, components, Thread Group, multiple users, throughput vs response time vs latency, samplers, config elements, listeners | 8.1 to 8.3 |
-| Hard 2.10: dynamic parameters and correlation, CSV Data Set, 100 concurrent users, monitoring, assertions, think time, CSRF, chaining, HTTP Request Defaults, Constant Throughput vs Gaussian Random timers | 8.3, 8.5, 8.7 |
-| Hardest 3.8: scalable design, CI/CD, log analysis and percentiles, spike vs ramp-up, distributed testing, functional plus performance, parameterised chains, DB validation under load, SLA reporting, environments | 8.3 to 8.6 |
 
 ---
 
@@ -2705,16 +2614,6 @@ The system answers order and policy questions through `POST /chat` and a web cha
 
 Run the golden dataset for steps 2 to 6 across many prompts and gate on the **pass rate**, not on a single reply.
 
-### 9.14 Question Index
-
-| Interview section | Covered in |
-|---|---|
-| Easy 1.14: what an LLM is, prompts, zero-shot vs few-shot, hallucinations, limitations | 9.1 |
-| Hard 2.12: test generation from API specs, writing scripts, test data, log and root-cause analysis, defect prediction, CI/CD, API payloads, coverage | 9.2, 9.3, [7.10](#710-llms-in-cicd) |
-| Hardest 3.7: framework design, integrating with Selenium/Playwright/REST Assured, quality gate, preventing hallucinations, manual-to-automation, exploratory testing, tracking effectiveness, AI + BDD, self-healing, security and privacy | 9.3 to 9.6 |
-| Hardest 3.7: no fixed expected output, hallucination detection, scaling AI testing, LLM-as-a-judge | 9.7 to 9.12 |
-| Scenario D: AI chatbot across API, UI, DB and evaluation | 9.13 |
-
 ---
 
 ## 10. Testing Event-Driven and Non-REST Systems
@@ -2825,7 +2724,7 @@ Check: connection, **authentication on connect** (an unauthenticated socket is r
 | WebSocket / SSE | Connection tests with polling assertions | Reconnect and back-pressure |
 | Batch / file feed | Golden-file comparison and reconciliation counts | Partial failures and reruns |
 
-### 10.7 Interview Questions with Model Answers
+### 10.7 Interview Questions with Answers
 
 **How do you test a Kafka consumer that updates a database?**
 Unit-test the handler without a broker. Then run a component test with a Testcontainers broker and a real or containerised database: publish a message, poll for the database change with a timeout, and assert idempotency by sending a duplicate. Add a poison-message case that must reach the dead-letter topic. Add a schema-compatibility check in CI so the producer team cannot break the consumer.

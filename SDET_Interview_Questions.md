@@ -338,7 +338,7 @@
 
 ## 1.17 CI/CD & Docker — Easy
 
-> **Study from:** [Automation 7.1 What a Test Pipeline Does](SDET_Automation_Reference.md#71-what-a-test-pipeline-does) · [Automation 7.2 Running UI Tests in CI](SDET_Automation_Reference.md#72-running-ui-tests-in-ci) · [Automation 7.3 GitHub Actions](SDET_Automation_Reference.md#73-github-actions) · [Automation 7.11 Docker for Test Automation](SDET_Automation_Reference.md#711-docker-for-test-automation) · [Automation 7.13 Model Answers: CI/CD, Docker and Testcontainers](SDET_Automation_Reference.md#713-model-answers-cicd-docker-and-testcontainers)
+> **Study from:** [Automation 7.1 What a Test Pipeline Does](SDET_Automation_Reference.md#71-what-a-test-pipeline-does) · [Automation 7.2 Running UI Tests in CI](SDET_Automation_Reference.md#72-running-ui-tests-in-ci) · [Automation 7.3 GitHub Actions](SDET_Automation_Reference.md#73-github-actions) · [Automation 7.11 Docker for Test Automation](SDET_Automation_Reference.md#711-docker-for-test-automation) · [Automation 7.13 Answers: CI/CD, Docker and Testcontainers](SDET_Automation_Reference.md#713-answers-cicd-docker-and-testcontainers)
 
 135. What is CI/CD, and where do automated tests fit in the pipeline?
 136. What is the difference between continuous delivery and continuous deployment?
@@ -439,7 +439,7 @@
 
 ## 2.2 Collections Deep Dive — Hard
 
-> **Study from:** [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Java Reference 7.2 Collections Time Complexity](Java_Complete_Reference.md#72-collections-time-complexity)
+> **Study from:** [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Java Reference 5.2 Collections Time Complexity](Java_Complete_Reference.md#52-collections-time-complexity)
 
 10. How does HashMap work internally? (hashing, bucket, linked list → tree conversion, resize)
 11. Why does HashMap allow one null key?
@@ -738,7 +738,7 @@
 
 ## 2.15 CI/CD, Docker & Testcontainers — Hard
 
-> **Study from:** [Automation 7.4 Jenkins](SDET_Automation_Reference.md#74-jenkins) · [Automation 7.5 Parallel Execution and Scaling](SDET_Automation_Reference.md#75-parallel-execution-and-scaling) · [Automation 7.6 Environments, Configuration and Secrets](SDET_Automation_Reference.md#76-environments-configuration-and-secrets) · [Automation 7.7 Reporting, Gates and Flaky Tests](SDET_Automation_Reference.md#77-reporting-gates-and-flaky-tests) · [Automation 7.11 Docker for Test Automation](SDET_Automation_Reference.md#711-docker-for-test-automation) · [Automation 7.12 Testcontainers](SDET_Automation_Reference.md#712-testcontainers) · [Automation 7.13 Model Answers: CI/CD, Docker and Testcontainers](SDET_Automation_Reference.md#713-model-answers-cicd-docker-and-testcontainers) · [Framework Design 3 Containerized Testing with Testcontainers](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)
+> **Study from:** [Automation 7.4 Jenkins](SDET_Automation_Reference.md#74-jenkins) · [Automation 7.5 Parallel Execution and Scaling](SDET_Automation_Reference.md#75-parallel-execution-and-scaling) · [Automation 7.6 Environments, Configuration and Secrets](SDET_Automation_Reference.md#76-environments-configuration-and-secrets) · [Automation 7.7 Reporting, Gates and Flaky Tests](SDET_Automation_Reference.md#77-reporting-gates-and-flaky-tests) · [Automation 7.11 Docker for Test Automation](SDET_Automation_Reference.md#711-docker-for-test-automation) · [Automation 7.12 Testcontainers](SDET_Automation_Reference.md#712-testcontainers) · [Automation 7.13 Answers: CI/CD, Docker and Testcontainers](SDET_Automation_Reference.md#713-answers-cicd-docker-and-testcontainers) · [Framework Design 3 Containerized Testing with Testcontainers](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)
 
 198. Design a pipeline for a UI and API test suite: which stages run on every pull request and which run nightly?
 199. How do you shard a 4-hour suite across 10 CI agents while keeping the result report in one place?
@@ -795,7 +795,7 @@
 
 ## 2.18 Mobile & Cloud Grids — Hard
 
-> **Study from:** [Automation 3.2 Selenium Grid 4](SDET_Automation_Reference.md#32-selenium-grid-4) · [Automation 3.4 Cloud Providers](SDET_Automation_Reference.md#34-cloud-providers) · [Automation 3.5 Cross-Browser Strategy](SDET_Automation_Reference.md#35-cross-browser-strategy) · [Automation 3.6 Mobile Testing with Appium](SDET_Automation_Reference.md#36-mobile-testing-with-appium) · [Automation 3.8 Appium in Depth](SDET_Automation_Reference.md#38-appium-in-depth) · [Automation 3.9 Operating Grids and Device Farms](SDET_Automation_Reference.md#39-operating-grids-and-device-farms) · [Automation 3.10 Model Answers: Mobile and Cloud Grids](SDET_Automation_Reference.md#310-model-answers-mobile-and-cloud-grids)
+> **Study from:** [Automation 3.2 Selenium Grid 4](SDET_Automation_Reference.md#32-selenium-grid-4) · [Automation 3.4 Cloud Providers](SDET_Automation_Reference.md#34-cloud-providers) · [Automation 3.5 Cross-Browser Strategy](SDET_Automation_Reference.md#35-cross-browser-strategy) · [Automation 3.6 Mobile Testing with Appium](SDET_Automation_Reference.md#36-mobile-testing-with-appium) · [Automation 3.8 Appium in Depth](SDET_Automation_Reference.md#38-appium-in-depth) · [Automation 3.9 Operating Grids and Device Farms](SDET_Automation_Reference.md#39-operating-grids-and-device-farms) · [Automation 3.10 Answers: Mobile and Cloud Grids](SDET_Automation_Reference.md#310-answers-mobile-and-cloud-grids)
 
 234. What is the architecture of Selenium Grid 4 (router, distributor, session map, nodes)?
 235. How do you choose between a self-hosted grid and a cloud provider such as BrowserStack or Sauce Labs?
@@ -810,7 +810,7 @@
 
 ## 2.19 Python & pytest — Hard
 
-> **Study from:** [Python 4 Classes, Dataclasses and Protocols](Python_Reference.md#4-classes-dataclasses-and-protocols) · [Python 5 Type Hints, mypy and pydantic](Python_Reference.md#5-type-hints-mypy-and-pydantic) · [Python 7 Concurrency](Python_Reference.md#7-concurrency-gil-threads-asyncio-processes) · [Python 9 pytest Internals](Python_Reference.md#9-pytest-internals-hooks-plugins-and-fixtures) · [Python 10 Reliability Toolkit](Python_Reference.md#10-reliability-toolkit-retry-polling-time-and-logging) · [Python and TypeScript Examples 11 Model Answers](SDET_Python_Reference.md#11-interview-questions-with-model-answers)
+> **Study from:** [Python 4 Classes, Dataclasses and Protocols](Python_Reference.md#4-classes-dataclasses-and-protocols) · [Python 5 Type Hints, mypy and pydantic](Python_Reference.md#5-type-hints-mypy-and-pydantic) · [Python 7 Concurrency](Python_Reference.md#7-concurrency-gil-threads-asyncio-processes) · [Python 9 pytest Internals](Python_Reference.md#9-pytest-internals-hooks-plugins-and-fixtures) · [Python 10 Reliability Toolkit](Python_Reference.md#10-reliability-toolkit-retry-polling-time-and-logging) · [Python and TypeScript Examples 11 Answers](SDET_Python_Reference.md#11-interview-questions-with-answers)
 
 242. What does the GIL mean for test automation, and when do you choose threads, `asyncio` or processes?
 243. Two pytest tests pass alone and fail together. What are the likely causes in Python code, and how do you find them?
@@ -829,7 +829,7 @@
 
 ## 2.20 TypeScript & Playwright Framework — Hard
 
-> **Study from:** [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 6 API Contracts](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data) · [TypeScript 9 Visual, Accessibility and Time Control](TypeScript_Reference.md#9-visual-accessibility-and-time-control) · [Python and TypeScript Examples 11 Model Answers](SDET_Python_Reference.md#11-interview-questions-with-model-answers)
+> **Study from:** [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 6 API Contracts](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data) · [TypeScript 9 Visual, Accessibility and Time Control](TypeScript_Reference.md#9-visual-accessibility-and-time-control) · [Python and TypeScript Examples 11 Answers](SDET_Python_Reference.md#11-interview-questions-with-answers)
 
 254. When do you use a Playwright fixture instead of `beforeEach`? What are test-scoped and worker-scoped fixtures?
 255. What is the difference between `workers`, `projects` and `--shard`, and how do they combine?
@@ -1183,7 +1183,7 @@
 
 ## 3.11 SDET Lead — Coding Challenges (Hardest)
 
-> **Study from:** [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Leadership 9 Model Answers to Leadership Questions](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing)
+> **Study from:** [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Leadership 9 Answers to Leadership Questions](SDET_Quality_Leadership.md#9-answers-to-leadership-questions) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing)
 
 ---
 
@@ -1222,7 +1222,7 @@
 
 ### Leadership / System Design (Lead SDET Level)
 
-> Answers to 127 and 128, plus more leadership and design prompts: [SDET_Quality_Leadership.md section 9](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions).
+> Answers to 127 and 128, plus more leadership and design prompts: [SDET_Quality_Leadership.md section 9](SDET_Quality_Leadership.md#9-answers-to-leadership-questions).
 
 127. A junior wrote 500 copy-paste test methods — how do you refactor them into a maintainable, DRY, data-driven suite without breaking existing coverage?
 128. Define a PR gate strategy for a team of 8 — what checks run on every PR, what is the maximum acceptable CI time, and how do you enforce it (TestNG groups, Maven profiles, flaky test quarantine)?
@@ -1280,7 +1280,7 @@
 
 ## 3.15 Quality Metrics, Leadership & Organization — Hardest
 
-> **Study from:** [Leadership 1 Role Scope: Lead, Architect, Principal](SDET_Quality_Leadership.md#1-role-scope-lead-architect-principal) · [Leadership 2 Quality Metrics](SDET_Quality_Leadership.md#2-quality-metrics) · [Leadership 3 Tool Selection and Build vs Buy](SDET_Quality_Leadership.md#3-tool-selection-and-build-vs-buy) · [Leadership 4 Automation Maturity and Roadmap](SDET_Quality_Leadership.md#4-automation-maturity-and-roadmap) · [Leadership 5 Organization Models](SDET_Quality_Leadership.md#5-organization-models) · [Leadership 6 Leading People](SDET_Quality_Leadership.md#6-leading-people) · [Leadership 7 Stakeholders and Release Readiness](SDET_Quality_Leadership.md#7-stakeholders-and-release-readiness) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case) · [Leadership 9 Model Answers to Leadership Questions](SDET_Quality_Leadership.md#9-model-answers-to-leadership-questions)
+> **Study from:** [Leadership 1 Role Scope: Lead, Architect, Principal](SDET_Quality_Leadership.md#1-role-scope-lead-architect-principal) · [Leadership 2 Quality Metrics](SDET_Quality_Leadership.md#2-quality-metrics) · [Leadership 3 Tool Selection and Build vs Buy](SDET_Quality_Leadership.md#3-tool-selection-and-build-vs-buy) · [Leadership 4 Automation Maturity and Roadmap](SDET_Quality_Leadership.md#4-automation-maturity-and-roadmap) · [Leadership 5 Organization Models](SDET_Quality_Leadership.md#5-organization-models) · [Leadership 6 Leading People](SDET_Quality_Leadership.md#6-leading-people) · [Leadership 7 Stakeholders and Release Readiness](SDET_Quality_Leadership.md#7-stakeholders-and-release-readiness) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case) · [Leadership 9 Answers to Leadership Questions](SDET_Quality_Leadership.md#9-answers-to-leadership-questions)
 
 157. Which five metrics would you put on a quality dashboard, and which popular ones would you refuse to report?
 158. Test coverage is 85% but production incidents are rising. How do you investigate?

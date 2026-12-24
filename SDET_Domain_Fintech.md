@@ -13,7 +13,7 @@
 6. [Example: money correctness](#6-example-money-correctness)
 7. [Example: idempotency and webhook tests](#7-example-idempotency-and-webhook-tests)
 8. [Case study: card payments through a PSP, with webhooks and a ledger](#8-case-study-card-payments-through-a-psp-with-webhooks-and-a-ledger)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -314,7 +314,7 @@ sequenceDiagram
 - **State machine:** every `(from, to)` pair, including disputes.
 - **Outbox:** crash after the DB write and before publish; the event must still go out exactly once.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How do you make sure a customer is never charged twice?
 

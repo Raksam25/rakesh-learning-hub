@@ -13,7 +13,7 @@
 6. [Example: tenant isolation sweep](#6-example-tenant-isolation-sweep)
 7. [Example: plan and entitlement matrix](#7-example-plan-and-entitlement-matrix)
 8. [Case study: a multi-tenant SaaS from signup to invoice](#8-case-study-a-multi-tenant-saas-from-signup-to-invoice)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -318,7 +318,7 @@ sequenceDiagram
 - **Deduplicator and aggregator:** repeated and reordered events; totals equal the raw count.
 - **Period closer:** events just before and after the close; the late-event rule is applied once.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How do you test multi-tenant isolation in a SaaS product?
 

@@ -14,7 +14,7 @@
 7. [SLOs, Error Budgets and Alerting](#7-slos-error-budgets-and-alerting)
 8. [Debugging with Telemetry](#8-debugging-with-telemetry)
 9. [Domain Examples: What to Watch](#9-domain-examples-what-to-watch)
-10. [Interview Questions with Model Answers](#10-interview-questions-with-model-answers)
+10. [Interview Questions with Answers](#10-interview-questions-with-answers)
 
 ---
 
@@ -398,7 +398,7 @@ Patterns visible in traces:
 
 ---
 
-## 10. Interview Questions with Model Answers
+## 10. Interview Questions with Answers
 
 ### 10.1 What is the difference between monitoring and observability?
 **Answer:** Monitoring watches for failures you predicted: a dashboard and an alert per known problem. Observability is being able to ask new questions of a running system from the telemetry it emits (logs, metrics, traces), without deploying new code. In distributed systems most incidents are new, so I need both: monitoring and SLO alerts to detect, and rich, correlated telemetry to explain.

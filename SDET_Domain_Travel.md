@@ -13,7 +13,7 @@
 6. [Example: a booking state machine test](#6-example-a-booking-state-machine-test)
 7. [Example: idempotent booking on retry](#7-example-idempotent-booking-on-retry)
 8. [Case study: flight booking through a GDS and an NDC supplier](#8-case-study-flight-booking-through-a-gds-and-an-ndc-supplier)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -316,7 +316,7 @@ sequenceDiagram
 - **Supplier adapter:** contract tests and failure injection (timeout, double response, price change).
 - **Outbox:** assert one event per state change, even when the process crashes between the DB write and the publish.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test a booking flow that depends on several unreliable suppliers?
 

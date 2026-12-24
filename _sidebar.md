@@ -2,6 +2,8 @@
 
 - **Java**
   - [Java — Complete Reference](Java_Complete_Reference.md)
+  - [Java Design Patterns](Java_Design_Patterns.md)
+  - [Spring Boot Reference](Spring_Boot_Reference.md)
   - [Java / DSA Practice Questions](Java_DSA_Practice_Questions.md)
   - [Java Concept Questions](Java_Concept_Questions.md)
 

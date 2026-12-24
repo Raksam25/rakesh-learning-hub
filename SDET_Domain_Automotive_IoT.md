@@ -13,7 +13,7 @@
 6. [Example: power loss at every step of a firmware update](#6-example-power-loss-at-every-step-of-a-firmware-update)
 7. [Example: duplicate and out-of-order telemetry](#7-example-duplicate-and-out-of-order-telemetry)
 8. [Case study: an over-the-air update campaign for a vehicle fleet](#8-case-study-an-over-the-air-update-campaign-for-a-vehicle-fleet)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -328,7 +328,7 @@ sequenceDiagram
 - **Downloader:** connection drops and resumes; the final hash matches.
 - **Status buffer:** reconnect after days offline; messages arrive in order or are safely reordered.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. What are MIL, SIL, PIL and HIL, and how do you decide what to run where?
 **Answer:** They are increasing levels of fidelity for running the control software against a simulated environment: the model, the compiled code on a host, the code on the target processor, and the real ECU on a bench with simulated inputs and real outputs. The cheaper levels run in CI and give fast, scalable regression; HIL is slower and limited by the number of benches, so I keep it for what needs real hardware: timing, electrical behaviour, fault injection with real signals, and final safety evidence. A defect should be caught at the cheapest level that can show it.
