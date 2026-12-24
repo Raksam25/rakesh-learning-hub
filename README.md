@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 24,400 lines across 32 documents, each with its own table of
+Roughly 27,900 lines across 34 documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -22,6 +22,8 @@ topics), then drill with `Java_DSA_Practice_Questions.md`.
 **Preparing for an SDET interview?** `SDET_Java_Reference.md` for the material
 that actually comes up in test-automation roles, then
 `SDET_Interview_Questions.md` to rehearse answering it out loud.
+For tool depth, see `Selenium_Complete_Guide.md` and
+`Playwright_Complete_Guide.md`.
 
 **Preparing for a domain-specific round (travel, payments, banking, and so on)?** Start at `SDET_Domain_Playbook.md`, then open the guide for the domain.
 
@@ -38,11 +40,13 @@ pick by the job you're doing, not the subject:
 | File | What it's for | Size |
 |---|---|---|
 | [`Java_Complete_Reference.md`](Java_Complete_Reference.md) | **Learn / revise the concept.** Prose explanations with worked code: JVM memory model, OOP, collections, concurrency, Java 8–21 features, plus cheat-sheet tables. | 1.6k lines, 5 sections |
-| [`Java_Design_Patterns.md`](Java_Design_Patterns.md) | **Design patterns in Java.** Singleton, Factory, Builder, Strategy, Observer, Template Method, Decorator, Proxy and Adapter with worked code, plus a summary table. | 541 lines, 2 sections |
-| [`Spring_Boot_Reference.md`](Spring_Boot_Reference.md) | **Spring Boot and microservices.** IoC and dependency injection, auto-configuration, REST, Data JPA, transactions, JWT security, microservices, plus an annotations quick reference. | 545 lines, 2 sections |
+| [`Java_Design_Patterns.md`](Java_Design_Patterns.md) | **Design patterns in Java.** Singleton, Factory, Builder, Strategy, Observer, Template Method, Decorator, Proxy and Adapter with worked code, plus a summary table. | 542 lines, 2 sections |
+| [`Spring_Boot_Reference.md`](Spring_Boot_Reference.md) | **Spring Boot and microservices.** IoC and dependency injection, auto-configuration, REST, Data JPA, transactions, JWT security, microservices, plus an annotations quick reference. | 546 lines, 2 sections |
 | [`Java_DSA_Practice_Questions.md`](Java_DSA_Practice_Questions.md) | **Drill problem-solving.** ~870 practice problems grouped by topic, from loops and digit manipulation to trees, graphs and DP, each with constraints, a worked example and a "key pointer" where there's a non-obvious trick. | 2.7k lines, 24 topics |
-| [`Java_Concept_Questions.md`](Java_Concept_Questions.md) | **Drill the concepts.** Question-style practice on the JVM, exceptions, design patterns and Spring Boot, plus brain teasers (split out of the DSA bank). | 454 lines, 5 topics |
+| [`Java_Concept_Questions.md`](Java_Concept_Questions.md) | **Drill the concepts.** Question-style practice on the JVM, exceptions, design patterns and Spring Boot, plus brain teasers (split out of the DSA bank). | 455 lines, 5 topics |
 | [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests, plus modern Java 17/21, JUnit 5, Mockito, AssertJ, build tools and logging. | 1.7k lines, 15 sections |
+| [`Selenium_Complete_Guide.md`](Selenium_Complete_Guide.md) | **Selenium (Java) in depth.** Day-to-day calls and what each one sends, waits, BiDi, event listeners, Grid 4, Page Factory, moving from Selenium 3, a JUnit 5 example, and high-level and low-level design diagrams. | 1.6k lines, 24 sections |
+| [`Playwright_Complete_Guide.md`](Playwright_Complete_Guide.md) | **Playwright (TypeScript) in depth.** Day-to-day calls, locators, waits and assertions, network and API, the test runner, configuration and CI, debugging, AI tooling, an end-to-end example, and high-level and low-level design diagrams. | 1.8k lines, 25 sections |
 | [`SDET_Automation_Reference.md`](SDET_Automation_Reference.md) | **Tool-level automation.** Selenium (Java) and Playwright (TypeScript); Grid, cloud and mobile testing (Appium in depth, device farms, model answers); REST Assured API testing; SQL/database testing; BDD (Cucumber); CI/CD with Docker, Testcontainers and model answers; JMeter performance testing; AI/LLM in testing; and event-driven (Kafka), GraphQL, gRPC and WebSocket testing. Maps the Selenium, SQL, API, BDD, JMeter, CI/CD and AI interview questions to sections. | 2.7k lines, 10 sections |
 | [`SDET_Framework_Design.md`](SDET_Framework_Design.md) | **Lead SDET / architect level.** Test strategy (levels, risk-based testing, gates), test data, Testcontainers, observability, test code quality, microservices and Pact contract testing, test environments and test data at scale, shift-right (flags, canary, synthetic monitoring, chaos), multi-team framework architecture (layering, shared libraries, extension points, governance), test impact analysis, mutation testing and flaky-test management. | 811 lines, 10 sections |
 | [`SDET_NonFunctional_Testing.md`](SDET_NonFunctional_Testing.md) | **Beyond functional.** Testable non-functional requirements, security testing (OWASP, SAST/DAST/SCA, authorization tests, ZAP in CI), accessibility (WCAG, axe), visual regression, performance with k6/Gatling/Locust, other quality attributes, a pipeline placement table, and resilience, localization and data-migration testing in depth. | 618 lines, 8 sections |
@@ -112,7 +116,7 @@ script.
 | File | Purpose |
 |---|---|
 | `index.html` | Docsify bootstrap: theme, search, copy-code, pagination, syntax highlighting, and a custom heading-anchor fix (see below). |
-| `_sidebar.md` | The left-hand nav — grouped links to all 32 docs. |
+| `_sidebar.md` | The left-hand nav — grouped links to all 34 docs. |
 | `.nojekyll` | Tells GitHub Pages not to run Jekyll over the repo, so files starting with `_` or `.` (like `_sidebar.md`) are served untouched. |
 | `scripts/check_links.py` | Checks every internal link and in-page anchor, and that each document is in the sidebar. Run by the *Check links* GitHub Action on every push and pull request. |
 | `scripts/readme_stats.py` | Refreshes the line and section counts in this README from the files on disk. |
