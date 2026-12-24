@@ -1,6 +1,6 @@
 # SDET Java Reference Guide
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 > Covers Core Java, Design Patterns, Concurrency, Java 8+, modern Java 17/21, JUnit 5/Mockito/AssertJ, build tools and logging, and Spring Boot — filtered for SDET / Senior SDET / Lead SDET roles.
 
 ---
@@ -154,7 +154,10 @@ class FirefoxBrowser implements Browser {
 }
 
 // Polymorphic usage — test doesn't know which browser
-Browser browser = BrowserType.valueOf(System.getProperty("browser", "CHROME")).create();
+Browser browser = switch (System.getProperty("browser", "chrome")) {
+    case "firefox" -> new FirefoxBrowser();
+    default        -> new ChromeBrowser();
+};
 WebDriver driver = browser.create();
 ```
 
@@ -603,11 +606,17 @@ report.append("Test: ").append(testName).append("\n");
 report.append("Status: ").append(status).append("\n");
 report.append("Duration: ").append(durationMs).append("ms\n");
 
-// Build dynamic SQL for test data setup
-StringBuilder query = new StringBuilder("SELECT * FROM orders WHERE 1=1");
-if (userId   != null) query.append(" AND user_id = ").append(userId);
-if (status   != null) query.append(" AND status = '").append(status).append("'");
-if (fromDate != null) query.append(" AND created_at >= '").append(fromDate).append("'");
+// Build dynamic SQL for test data lookup: append fixed text only, bind values as parameters
+StringBuilder sql = new StringBuilder("SELECT * FROM orders WHERE 1=1");
+List<Object> params = new ArrayList<>();
+if (userId   != null) { sql.append(" AND user_id = ?");     params.add(userId); }
+if (status   != null) { sql.append(" AND status = ?");      params.add(status); }
+if (fromDate != null) { sql.append(" AND created_at >= ?"); params.add(fromDate); }
+
+try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
+    for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+    ResultSet rs = ps.executeQuery();
+}
 ```
 
 ---
@@ -1209,6 +1218,8 @@ public class AddToCartTest extends BaseTest {
 
 > **Concept background:** [Spring Boot 1.1 IoC & Dependency Injection](Spring_Boot_Reference.md#11-ioc--dependency-injection) · [Spring Boot 1.3 Spring MVC REST API](Spring_Boot_Reference.md#13-spring-mvc-rest-api) · [Spring Boot 1.4 Spring Data JPA](Spring_Boot_Reference.md#14-spring-data-jpa)
 
+> **Versions:** `@MockitoBean` needs Spring Framework 6.2 (Spring Boot 3.4) or later and replaces `@MockBean`, which Spring Boot 4 removed. On Boot 4, `TestRestTemplate` also needs `@AutoConfigureTestRestTemplate` and the `spring-boot-resttestclient` and `spring-boot-restclient` test dependencies, and several test annotations moved packages. See the [Spring Boot 4.0 migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide).
+
 ### 11.1 @SpringBootTest — Integration Testing
 ```java
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -1242,15 +1253,15 @@ public class OrderApiIntegrationTest {
 
 ---
 
-### 11.2 @MockBean — Mocking Dependencies in Spring Tests
+### 11.2 @MockitoBean — Mocking Dependencies in Spring Tests
 ```java
 @SpringBootTest
 public class OrderServiceTest {
 
-    @MockBean
+    @MockitoBean
     private PaymentService paymentService;  // replaces real PaymentService bean
 
-    @MockBean
+    @MockitoBean
     private InventoryService inventoryService;
 
     @Autowired
@@ -1326,7 +1337,7 @@ public class OrderControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private OrderService orderService;
 
     @Test

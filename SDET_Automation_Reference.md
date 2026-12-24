@@ -1,6 +1,6 @@
 # SDET Automation Reference
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Tool-level automation: Selenium, SQL and database testing, BDD, API testing, CI/CD, grid, cloud and mobile testing, JMeter performance testing, Playwright, AI/LLM in testing, and event-driven (Kafka), GraphQL, gRPC and WebSocket testing. Together with [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Framework_Design.md](SDET_Framework_Design.md), it covers the tool-based questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The JavaScript questions are in [JavaScript_Reference.md](JavaScript_Reference.md).
 
@@ -24,6 +24,8 @@
 > [SDET_Interview_Questions.md](SDET_Interview_Questions.md) (Easy 1.10, Hard 2.8, Medium coding, Hardest 3.6 and the
 > Selenium design questions). Framework-wide concerns such as `ThreadLocal` driver
 > isolation are explained once in [SDET_Java_Reference.md](SDET_Java_Reference.md) §2 and §8.
+>
+> For each command, what it sends and the library design, see the [Selenium Complete Guide](Selenium_Complete_Guide.md).
 
 ### 1.1 What Selenium Is, and What Changed in Selenium 4
 
@@ -366,6 +368,8 @@ Search → add to cart → fill form → pick a date in a calendar widget → co
 > ([section 1](#1-selenium-webdriver-java)). Answers the Playwright and Cypress questions in
 > [SDET_Interview_Questions.md](SDET_Interview_Questions.md). The worked example in 2.11 is a real port of the
 > Selenium/TestNG OpenCart framework to Playwright.
+>
+> For each command, configuration, debugging and the library design, see the [Playwright Complete Guide](Playwright_Complete_Guide.md).
 
 ### 2.1 What Playwright Is
 

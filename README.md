@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 27,900 lines across 34 documents, each with its own table of
+Roughly 28,000 lines across 34 documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -41,7 +41,7 @@ pick by the job you're doing, not the subject:
 |---|---|---|
 | [`Java_Complete_Reference.md`](Java_Complete_Reference.md) | **Learn / revise the concept.** Prose explanations with worked code: JVM memory model, OOP, collections, concurrency, Java 8–21 features, plus cheat-sheet tables. | 1.6k lines, 5 sections |
 | [`Java_Design_Patterns.md`](Java_Design_Patterns.md) | **Design patterns in Java.** Singleton, Factory, Builder, Strategy, Observer, Template Method, Decorator, Proxy and Adapter with worked code, plus a summary table. | 542 lines, 2 sections |
-| [`Spring_Boot_Reference.md`](Spring_Boot_Reference.md) | **Spring Boot and microservices.** IoC and dependency injection, auto-configuration, REST, Data JPA, transactions, JWT security, microservices, plus an annotations quick reference. | 546 lines, 2 sections |
+| [`Spring_Boot_Reference.md`](Spring_Boot_Reference.md) | **Spring Boot and microservices.** IoC and dependency injection, auto-configuration, REST, Data JPA, transactions, JWT security, microservices, plus an annotations quick reference. | 551 lines, 2 sections |
 | [`Java_DSA_Practice_Questions.md`](Java_DSA_Practice_Questions.md) | **Drill problem-solving.** ~870 practice problems grouped by topic, from loops and digit manipulation to trees, graphs and DP, each with constraints, a worked example and a "key pointer" where there's a non-obvious trick. | 2.7k lines, 24 topics |
 | [`Java_Concept_Questions.md`](Java_Concept_Questions.md) | **Drill the concepts.** Question-style practice on the JVM, exceptions, design patterns and Spring Boot, plus brain teasers (split out of the DSA bank). | 455 lines, 5 topics |
 | [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests, plus modern Java 17/21, JUnit 5, Mockito, AssertJ, build tools and logging. | 1.7k lines, 15 sections |
@@ -84,7 +84,7 @@ How to test inside a specific industry. Each guide has the same shape, so they c
 |---|---|---|
 | [`Claude_Code_Guide.md`](Claude_Code_Guide.md) | Install and auth through daily workflows, permission modes, context management, CLAUDE.md, settings, hooks, CI integration. | 1.7k lines, 5 parts |
 | [`Agent_Skills_And_Subagents_Guide.md`](Agent_Skills_And_Subagents_Guide.md) | Writing Agent Skills (`SKILL.md` frontmatter, arguments, tool access, sharing, evaluation) and Subagents (scope, per-agent models, memory, hooks). | 1.4k lines, 2 parts |
-| [`MCP_Guide.md`](MCP_Guide.md) | Model Context Protocol end to end: architecture, primitives, transports, lifecycle, building a Python server, security, debugging. | 738 lines, 17 sections |
+| [`MCP_Guide.md`](MCP_Guide.md) | Model Context Protocol end to end: architecture, primitives, transports, lifecycle, building a Python server, security, debugging. | 797 lines, 17 sections |
 
 ## Sourcing
 

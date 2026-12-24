@@ -141,7 +141,12 @@ double d = 9.9;
 int i = (int) d;  // i = 9, decimal lost
 ```
 
-**Project example** — in a payment module, `totalAmount` is stored as `double`. When converting to `int` paise/cents for DB storage, explicit narrowing `(int)(amount * 100)` is needed and must be handled carefully to avoid truncation errors.
+**Do not use `double` for money.** Binary floating point cannot hold most decimal fractions exactly, so `(int) (19.99 * 100)` gives `1998`, not `1999`. Use `BigDecimal` built from a `String`, or a `long` count of the smallest unit (cents, paise).
+
+```java
+BigDecimal amount = new BigDecimal("19.99");
+long cents = amount.movePointRight(2).longValueExact();   // 1999
+```
 
 ---
 
@@ -153,13 +158,13 @@ Wrapping data (fields) and behavior (methods) into a class, restricting direct a
 
 ```java
 class BankAccount {
-    private double balance;          // hidden state
+    private BigDecimal balance = BigDecimal.ZERO;   // hidden state
 
-    public void deposit(double amount) {
-        if (amount > 0) balance += amount;    // validation before change
+    public void deposit(BigDecimal amount) {
+        if (amount.signum() > 0) balance = balance.add(amount);   // validation before change
     }
 
-    public double getBalance() { return balance; }
+    public BigDecimal getBalance() { return balance; }
 }
 ```
 
@@ -420,25 +425,38 @@ s3 = s3.intern();               // moves to pool; now s1 == s3 is true
 | Mutability | Immutable | Mutable | Mutable |
 | Thread Safe | Yes (immutable) | No | Yes (synchronized) |
 | Performance | Slow (new object per modification) | Fast | Slower than SB |
-| Use case | Fixed text, keys, passwords | Single-threaded string building | Multi-threaded string building |
+| Use case | Fixed text, map keys | Single-threaded string building | Multi-threaded string building |
 | Storage | String Pool (literal) / Heap | Heap | Heap |
 
-```java
-// BAD: creates 3 intermediate String objects
-String result = "Hello" + " " + "World";
+Avoid holding passwords in a `String`: it cannot be wiped and may stay in memory until garbage collection. Prefer `char[]` and clear it after use.
 
-// GOOD: single mutable buffer
+```java
+// BAD: each iteration builds a new String
+String csv = "";
+for (String name : names) csv += name + ",";
+
+// GOOD: one mutable buffer
 StringBuilder sb = new StringBuilder();
-sb.append("Hello").append(" ").append("World");
+for (String name : names) sb.append(name).append(",");
 String result = sb.toString();
 ```
 
+A single expression such as `"Hello" + " " + "World"` is fine: constants are joined at compile time.
+
 **Project example** — building a dynamic SQL `WHERE` clause from filter params:
 ```java
-StringBuilder query = new StringBuilder("SELECT * FROM orders WHERE 1=1");
-if (status != null)   query.append(" AND status = '").append(status).append("'");
-if (userId != null)   query.append(" AND user_id = ").append(userId);
+StringBuilder sql = new StringBuilder("SELECT * FROM orders WHERE 1=1");
+List<Object> params = new ArrayList<>();
+if (status != null) { sql.append(" AND status = ?");  params.add(status); }
+if (userId != null) { sql.append(" AND user_id = ?"); params.add(userId); }
+
+try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
+    for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+    ResultSet rs = ps.executeQuery();
+}
 ```
+
+Only fixed text is appended to the SQL. Values go in as `?` parameters, which prevents SQL injection.
 
 ### Common String Methods
 
@@ -830,12 +848,12 @@ try {
 ```java
 // Custom checked exception
 public class InsufficientFundsException extends Exception {
-    private double amount;
-    public InsufficientFundsException(double amount) {
+    private final BigDecimal amount;
+    public InsufficientFundsException(BigDecimal amount) {
         super("Insufficient funds. Short by: " + amount);
         this.amount = amount;
     }
-    public double getAmount() { return amount; }
+    public BigDecimal getAmount() { return amount; }
 }
 
 // Custom unchecked exception
@@ -1069,8 +1087,9 @@ Future<String> future = fixed.submit(() -> fetchDataFromAPI());
 String result = future.get();  // blocks until done
 
 // Always shut down
-fixed.shutdown();              // waits for tasks to complete
-fixed.shutdownNow();           // attempts to cancel running tasks
+fixed.shutdown();                             // stops accepting tasks; does not wait
+fixed.awaitTermination(30, TimeUnit.SECONDS); // waits for submitted tasks to finish
+fixed.shutdownNow();                          // interrupts running tasks, returns queued ones
 ```
 
 **Project example** — `ReportGenerationService` uses a fixed thread pool of 4 to process report export jobs. Without it, each report request spawned a new thread and the server ran out of memory under load.
@@ -1161,7 +1180,7 @@ try {
 }
 ```
 
-**Project example** — `ExternalApiClient` uses a `Semaphore(10)` to cap concurrent calls to a third-party API that rate-limits at 10 req/s.
+**Project example** — `ExternalApiClient` uses a `Semaphore(10)` to cap calls to a third-party API that allows 10 concurrent requests. A semaphore limits concurrency, not requests per second; use a rate limiter for that.
 
 ---
 
@@ -1492,7 +1511,7 @@ public record OrderRequest(String productId, int quantity) {
 Restrict which classes can extend or implement a type. Improves modeling of closed hierarchies.
 
 ```java
-sealed class Shape permits Circle, Rectangle, Triangle {}
+abstract sealed class Shape permits Circle, Rectangle, Triangle {}
 
 final class Circle    extends Shape { double radius; }
 final class Rectangle extends Shape { double width, height; }
