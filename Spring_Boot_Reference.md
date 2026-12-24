@@ -334,7 +334,7 @@ public class BankingService {
 ```
 
 **Common Pitfalls:**
-- **Private methods:** `@Transactional` on private methods is IGNORED. AOP proxy can only intercept public methods called from outside the class.
+- **Method visibility:** `@Transactional` on a `private` method is ignored. With class-based proxies (the Spring Boot default), `protected` and package-visible methods also work since Spring 6.0; interface-based proxies need `public` methods.
 - **Self-invocation:** If `methodA()` calls `this.methodB()` (both `@Transactional`), the `@Transactional` on `methodB()` is bypassed because the call doesn't go through the proxy.
 - **Default rollback:** Only rolls back on `RuntimeException` and `Error`. Checked exceptions do NOT trigger rollback by default.
 - **Transaction timeout:** Use `@Transactional(timeout=30)` to auto-rollback long transactions.
@@ -401,15 +401,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 - **Asynchronous Messaging (Kafka/RabbitMQ):** Service A publishes event to queue. Service B consumes when ready. Decoupled, resilient, but eventual consistency.
 
 ```java
-// Synchronous REST with RestTemplate
+// Synchronous REST with RestClient (RestTemplate is deprecated in Spring Framework 7)
 @Service
 public class OrderService {
-    private final RestTemplate restTemplate;
-    private final String inventoryServiceUrl = "http://inventory-service/api";
+    private final RestClient restClient;
+
+    public OrderService(RestClient.Builder builder) {
+        this.restClient = builder.baseUrl("http://inventory-service/api").build();
+    }
 
     public boolean checkStock(Long productId, int quantity) {
-        String url = inventoryServiceUrl + "/stock/" + productId;
-        StockResponse response = restTemplate.getForObject(url, StockResponse.class);
+        StockResponse response = restClient.get()
+            .uri("/stock/{id}", productId)
+            .retrieve()
+            .body(StockResponse.class);
         return response != null && response.getAvailable() >= quantity;
     }
 }

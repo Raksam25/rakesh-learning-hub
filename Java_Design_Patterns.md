@@ -68,8 +68,11 @@ public enum DatabaseConnection {
     private Connection connection;
 
     DatabaseConnection() {
-        // Initialize connection here
-        this.connection = DriverManager.getConnection("jdbc:postgresql://...");
+        try {
+            this.connection = DriverManager.getConnection("jdbc:postgresql://...");
+        } catch (SQLException e) {          // checked, so it must be handled here
+            throw new IllegalStateException("Cannot connect", e);
+        }
     }
 
     public Connection getConnection() { return connection; }
@@ -78,6 +81,8 @@ public enum DatabaseConnection {
 // Usage
 Connection conn = DatabaseConnection.INSTANCE.getConnection();
 ```
+
+This shows the singleton mechanics only. A single `Connection` is not safe to share between threads; real applications use a connection pool.
 
 **Why Enum Singleton is Best Practice:**
 - JVM guarantees enum instances are created only once
@@ -259,8 +264,8 @@ checkout.checkout(999.0);
 
 **Real-world examples:**
 - `java.util.Comparator` — pass different comparison strategies to `Collections.sort()`
-- Spring Security `AuthenticationStrategy` — switch between auth mechanisms
-- `javax.servlet.http.HttpServlet` — `doGet`/`doPost` strategies
+- Spring Security `PasswordEncoder` — swap password-hashing algorithms
+- `ThreadPoolExecutor` `RejectedExecutionHandler` — choose what happens when the queue is full
 
 ---
 
@@ -411,7 +416,7 @@ notifier.send("Server down!");  // sends via Email + SMS + Slack
 
 **Real-world examples:**
 - Java I/O: `new BufferedReader(new InputStreamReader(new FileInputStream("file.txt")))`
-- Spring Security filter chain — each filter decorates the next
+- `new GZIPOutputStream(new FileOutputStream("data.gz"))` — adds compression to any output stream
 
 ---
 
@@ -522,7 +527,7 @@ public class LegacyLoggerAdapter implements LoggingService {
 | Abstract Factory | Creational | Create families of related objects | Spring `ApplicationContext` implementations |
 | Builder | Creational | Complex objects with many optional params | Lombok `@Builder`, `StringBuilder`, `HttpRequest.newBuilder()` |
 | Prototype | Creational | Clone expensive objects | Spring prototype scope, `Object.clone()` |
-| Strategy | Behavioral | Swap algorithms at runtime | `java.util.Comparator`, Spring Security auth strategies |
+| Strategy | Behavioral | Swap algorithms at runtime | `java.util.Comparator`, Spring Security `PasswordEncoder` |
 | Observer | Behavioral | Notify dependents of state change | `java.util.EventListener`, Spring `ApplicationEvent` |
 | Template Method | Behavioral | Define algorithm skeleton, subclass fills steps | `JdbcTemplate`, `AbstractController`, `HttpServlet` |
 | Command | Behavioral | Encapsulate request as object | `java.lang.Runnable`, Spring `@Async` tasks |
