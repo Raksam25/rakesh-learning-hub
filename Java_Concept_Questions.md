@@ -25,7 +25,7 @@
 
 **Reference:**
 - The JVM loads, verifies, and executes bytecode, which is what gives Java its platform independence.
-- **Method Area (Metaspace):** stores class metadata, `static` variables, and the constant pool; shared by all threads; `OutOfMemoryError` if too many classes are loaded.
+- **Method Area (Metaspace):** stores class metadata and the runtime constant pool; shared by all threads; `OutOfMemoryError` if too many classes are loaded. In HotSpot since Java 8, `static` field values are on the heap with the `Class` object.
 - **Heap:** stores all objects and instance variables; shared by all threads; the GC runs here and it is divided into Young and Old Generation.
 - **Stack:** per-thread; holds method frames (local variables, operand stack, references); `StackOverflowError` on deep recursion.
 - **PC Register:** per-thread; holds the address of the current bytecode instruction; undefined for native methods.
@@ -37,15 +37,15 @@
 - An object is GC-eligible when no live reference points to it.
 - G1GC (default since Java 9) divides the heap into regions, handles both Young and Old Generation, and aims for predictable pause times.
 - `System.gc()` is only a hint; the JVM decides when GC actually runs.
-- `main()` is `static` so the JVM can call `ClassName.main(args)` without creating an object first.
+- `main()` is `static` so the JVM can call `ClassName.main(args)` without creating an object first. Java 25 also allows an instance `main` method.
 - In `public static void main(String[] args)`: `public` makes it accessible to the JVM outside the package, `static` means no object is needed, `void` means nothing is returned to the JVM, and `String[] args` carries command-line arguments.
 - Naming conventions: keywords are lowercase (`class`, `if`, `return`); class and interface names are PascalCase (`OrderService`, `Runnable`); method and variable names are camelCase (`calculateTotal()`, `userName`); constants are UPPER_SNAKE_CASE (`MAX_VALUE`); package names are all lowercase with dots (`com.company.project`).
 
 - **Q:** Which JVM memory areas are shared among all threads, and which are per-thread?
   - **Example:** Input: `Method Area, Heap, Stack, PC Register, Native Method Stack` → Output: shared: `Method Area`, `Heap`; per-thread: `Stack`, `PC Register`, `Native Method Stack`.
 - **Q:** Where do static variables and class metadata live, and what error appears when too many classes are loaded?
-  - Key pointer: `static` fields are not stored in the Heap with the objects; they live in the Method Area (Metaspace) alongside the constant pool.
-  - **Example:** Input: `class A { static int count = 0; }` → Output: `count` is stored in the Method Area; loading too many classes → `java.lang.OutOfMemoryError: Metaspace`.
+  - Key pointer: the textbook answer is "the Method Area". In HotSpot since Java 8, class metadata is in Metaspace and `static` field values are on the heap with the `Class` object.
+  - **Example:** Input: `class A { static int count = 0; }` → Output: `A`'s metadata is in Metaspace and `count` is stored with `A.class` on the heap; loading too many classes → `java.lang.OutOfMemoryError: Metaspace`.
 - **Q:** Where does an object live, and where does a reference to that object live?
   - **Example:** Input: `void f() { Car c = new Car(); }` → Output: the `Car` object lives on the Heap; the reference `c` lives in the Stack frame of `f()`.
 - **Q:** What does the Stack store, and what error results from unbounded recursion?
@@ -69,9 +69,9 @@
   - **Example:** Input: running a Java 11 program with no GC flag set → Output: G1GC is used; it splits the heap into regions covering both Young and Old Generation and aims for predictable pause times.
 - **Q:** Is a call to `System.gc()` a guarantee that garbage collection runs?
   - **Example:** Input: `System.gc();` → Output: no guarantee; it is only a hint, and the JVM decides whether and when GC actually runs.
-- **Q:** Why must `main()` be `static`?
-  - Key pointer: a non-static `main` is not a compile error; the Java launcher rejects it at runtime because it cannot call the method without an object.
-  - **Example:** Input: `class App { void main(String[] args) {} }` run with `java App` → Output: launcher error `Main method is not static in class App`.
+- **Q:** Why is `main()` traditionally `static`, and is that still required?
+  - Key pointer: a `static` method needs no object. A non-static `main` compiles; up to Java 24 the launcher rejects it, and from Java 25 ([JEP 512](https://openjdk.org/jeps/512)) it is allowed.
+  - **Example:** Input: `class App { void main(String[] args) {} }` run with `java App` → Output: on Java 21, a launcher error that no valid `main` method was found; on Java 25, it runs.
 - **Q:** What does each keyword in `public static void main(String[] args)` mean, and what is the value of `args` for a given run?
   - **Example:** Input: `java App x y` → Output: `args.length` is `2` and `args[0]` is `"x"`; `public` = accessible to the JVM outside the package, `static` = no object needed, `void` = nothing returned.
 - **Q:** What naming convention applies to class and interface names?
@@ -100,7 +100,7 @@
 - A custom unchecked exception extends `RuntimeException` and should offer a `(String message, Throwable cause)` constructor that calls `super(message, cause)` so the original cause is kept.
 - `finally` always executes, whether an exception was thrown or caught, and runs before the method returns from the `try`.
 - `finally` is skipped only if the JVM exits via `System.exit()`, the thread is killed, or the JVM crashes.
-- A `return` inside `finally` overrides the `try` block's return value, so `try { return 1; } finally { return 2; }` returns `2`; the source flags this as dangerous.
+- A `return` inside `finally` overrides the `try` block's return value, so `try { return 1; } finally { return 2; }` returns `2`; this is dangerous.
 
 - **Q:** Name the root class of the throwable hierarchy and its two direct subclasses. Which one should application code never catch, and why?
   - Key pointer: `Error` (e.g. `OutOfMemoryError`, `StackOverflowError`) signals JVM-level problems, not recoverable application conditions.
@@ -172,13 +172,13 @@
 - **Observer in the JDK**: `java.util.EventListener` subtypes such as `ActionListener` implement it, while `java.util.Observable` is deprecated since Java 9; reactive libraries such as RxJava and Project Reactor are built on the same idea.
 - **Template Method** (Behavioral) puts the algorithm skeleton in an abstract class as a `public final` method, so subclasses cannot reorder steps, while `protected abstract` steps must be implemented and `protected` hook methods carry default implementations that may be overridden.
 - **Strategy vs Template Method**: Strategy uses composition (a whole algorithm object is injected and swapped at runtime), whereas Template Method uses inheritance (a subclass overrides individual steps and the order is fixed at compile time).
-- **Decorator** (Structural) implements the same interface as the component and holds a `wrappee` reference, delegating with `super.send(...)` and adding behavior before or after the call; decorators can be stacked at runtime as an alternative to subclass explosion.
+- **Decorator** (Structural) implements the same interface as the component and holds a `wrapped` reference, delegating with `super.send(...)` and adding behavior before or after the call; decorators can be stacked at runtime as an alternative to subclass explosion.
 - **Java I/O is the canonical Decorator example**: `new BufferedReader(new InputStreamReader(new FileInputStream("file.txt")))` wraps each stream in another stream that adds buffering or character decoding.
 - **Proxy** (Structural) provides a surrogate with the same interface as the real subject to control access to it; its four common forms are Virtual (lazy creation), Protection (role-based access), Remote (RMI, another address space) and Caching (memoized results).
 - **Virtual Proxy** in the `ImageProxy` example defers `new RealImage(filename)` (which performs the expensive `loadFromDisk()`) until the first `display()` call, then reuses the cached `realImage` reference.
 - **Decorator vs Proxy**: both wrap an object behind the same interface, but a Decorator adds responsibilities supplied by the caller, while a Proxy controls access to a subject it usually creates and manages itself.
 - **Spring AOP** implements `@Transactional`, `@Cacheable` and `@Async` by wrapping beans in proxies (JDK dynamic proxies for interfaces, CGLIB subclasses for classes), and Hibernate lazy-loaded entities are proxies until a field is accessed.
-- **Adapter** (Structural) converts the interface of an existing class (the Adaptee, e.g., `OldLogger.log(String, String)`) into the interface a client expects (e.g., `LoggingService`) by implementing the target interface and translating each call.
+- **Adapter** (Structural) converts the interface of an existing class (the Adaptee, e.g., `LegacyLogger.log(int, String)`) into the interface a client expects (e.g., `LoggingService`) by implementing the target interface and translating each call.
 - **Adapter vs Decorator**: an Adapter changes the interface a client sees, while a Decorator keeps the same interface and only adds behavior; JDK examples are `Arrays.asList(array)` and `InputStreamReader`, which adapts a byte stream to a character stream.
 - **Abstract Factory** (Creational): creates families of related objects that must be used together without the client naming concrete classes. Java/Spring example: `javax.xml.parsers` factories that produce a matched set of parser objects, and Spring `ApplicationContext` implementations that each supply their own family of beans and infrastructure.
 - **Prototype** (Creational): creates new objects by copying an existing instance instead of constructing from scratch, useful when construction is expensive or the exact configured state must be duplicated. Java/Spring example: `Object.clone()` (with `Cloneable`) and Spring beans with `prototype` scope, which return a new instance on every lookup.
@@ -200,47 +200,52 @@
   - **Example:** Input: `DatabaseConnection a = DatabaseConnection.INSTANCE; DatabaseConnection b = DatabaseConnection.INSTANCE; System.out.println(a == b);` → Output: `true`
 - **Q:** [Singleton] The eager variant creates its instance at class-loading time. What is the trade-off compared with lazy initialization, and what does `getInstance()` return on repeated calls?
   - **Example:** Input: `System.out.println(EagerSingleton.getInstance() == EagerSingleton.getInstance());` → Output: `true`, because the same `INSTANCE` reference is returned every time.
-- **Q:** [Factory] `ShapeFactory.createShape(String type, double... params)` returns a `Shape`. What does the caller gain from this design, and what happens when an unknown type string is passed?
-  - **Example:** Input: `Shape s = ShapeFactory.createShape("circle", 5.0); s.draw(); ShapeFactory.createShape("triangle", 3.0);` → Output: `Drawing Circle`, then `IllegalArgumentException: Unknown shape: triangle`
-- **Q:** [Factory] In the enum-based `BrowserType` factory, why does each constant override `createDriver()` instead of using a single `switch`, and what does `WebDriverFactory.getDriver("safari")` do?
-  - Key pointer: `valueOf` only accepts the declared constant names, so the upper-casing in `getDriver` is required for `"chrome"` to match `CHROME`.
-  - **Example:** Input: `WebDriverFactory.getDriver("chrome");` → Output: `A ChromeDriver is returned after WebDriverManager.chromedriver().setup(); "safari" would throw IllegalArgumentException from valueOf.`
-- **Q:** [Builder] The `User` class is constructed through `new User.Builder("John Doe", "john@example.com").phone(...).build()`. What telescoping-constructor problem does this solve, and why does the outer class have a `private` constructor taking a `Builder`?
-  - **Example:** Input: `User u = new User.Builder("John Doe", "john@example.com").age(30).build();` → Output: `User{name='John Doe', email='john@example.com', phone='null'}`, where the optional phone was never set.
-- **Q:** [Builder] Using the `User.Builder` shown in the source, what exception is thrown by `build()` when the name is an empty string, and where does that validation live?
-  - **Example:** Input: `new User.Builder("", "a@b.com").build();` → Output: `IllegalStateException: Name is required`, thrown from `Builder.build()` before the `User` constructor runs.
-- **Q:** [Strategy] In `ShoppingCart`, `checkout()` calls `paymentStrategy.pay(total)`. How does changing the strategy at runtime differ from using an `if/else` on payment type inside `checkout()`, and what happens if no strategy has been set?
-  - **Example:** Input: `ShoppingCart cart = new ShoppingCart(); cart.addItem(new Item("Book", 299.0)); cart.checkout();` → Output: `IllegalStateException: Payment strategy not set`
+- **Q:** [Factory] `ShapeFactory.create(String type, double... params)` returns a `Shape`. What does the caller gain from this design, and what happens when an unknown type string is passed?
+  - **Example:** Input: `Shape s = ShapeFactory.create("circle", 5.0); s.draw(); ShapeFactory.create("triangle", 3.0);` → Output: `Drawing Circle`, then `IllegalArgumentException: Unknown shape: triangle`
+- **Q:** [Factory] In the enum-based `BrowserType` factory, why does each constant override `createDriver()` instead of using a single `switch`, and what does `BrowserType.valueOf("safari".toUpperCase())` do?
+  - Key pointer: an `abstract` method forces every new constant to supply its own driver, and `valueOf` accepts only the declared constant names.
+  - **Example:** Input: `BrowserType.valueOf("chrome".toUpperCase()).createDriver();` → Output: a `ChromeDriver`; with `"safari"` → `IllegalArgumentException` from `valueOf`.
+- **Q:** [Builder] The `User` class is constructed through `new User.Builder("Alice", "alice@example.com").phone(...).build()`. What telescoping-constructor problem does this solve, and why does the outer class have a `private` constructor taking a `Builder`?
+  - Key pointer: optional fields are set by name in any order, and the private constructor makes the builder the only way to create a `User`.
+  - **Example:** Input: `User u = new User.Builder("Alice", "alice@example.com").build();` → Output: `phone` and `address` are `""` and `active` is `true`, the builder's defaults.
+- **Q:** [Builder] The `User.Builder` on the patterns page does no validation. Where would you reject an empty name?
+  - Key pointer: check in `build()`, before the `User` constructor runs, so an invalid object is never created.
+  - **Example:** Input: add `if (name.isBlank()) throw new IllegalStateException("Name is required");` to `build()`, then call `new User.Builder("", "a@b.com").build();` → Output: `IllegalStateException: Name is required`.
+- **Q:** [Strategy] In `CheckoutService`, `checkout(amount)` calls `strategy.validate()` and then `strategy.pay(amount)`. How does this differ from an `if/else` on payment type inside `checkout()`, and what happens if no strategy has been set?
+  - Key pointer: a new payment method is a new class, with no change to `CheckoutService`; a missing strategy should be checked explicitly in real code.
+  - **Example:** Input: `new CheckoutService().checkout(999.0);` → Output: `NullPointerException`, because `strategy` is `null`.
 - **Q:** [Strategy] Compare Strategy and Template Method: both vary behavior, so which one is chosen when the variation must be swapped at runtime versus when the algorithm's step order must be fixed and only some steps changed by subclasses?
   - Key pointer: Strategy uses composition (inject an object through a setter), while Template Method uses inheritance (override protected steps); the `final` modifier on `migrate()` is what locks the order in Template Method.
-  - **Example:** Input: `cart.setPaymentStrategy(new UPIPayment("user@paytm")); cart.checkout();` → Output: `Paying Rs.299.0 via UPI: user@paytm` (strategy swapped on the same cart object, no subclassing)
-- **Q:** [Observer] `StockMarket.setStockPrice("RELIANCE", 1750.0)` triggers `notifyObservers()`. Given `StockAlert("Investor1", 1500.0)` is registered, what is printed, and why might the `notifyObservers()` implementation re-send unchanged symbols to every observer?
-  - Key pointer: `notifyObservers()` calls `stockPrices.forEach(observer::update)`, which pushes every stored symbol to each observer, not only the one that changed; this is a source-code detail, not part of the GoF pattern itself.
-  - **Example:** Input: `market.registerObserver(new StockAlert("Investor1", 1500.0)); market.setStockPrice("RELIANCE", 1750.0);` → Output: `Investor1: ALERT! RELIANCE crossed 1500.0 at 1750.0`
+  - **Example:** Input: `checkout.setStrategy(new UPIPayment("alice@upi")); checkout.checkout(299.0);` → Output: `Paid 299.0 via UPI: alice@upi` (strategy swapped on the same object, no subclassing)
+- **Q:** [Observer] `StockMarket.updatePrice("RELIANCE", 1750.0)` triggers `notifyObservers()`. With a `MobileApp` registered, what is printed, and why might `notifyObservers()` re-send unchanged symbols?
+  - Key pointer: `notifyObservers()` loops over every stored price, so each observer receives all symbols, not only the one that changed; this is a detail of this code, not of the pattern.
+  - **Example:** Input: `market.registerObserver(new MobileApp()); market.updatePrice("RELIANCE", 1750.0);` → Output: `[App Alert] RELIANCE = 1750.0`
 - **Q:** [Observer] When should a class be an Observer rather than the code calling the subject directly, and what does `removeObserver` need to be called for to avoid memory leaks?
-  - **Example:** Input: `market.removeObserver(alert1); market.setStockPrice("RELIANCE", 1800.0);` → Output: `Only observers still in the list are notified; alert1 receives no update after removal.`
-- **Q:** [Template Method] In `DataMigration.migrate()`, why is the method declared `public final`, and which of the five steps are mandatory versus optional?
-  - Key pointer: `readData`, `processData` and `writeData` are abstract (mandatory); `validateData` and `cleanup` are hooks with default implementations that subclasses may override.
-  - **Example:** Input: `new CSVToDBMigration().migrate();` → Output: `=== Starting Migration ===`, `Reading data from CSV file...`, `Transforming CSV rows to domain objects...`, `Validating CSV schema and data types...`, `Writing records to database...`, `Default cleanup done`, `=== Migration Complete ===`
-- **Q:** [Template Method] Given `CSVToDBMigration` overrides `validateData()` but not `cleanup()`, what is printed for the `validateData` and `cleanup` steps of `migrate()`?
-  - **Example:** Input: `new CSVToDBMigration().migrate();` → Output: `Validating CSV schema and data types...` (the override) and `Default cleanup done` (the inherited hook)
-- **Q:** [Decorator] In `notifier = new SMSDecorator(new SlackDecorator(new EmailNotifier("admin@example.com"), "#alerts"), "+91-9876543210");`, what is the order of output when `notifier.send("Server is down!")` is called, and why?
+  - **Example:** Input: `market.removeObserver(app); market.updatePrice("RELIANCE", 1800.0);` → Output: `Only observers still in the list are notified; app receives no update after removal.`
+- **Q:** [Template Method] In `DataMigration.migrate()`, why is the method declared `public final`, and which of the five steps must a subclass implement?
+  - Key pointer: `final` fixes the order. `extractData`, `transformData` and `loadData` are abstract; `connect` and `disconnect` are private to the base class.
+  - **Example:** Input: `new CsvToDbMigration().migrate();` → Output: `Connecting to DB...`, `Reading CSV`, `Mapping CSV → entities`, `Inserting into DB`, `Disconnecting...`
+- **Q:** [Template Method] What happens if `CsvToDbMigration` declares its own `connect()` method, or its own `migrate()` method?
+  - Key pointer: a private method is not overridden, so `migrate()` still calls the base `connect()`; a `final` method cannot be overridden at all.
+  - **Example:** Input: add `void connect() {...}` to the subclass → Output: compiles, but `migrate()` never calls it; add `public void migrate() {...}` → Output: compile error.
+- **Q:** [Decorator] In `notifier = new SMSDecorator(new SlackDecorator(new EmailNotifier("admin@example.com"), "alerts"), "+91-9876543210");`, what is the order of output when `notifier.send("Server is down!")` is called, and why?
   - Key pointer: Each decorator calls `super.send(message)` first, so the innermost component (email) prints before the outer decorators append their own output.
-  - **Example:** Input: `notifier.send("Server is down!");` → Output: `Email to admin@example.com: Server is down!`, `Slack [#alerts]: Server is down!`, `SMS to +91-9876543210: Server is down!`
+  - **Example:** Input: `notifier.send("Server is down!");` → Output: `Email to admin@example.com: Server is down!`, `Slack #alerts: Server is down!`, `SMS to +91-9876543210: Server is down!`
 - **Q:** [Decorator] How does the Decorator pattern extend a `Notifier` with Slack and SMS delivery without creating a subclass for every combination of channels?
-  - **Example:** Input: `new SlackDecorator(new EmailNotifier("a@b.com"), "#ops")` vs `new EmailNotifier("a@b.com")` → Output: `Two distinct Notifier objects with the same interface; the decorated one additionally prints the Slack line, and no EmailSlackNotifier class is needed.`
+  - **Example:** Input: `new SlackDecorator(new EmailNotifier("a@b.com"), "ops")` vs `new EmailNotifier("a@b.com")` → Output: `Two distinct Notifier objects with the same interface; the decorated one additionally prints the Slack line, and no EmailSlackNotifier class is needed.`
 - **Q:** [Proxy] In `ImageProxy`, when is the `RealImage` constructor called, and what is printed by the first and second `display()` calls on the same proxy?
-  - **Example:** Input: `Image img = new ImageProxy("high_res_photo.jpg"); img.display(); img.display();` → Output: first call prints `Loading heavy image from disk: high_res_photo.jpg` then `Displaying image: high_res_photo.jpg`; the second call prints only `Displaying image: high_res_photo.jpg`
+  - **Example:** Input: `Image img = new ImageProxy("photo.jpg"); img.display(); img.display();` → Output: first call prints `Loading photo.jpg from disk...` then `Displaying photo.jpg`; the second call prints only `Displaying photo.jpg`
 - **Q:** [Proxy] Name the four Proxy variants (Virtual, Protection, Remote, Caching) and identify which one `ImageProxy` implements, along with the Spring AOP mechanism that uses the same idea.
   - **Example:** Input: `ImageProxy("x.jpg")` → Output: `Virtual Proxy (lazy creation of RealImage); Spring wraps beans with JDK dynamic proxies or CGLIB subclasses so that @Transactional and @Cacheable run around the target method.`
 - **Q:** [Decorator vs Proxy] Both `Decorator` and `Proxy` implement the same interface as the object they wrap. What is the key difference in intent, and how would you tell which one a given class is when reading code?
   - Key pointer: A Decorator receives its wrapped object from the caller and adds responsibilities; a Proxy usually creates or manages the real object itself to control access (lazy loading, security, remote calls).
   - **Example:** Input: `Notifier n = new SMSDecorator(emailNotifier, "+91...");` vs `Image img = new ImageProxy("photo.jpg");` → Output: `The Decorator stacks extra behavior on an injected Notifier; the Proxy decides when and whether the RealImage is created.`
-- **Q:** [Adapter] `OldLoggerAdapter` implements `LoggingService` and holds an `OldLogger`. What three responsibilities does this adapter have, and what is printed by `logger.logError("Connection failed", new RuntimeException("timeout"))`?
-  - **Example:** Input: `LoggingService logger = new OldLoggerAdapter(new OldLogger()); logger.logError("Connection failed", new RuntimeException("timeout"));` → Output: `[ERROR] Connection failed - timeout`
-- **Q:** [Adapter] `OldLoggerAdapter.logError` casts the `Throwable` argument to `Exception` before calling `logWithException`. What happens if the client passes an `Error` such as `OutOfMemoryError` instead?
-  - Key pointer: `(Exception) error` is an unchecked downcast; any `Throwable` that is not an `Exception` causes a `ClassCastException` at runtime.
-  - **Example:** Input: `logger.logError("Heap full", new OutOfMemoryError());` → Output: `ClassCastException: java.lang.OutOfMemoryError cannot be cast to java.lang.Exception`
+- **Q:** [Adapter] `LegacyLoggerAdapter` implements `LoggingService` and holds a `LegacyLogger`. What does the adapter translate, and what does `LegacyLogger.log` receive for `logger.logError("Connection failed", new RuntimeException("timeout"))`?
+  - Key pointer: it maps a method per level onto one `log(int level, String msg)` call, and folds the exception into the message.
+  - **Example:** Input: `new LegacyLoggerAdapter().logError("Connection failed", new RuntimeException("timeout"));` → Output: `log(2, "Connection failed: java.lang.RuntimeException: timeout")`
+- **Q:** [Adapter] `logError` accepts a `Throwable`. What happens if the client passes an `Error` such as `OutOfMemoryError`, and what is lost by the string concatenation?
+  - Key pointer: any `Throwable` works because nothing is cast, but only its `toString()` reaches the legacy logger, so the stack trace is lost.
+  - **Example:** Input: `logger.logError("Heap full", new OutOfMemoryError());` → Output: `log(2, "Heap full: java.lang.OutOfMemoryError")`
 - **Q:** [Abstract Factory] A UI toolkit must create a `Button` and a `Checkbox` that both match either a Windows or a macOS theme. Why is an Abstract Factory a better fit here than a single Factory Method?
   - Key pointer: Factory Method creates one product type through a subclass hook. Abstract Factory exposes several creation methods on one factory interface so that every product it returns belongs to the same family, and the client picks the family once.
   - **Example:** Input: `GuiFactory f = new MacFactory(); f.createButton(); f.createCheckbox();` → Output: both returned widgets are Mac-style, and the client never references `MacButton` or `MacCheckbox` directly. Mixing a Windows button with a Mac checkbox becomes impossible because only one factory instance is used.
@@ -305,7 +310,7 @@
 - **N+1 fixes:** `JOIN FETCH` in JPQL, `@EntityGraph(attributePaths = {...})`, or `@BatchSize(size = 20)` on a collection to load children in batches instead of one by one.
 - **`@Transactional` semantics:** the method commits on normal completion and rolls back when a `RuntimeException` or `Error` escapes it; `rollbackFor = Exception.class` also rolls back on checked exceptions, `readOnly = true` is an optimization hint and `timeout = 30` auto-rolls back long transactions.
 - **Propagation:** `REQUIRED` (default) joins an existing transaction or creates one; `REQUIRES_NEW` always starts a new transaction and suspends the current one, which suits audit logging that must persist even if the main transaction rolls back.
-- **`@Transactional` pitfalls:** it is ignored on `private` methods because the AOP proxy only intercepts public calls from outside the class, and a self-invocation (`this.methodB()`) bypasses the proxy.
+- **`@Transactional` pitfalls:** it is ignored on `private` methods (with class-based proxies, `protected` and package-visible methods work since Spring 6.0), and a self-invocation (`this.methodB()`) bypasses the proxy.
 - **JWT authentication filter:** a `OncePerRequestFilter` subclass reads the `Authorization` header, strips the `Bearer ` prefix, extracts the username, loads `UserDetails`, validates the token and, if valid, sets an `UsernamePasswordAuthenticationToken` in `SecurityContextHolder` before calling `filterChain.doFilter`.
 - **Stateless security config:** `SessionCreationPolicy.STATELESS` creates no session, CSRF is disabled, `/api/auth/**` is `permitAll()`, `/api/admin/**` requires `hasRole("ADMIN")`, and the JWT filter is registered with `addFilterBefore(..., UsernamePasswordAuthenticationFilter.class)`.
 - **Method-level security:** `@EnableMethodSecurity` enables `@PreAuthorize`, which can use SpEL expressions such as `hasRole('ADMIN') or #id == authentication.principal.id`.
@@ -321,13 +326,13 @@
 - **MockMvc setup:** `@AutoConfigureMockMvc` configures a `MockMvc` bean for controller tests (needed with `@SpringBootTest`, which does not supply one by default), letting tests call endpoints without starting a server.
 - **Test-only config:** `@TestConfiguration` declares extra beans that exist only in the test context (e.g. a fixed `Clock` or a stub gateway), and `@TestPropertySource(properties = "...")` overrides property values for the test without editing `application.yml`.
 - **Monolith vs microservices:** a monolith is one deployable unit with a shared database and ACID transactions, while microservices deploy and scale independently, each owns its database, and data consistency is eventual (Saga pattern).
-- **Synchronous REST between services:** simple, but it couples services, and if the callee is down the caller's request fails; `RestTemplate` (or `WebClient` for reactive) makes the call.
+- **Synchronous REST between services:** simple, but it couples services, and if the callee is down the caller's request fails; `RestClient` (or `WebClient` for reactive) makes the call; `RestTemplate` is deprecated in Spring Framework 7.
 - **Asynchronous messaging (Kafka/RabbitMQ):** the publisher sends an event (e.g. `kafkaTemplate.send("order-events", event)`) and does not wait, a `@KafkaListener` consumes it when ready, giving decoupling and resilience at the cost of eventual consistency.
 - **Service discovery with Eureka:** the registry server uses `@EnableEurekaServer`, each client adds the Eureka client starter (no annotation needed) and points `eureka.client.service-url.defaultZone` at it, and `@LoadBalanced` on a `RestTemplate` bean lets calls use a service name such as `http://INVENTORY-SERVICE/...`.
 - **Circuit breaker states (Resilience4j):** `CLOSED` passes requests through, `OPEN` fails fast without calling the service once the failure threshold is hit, and `HALF-OPEN` allows a limited number of test calls to check recovery.
 - **Resilience4j config:** `@CircuitBreaker(name = "...", fallbackMethod = "...")` and `@Retry` wrap a method, and `slidingWindowSize`, `failureRateThreshold`, `waitDurationInOpenState`, `permittedNumberOfCallsInHalfOpenState` and `maxAttempts` tune the behavior.
-- **API Gateway (general microservices concept, not covered in the source excerpt):** a single entry point that routes client requests to the right backend service and can apply cross-cutting concerns such as authentication before forwarding.
-- **Centralized configuration (general concept, not covered in the source excerpt):** a config server such as Spring Cloud Config serves externalized configuration from one central store, so services fetch their settings from one place instead of each keeping its own copy.
+- **API Gateway (general microservices concept):** a single entry point that routes client requests to the right backend service and can apply cross-cutting concerns such as authentication before forwarding.
+- **Centralized configuration (general concept):** a config server such as Spring Cloud Config serves externalized configuration from one central store, so services fetch their settings from one place instead of each keeping its own copy.
 
 - **Q:** Spring 4.3+ with a single constructor `OrderService(PaymentService p)` and no `@Autowired` annotation: does the container still inject `PaymentService` through that constructor?
   - Key pointer: `@Autowired` is optional on a single constructor since Spring 4.3; with two or more constructors you must annotate one.
@@ -353,7 +358,7 @@
 - **Q:** For `@RequestParam(required = false, defaultValue = "0") Double minPrice`, what value does `minPrice` receive when the request is `GET /api/products/search?name=laptop`?
   - Key pointer: `@RequestParam String name` without `required = false` is required, so a missing `name` results in a 400 response.
   - **Example:** Input: `GET /api/products/search?name=laptop` → Output: `name = "laptop"`, `minPrice = 0.0`.
-- **Q:** A `POST /api/products` body fails bean validation on a field annotated `@NotBlank`. Which exception is raised and what status does the `GlobalExceptionHandler` in the source return?
+- **Q:** A `POST /api/products` body fails bean validation on a field annotated `@NotBlank`. Which exception is raised and what status does the `GlobalExceptionHandler` on the Spring Boot page return?
   - **Example:** Input: body `{"name": ""}` against `@Valid @RequestBody Product` → Output: `MethodArgumentNotValidException` is handled and the response is `400` with an `ErrorResponse` listing `name: ...`.
 - **Q:** A successful `create` call returns `ResponseEntity.created(URI.create("/api/products/" + id)).body(saved)`. What status code and headers does the client receive?
   - **Example:** Input: `POST /api/products` with a valid body, saved with id `7` → Output: `201 Created` with `Location: /api/products/7` and the saved product as body.
@@ -362,7 +367,7 @@
   - **Example:** Input: `findByDepartmentAndSalaryBetween("IT", 1000, 2000)` → Output: a query equivalent to `WHERE e.department = ?1 AND e.salary BETWEEN ?2 AND ?3`.
 - **Q:** An entity has `@Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;`. Who assigns the id when a new entity is saved?
   - **Example:** Input: `employeeRepo.save(new Employee(...))` → Output: the database auto-increment assigns the value, and the returned entity has a non-null `id`.
-- **Q:** In `Employee`, `manager` is `@ManyToOne @JoinColumn(name = "manager_id")` and `subordinates` is `@OneToMany(mappedBy = "manager")`. Which side owns the foreign key column?
+- **Q:** Suppose in `Employee`, `manager` is `@ManyToOne @JoinColumn(name = "manager_id")` and `subordinates` is `@OneToMany(mappedBy = "manager")`. Which side owns the foreign key column?
   - Key pointer: `mappedBy` marks the inverse side, so the `employees` table's `manager_id` column is owned by the `@ManyToOne` side.
   - **Example:** Input: `Employee boss` with `e.setManager(boss)` and saved → Output: `manager_id` is written on `e`'s row; `boss.getSubordinates()` is not a stored column.
 - **Q:** Loading 100 orders with a `LAZY` `items` collection, then calling `order.getItems().size()` in a loop, how many SQL statements run, and what is the standard fix?
@@ -386,11 +391,11 @@
 - **Q:** Eureka client with `@LoadBalanced` on a `RestTemplate` bean. Why does `http://INVENTORY-SERVICE/api/products/7` work without a host and port?
   - Key pointer: without `@LoadBalanced`, `RestTemplate` cannot resolve a logical service name and the request fails with an unknown-host error.
   - **Example:** Input: `restTemplate.getForObject("http://INVENTORY-SERVICE/api/products/7", ...)` → Output: Eureka resolves the name to a registered instance and the call is load-balanced across instances.
-- **Q:** With `slidingWindowSize: 10` and `failureRateThreshold: 50`, six of the last ten calls to `inventoryService` failed. What state is the circuit breaker in, and what does a caller receive?
-  - **Example:** Input: 6 failures out of the last 10 calls (60%) → Output: the circuit moves to `OPEN`; further calls fail fast and `fallbackStock(productId, ex)` returns `new StockInfo(productId, -1, "UNKNOWN")`.
-- **Q:** For `@CircuitBreaker(name = "inventoryService", fallbackMethod = "fallbackStock")`, what must the fallback method's signature look like?
-  - Key pointer: the fallback must have the same return type and parameters as the protected method, plus an extra trailing `Exception` parameter.
-  - **Example:** Input: `checkInventory(Long productId)` returns `StockInfo` → Output: `fallbackStock(Long productId, Exception ex)` returning `StockInfo` is a valid fallback.
+- **Q:** With `slidingWindowSize: 10` and `failureRateThreshold: 50`, six of the last ten calls to `productService` failed. What state is the circuit breaker in, and what does a caller receive?
+  - **Example:** Input: 6 failures out of the last 10 calls (60%) → Output: the circuit moves to `OPEN`; further calls fail fast and `getDefaultProduct(id, ex)` returns the "Default Product".
+- **Q:** For `@CircuitBreaker(name = "productService", fallbackMethod = "getDefaultProduct")`, what must the fallback method's signature look like?
+  - Key pointer: the fallback must have the same return type and parameters as the protected method, plus an extra trailing exception parameter.
+  - **Example:** Input: `getProduct(Long id)` returns `CompletableFuture<Product>` → Output: `getDefaultProduct(Long id, Exception ex)` returning `CompletableFuture<Product>` is a valid fallback.
 - **Q:** A client calls one public URL, `https://api.example.com/orders/7`, and the order service runs on a private host. What component routes the request and where can authentication be applied?
   - **Example:** Input: gateway route `/orders/**` to `order-service` → Output: the gateway forwards `GET /orders/7` to `order-service`, and can validate the JWT before forwarding.
 - **Q:** Five microservices all need the same database URL and a feature flag, and the team wants one place to change them. Which microservices component provides that, and how do services get their settings?
@@ -450,5 +455,5 @@
 - **Q:** A bike's service is due at 500km OR 3 months, whichever first — print eligibility.
   - Key pointer: this is an OR condition, not AND.
   - **Example:** Input: 500 km and 1 month since last service → Output: `due` (the km threshold is met, and OR needs only one condition).
-- **Q:** Given a land "zone" number, determine max building height per a zone-range table (1-5→30m, etc.), or "prohibited" outside all ranges.
-  - **Example:** Input: zone 7 (assuming the next range 6-10 maps to 45m) → Output: `45m`; zone 12 with no matching range → Output: `prohibited`.
+- **Q:** Given a land "zone" number, determine max building height per a zone-range table (1-5→30m, 6-10→45m), or "prohibited" outside all ranges.
+  - **Example:** Input: zone 7 → Output: `45m`; zone 12 with no matching range → Output: `prohibited`.

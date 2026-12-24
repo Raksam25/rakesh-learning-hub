@@ -30,11 +30,13 @@ The JVM (Java Virtual Machine) provides platform independence. It loads, verifie
 
 | Memory Area | What it Stores | Shared? | Key Points |
 |---|---|---|---|
-| Method Area (Metaspace) | Class metadata, static variables, constant pool | Yes – all threads | OOM if too many classes loaded |
-| Heap | All objects and instance variables | Yes – all threads | GC runs here; divided into Young/Old Gen |
+| Method Area (Metaspace) | Class metadata, runtime constant pool | Yes – all threads | OOM if too many classes loaded |
+| Heap | All objects, instance variables, static fields, String Pool | Yes – all threads | GC runs here; divided into Young/Old Gen |
 | Stack | Method frames: local vars, operand stack, references | No – per thread | StackOverflowError on deep recursion |
 | PC Register | Address of current bytecode instruction | No – per thread | Undefined for native methods |
 | Native Method Stack | Native (C/C++) method calls | No – per thread | Used with JNI |
+
+> **Where `static` fields live.** Many interview answers say the Method Area. In HotSpot since Java 8, static field values are stored on the heap with the `Class` object, and Metaspace holds class metadata.
 
 ### Heap – Young & Old Generation
 
@@ -63,7 +65,7 @@ Car car = new Car();
 
 ### Why `main()` is static
 
-JVM needs to call `main()` without creating any object. `static` means the method belongs to the class itself, so JVM can invoke `ClassName.main(args)` directly.
+JVM needs to call `main()` without creating any object. `static` means the method belongs to the class itself, so JVM can invoke `ClassName.main(args)` directly. From Java 25 an instance `main` method is also allowed ([JEP 512](https://openjdk.org/jeps/512)); the launcher then creates the object for you.
 
 ```java
 public static void main(String[] args) {
@@ -127,7 +129,7 @@ List<String> list = new ArrayList<>();
 
 ### Type Casting
 
-**Widening (implicit):** `byte → short → int → long → float → double`. Safe, no data loss.
+**Widening (implicit):** `byte → short → int → long → float → double`. No cast needed. `int`/`long` → `float` and `long` → `double` can lose precision: `(float) 16777217` is `16777216.0`.
 
 ```java
 int i = 100;
@@ -304,7 +306,7 @@ a.sound();  // prints "Woof" — decided at runtime
 | Aspect | Static (Class) Members | Instance Members |
 |---|---|---|
 | Belongs to | Class | Object (instance) |
-| Memory | Method Area (one copy) | Heap (one copy per object) |
+| Memory | One copy per class | Heap (one copy per object) |
 | Access | `ClassName.member` | `objectRef.member` |
 | Object needed? | No | Yes |
 | Lifetime | From class load to unload | From object creation to GC |
@@ -746,8 +748,8 @@ employees.sort(byName.thenComparing(bySalary));
 | Aspect | Fail-fast | Fail-safe |
 |---|---|---|
 | Throws | `ConcurrentModificationException` if modified during iteration | No exception |
-| How it detects | `modCount` counter check | Iterates over a copy of collection |
-| Memory | No extra memory | Extra memory for copy |
+| How it works | `modCount` counter check | Snapshot (`CopyOnWriteArrayList`) or weakly consistent view of the live data (`ConcurrentHashMap`, may or may not show later changes) |
+| Memory | No extra memory | A copy on each write for `CopyOnWriteArrayList`; no copy for `ConcurrentHashMap` |
 | Examples | `ArrayList`, `HashMap`, `HashSet` | `CopyOnWriteArrayList`, `ConcurrentHashMap` |
 | Use case | Single-threaded, debug help | Multi-threaded safe iteration |
 
@@ -839,7 +841,7 @@ try {
 try {
     conn = dataSource.getConnection();
 } catch (SQLException e) {
-    throw new DataAccessException("Failed to connect", e);  // wrap and rethrow
+    throw new RepositoryException("Failed to connect", e);  // your own RuntimeException subclass
 }
 ```
 
@@ -1019,7 +1021,7 @@ class Counter {
 
 > **NOTE:** `count++` is NOT atomic! It's read-modify-write — 3 operations. Without sync, two threads can both read same value, both add 1, and write same result → lost update.
 
-**Project example** — `InventoryService.reserveStock()` must be synchronized to prevent overselling. Two concurrent checkout requests for the last item both passed the `stock > 0` check before synchronization was added, resulting in -1 stock.
+**Project example** — `InventoryService.reserveStock()` must be synchronized to prevent overselling. Two concurrent checkout requests for the last item both passed the `stock > 0` check before synchronization was added, resulting in -1 stock. `synchronized` only protects one JVM: with several application instances, use a database lock or a version check (optimistic locking).
 
 ---
 
@@ -1301,8 +1303,8 @@ names.stream()
     .forEach(System.out::println);   // instance method — specific
 
 // Constructor reference
-List<List<Integer>> lists = Stream.of(1, 2, 3)
-    .map(ArrayList::new)             // new ArrayList(element)
+List<StringBuilder> builders = names.stream()
+    .map(StringBuilder::new)         // new StringBuilder(name)
     .collect(Collectors.toList());
 ```
 
@@ -1394,7 +1396,7 @@ list.parallelStream()   // or: list.stream().parallel()
 |---|---|---|
 | Thread usage | Single thread | ForkJoinPool common pool |
 | Performance | Better for small data | Better for large data, CPU-bound tasks |
-| Order | Maintains encounter order | May not maintain order |
+| Order | Maintains encounter order | `collect` keeps encounter order; `forEach` does not (use `forEachOrdered`) |
 | State sharing | Safe | Unsafe with shared mutable state |
 | Overhead | None | Thread coordination overhead |
 

@@ -1,6 +1,6 @@
 # Java / DSA Practice Question Bank
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > **Scope.** A topic-grouped bank of Java and DSA practice problems: basics, loops
 > and digit manipulation through arrays, strings, recursion, sorting, searching,
@@ -58,12 +58,12 @@
 - Digit count: `(int)(Math.log10(n)) + 1` (careful for n=0) or loop-divide.
 - `static` fields/methods belong to the class, shared across all instances — unlike instance fields.
 - Casting `(int)` on a double truncates toward zero (doesn't floor).
-- Primitive types (8): `byte` (1 B, -128 to 127, default `0`, wrapper `Byte`); `short` (2 B, -32,768 to 32,767, default `0`, `Short`); `int` (4 B, -2³¹ to 2³¹-1 ≈ ±2.1 billion, default `0`, `Integer`); `long` (8 B, -2⁶³ to 2⁶³-1, default `0L`, `Long`); `float` (4 B, ~±3.4×10³⁸, ~7 decimal digits, default `0.0f`, `Float`); `double` (8 B, ~±1.8×10³⁰⁸, ~15 decimal digits, default `0.0`, `Double`); `char` (2 B, 0 to 65,535, Unicode UTF-16, default `'\u0000'`, `Character`); `boolean` (1 B per the reference, only `true` or `false`, default `false`, `Boolean`).
+- Primitive types (8): `byte` (1 B, -128 to 127, default `0`, wrapper `Byte`); `short` (2 B, -32,768 to 32,767, default `0`, `Short`); `int` (4 B, -2³¹ to 2³¹-1 ≈ ±2.1 billion, default `0`, `Integer`); `long` (8 B, -2⁶³ to 2⁶³-1, default `0L`, `Long`); `float` (4 B, ~±3.4×10³⁸, ~7 decimal digits, default `0.0f`, `Float`); `double` (8 B, ~±1.8×10³⁰⁸, ~15 decimal digits, default `0.0`, `Double`); `char` (2 B, 0 to 65,535, Unicode UTF-16, default `'\u0000'`, `Character`); `boolean` (size not defined by the JVM spec, only `true` or `false`, default `false`, `Boolean`).
 - Literal rules: integer literals default to `int` (`3_000_000_000` alone is a compile error); add `L` for `long` (`1_000_000_000L`); decimal literals default to `double` (`float f = 19.99;` does not compile, use `19.99f`); underscores in numeric literals are allowed since Java 7 for readability.
 - Default values apply only to fields (instance and static): `int`/`long`/`double` fields start at `0`/`0L`/`0.0`, `boolean` fields at `false`, `char` at `'\u0000'`. Local variables get no default and must be assigned before use, or the compiler rejects the code.
 - Reference types (`String`, arrays, `List<String>`, wrapper classes) store a reference (memory address) to an object on the Heap; their default is `null`. Calling a method on a `null` reference throws `NullPointerException`. `String` literals are interned in the String Pool; `int[] nums = {1, 2, 3}` is an array on the Heap.
 - Wrapper classes (`Byte`, `Short`, `Integer`, `Long`, `Float`, `Double`, `Character`, `Boolean`) are reference types, so they can hold `null`, while primitives cannot. Unboxing a `null` wrapper (`int y = nullInteger;`) throws `NullPointerException`.
-- Widening (implicit, no cast): `byte` → `short` → `int` → `long` → `float` → `double`; `char` widens to `int` and up. Widening never fails to compile, but `int`/`long` → `float` and `long` → `double` can lose precision (e.g. `float f = 123456789;` gives `1.23456792E8`), so the reference's "no data loss" holds only for the integer-to-integer and `float`-to-`double` steps.
+- Widening (implicit, no cast): `byte` → `short` → `int` → `long` → `float` → `double`; `char` widens to `int` and up. Widening never fails to compile, but `int`/`long` → `float` and `long` → `double` can lose precision (e.g. `float f = 123456789;` gives `1.23456792E8`), so only the integer-to-integer and `float`-to-`double` steps are always lossless.
 - Narrowing (explicit cast required, may lose data): `(int) 9.9` → `9` and `(int) -9.9` → `-9` (truncates toward zero, does not floor). Integer narrowing wraps modulo 2ⁿ: `(byte) 200` → `-56`, `(short) 70000` → `4464`. Casting a `double` out of range to `int` clamps to `Integer.MAX_VALUE`/`Integer.MIN_VALUE` rather than wrapping.
 - `char` arithmetic: `char c = 'A'; c + 1` is an `int` expression (`66`); you must cast back (`(char)(c + 1)` → `'B'`). `char` stores a numeric code unit, so `'A' < 'a'` compares 65 < 97.
 - Autoboxing caches small wrapper values: `Integer` values from `-128` to `127` are cached, so `==` on boxed values in that range is `true` but outside it is usually `false`. Use `.equals()` to compare boxed values by value.
@@ -165,9 +165,9 @@
 - **Q:** A has 20 mangoes and B leftover slices (1 mango → 3 slices, 2 slices → 1 milkshake); find max milkshakes, accounting for slices carried over.
   - **Example:** Input: `A = 1, B = 1` → Output: `2`
   - Key pointer: greedy "trade-in" problem, same pattern as classic "bottle-cap exchange" puzzles.
-- **Q:** How many times must you divide N by 2 to reach 1?
-  - **Example:** Input: `N = 8` → Output: `3`
-  - Key pointer: ceil(log2(N)).
+- **Q:** How many times must you divide N by 2 (integer division) to reach 1?
+  - **Example:** Input: `N = 9` → Output: `3` (9 → 4 → 2 → 1)
+  - Key pointer: floor(log2(N)).
 - **Q:** What is the sum formula for the first n natural numbers?
   - **Example:** Input: `n = 4` → Output: `10`
   - Key pointer: n*(n+1)/2.
@@ -264,7 +264,7 @@
   - **Example:** Input: `n = 27` → Output: `3 iterations (i = 1, 2, 3)`
 - **Q:** Complexity of three sequential (non-nested) O(N²) blocks run back to back? → still O(N²), sequential same-order blocks sum, not multiply.
   - **Example:** Input: `N = 3` → Output: `27 steps (3 × 9)`
-- **Q:** Complexity of a loop where outer runs 2^N times and inner while loop runs up to i times? → O(N·2^N) — don't ignore the inner loop's contribution.
+- **Q:** Complexity of a loop where `i` runs from 0 to 2^N - 1 and an inner while loop runs `i` times? → O(4^N) — the inner loop depends on `i`, which grows to 2^N.
   - **Example:** Input: `N = 2` → Output: `6 inner steps (0 + 1 + 2 + 3)`
 - **Q:** Complexity of `while(n>0){ n++; n-=2; }`? → O(n) (net change per iteration is -1); don't be misled into "infinite loop."
   - **Example:** Input: `n = 5` → Output: `5 iterations`
@@ -287,7 +287,7 @@
 Short "what is the time complexity of this loop" questions of the kind that come up throughout an intro DSA course, written out here with a plausible set of answer options. Every "Reasoning answer" is my own derivation — none of these are an official answer key, so work the complexity out yourself and treat my answer as a check, not an authority.
 
 - **Q:** "What is the number of times we need to divide N by 2 till it reaches 1?" Options: `ceil(logN)` / `floor(logN)` / `logN` / `n/2`.
-  - Reasoning answer: `ceil(logN)` (base 2).
+  - Reasoning answer: `floor(logN)` (base 2) with integer division; `ceil(logN)` applies only if each half is rounded up.
 - **Q:** Find the number of times this code runs, where N is a perfect square:
   ```java
   for i -> 1 to N
@@ -534,7 +534,7 @@ Short "what is the time complexity of this loop" questions of the kind that come
   }
   ```
   Options: `O(n)` / `O(logn)` / `O(1)` / `None of these` / `O(n^2)`.
-  - Key pointer: trace the recursion tree — one branch decreases by 1 each call, forcing roughly `n` levels before hitting an even number, so the dominant branch gives `O(n)`.
+  - Key pointer: `n - 1` is even whenever `n` is odd, so that branch returns at once; only the `n / 2` branch recurses, giving `O(log n)`, which is `None of these` here.
 - **Q:** Given `n >= m, n > m`, what is the time complexity of this C++-style GCD function (Θ/Ω notation)?
   ```cpp
   int gcd(int n, int m) {
@@ -548,7 +548,7 @@ Short "what is the time complexity of this loop" questions of the kind that come
   - Key pointer: this is Euclid's algorithm — by Lamé's theorem its running time is `Θ(log(min(n,m)))`, matching `Θ(logn)`.
 
 ---
-- **Q:** (Degree contest, "Find Time Complexity - 15") What is the time complexity of:
+- **Q:** What is the time complexity of:
   ```java
   public static void function(int n) {
       for (int i = 0; i < n; i++) {
@@ -601,18 +601,18 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Hollow Pyramid — row `i` (of N) has `(N-i+1)` stars, then `2*(i-1)` spaces, then `(N-i+1)` stars (so row 1 is fully solid). Constraints: `2 <= N <= 100`.
   - **Example:** Input: `N = 3` → Output: `***/** **/* ****` (row 1: 3 stars; row 2: 2 stars, 2 spaces, 2 stars; row 3: 1 star, 4 spaces, 1 star)
   - Key pointer: this is the one "Full Pyramid" variant where row 1 (widest) is on top and fully solid, unlike the standard pyramid which narrows going up.
-- **Q:** Star Pattern II — hollow inverted right triangle: row 1 is `N` stars; each row after has a `*` at the start, a `*` at the position mirroring the previous row's gap, and nothing else; narrows to a single `*`. Constraints: `1 <= N <= 1000`.
-  - **Example:** Input: `N = 4` → Output: `****/*  /*  /* ` *(exact inner spacing confirmed for N=7: `*******/*     */*   /* /**/*`, which narrows irregularly — verify against the actual platform output before relying on exact spacing)*
+- **Q:** Star Pattern II — hollow inverted right triangle: row 1 is `N` stars; row `i` (2..N-1) is `*`, then `N-i-1` spaces, then `*`; the last row is a single `*`. Constraints: `1 <= N <= 1000`.
+  - **Example:** Input: `N = 4` → Output: `****/* */**/*`
 - **Q:** Photo Frame Pattern — a hollow square: full row of `N` stars, then `(N-2)` middle rows of `*` + `(N-2)` spaces + `*`, then a full row of `N` stars again. Constraints: `3 <= N <= 100`.
   - **Example:** Input: `N = 4` → Output: `****/*  */*  */****`
 - **Q:** Hollow Inverted Pyramid — mirrors the Hollow Pyramid but narrow-at-top: row `i` has `i` stars, `2*(N-i)` spaces, `i` stars (row N is fully solid). Constraints: `2 <= N <= 100`.
-  - **Example:** Input: `N = 3` → Output: `*    */**  **/*****` (row 1: 1 star, 4 spaces, 1 star; row 2: 2 stars, 2 spaces, 2 stars; row 3: 5 stars solid)
+  - **Example:** Input: `N = 3` → Output: `*    */**  **/******` (row 1: 1 star, 4 spaces, 1 star; row 2: 2 stars, 2 spaces, 2 stars; row 3: 6 stars solid)
 - **Q:** Full Numeric Pyramid — row `i` (of N) occupies `2N-1` slots; it has `2i-1` numbers centered, rising from `i` at the edges to `2i-1` at the center then falling back to `i`, padded with `0` elsewhere, each number/zero followed by exactly one space. Constraints: `2 <= N <= 100`.
-  - **Example:** Input: `N = 3` → Output: `0 0 1 0 0 /0 2 3 2 0 /3 4 5 4 3 ` *(derived from the N=5 pattern shown: row i has values i, i+1, ..., 2i-1, ..., i+1, i centered in 2N-1 slots)*
+  - **Example:** Input: `N = 3` → Output: `0 0 1 0 0 /0 2 3 2 0 /3 4 5 4 3 ` *(row i has values i, i+1, ..., 2i-1, ..., i+1, i centered in 2N-1 slots)*
 - **Q:** Full Pyramid of stars — row `i` has `(N-i)` leading spaces then `i` stars, each star followed by exactly one space. Constraints: `2 <= N <= 100`.
   - **Example:** Input: `N = 3` → Output: `  * / * * /* * * `
-- **Q:** Hollow Inverted Half Pyramid — row `i` (1..N) has a `*` at position 1 and a `*` at position `(N-i+1)` further right (i.e. `(N-i+1)` spaces between the two stars on row 1, shrinking by one each row), ending in a single `*` on the last row. Constraints: `2 <= N <= 100`.
-  - **Example:** Input: `N = 3` → Output: `*  */* */*` (row1: 2 spaces between; row2: 1 space between; row3: single star, no pair)
+- **Q:** Hollow Inverted Half Pyramid — row `i` (1..N-1) is `*`, then `N-i` spaces, then `*`; the last row is a single `*`. Constraints: `2 <= N <= 100`.
+  - **Example:** Input: `N = 3` → Output: `*  */* */*` (row1: 2 spaces between; row2: 1 space between; row3: single star)
 - **Q:** Different Number Triangle — row `i` uses multiplier `m = N-i+1`; values are `m, 2m, 3m, ..., (2i-1)*m`, centered in `2N-1` slots, `0` elsewhere, single-space separated with a trailing space. Constraints: `2 <= N <= 100`.
   - **Example:** Input: `N = 2` → Output: `0 2 0 /1 2 3 ` (row1: m=2, single value "2" centered; row2: m=1, values "1 2 3")
 - **Q:** Half Diamond — `2N-1` rows total: stars increase 1..N then decrease back N-1..1, left-aligned, no trailing spaces. Constraints: `2 <= N <= 100`.
@@ -629,7 +629,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 ## 5. Arrays — Basics
 
 **Reference:**
-- Arrays are objects in Java — passed by reference to methods; mutating elements inside a method affects the caller's array.
+- Arrays are objects: a method receives a copy of the reference (Java is always pass-by-value), so mutating elements affects the caller's array but reassigning the parameter does not.
 - `arr.length` (no parens, it's a field, not a method — unlike `String.length()`/`List.size()`).
 - Reverse in-place: two pointers from both ends, swap and move inward.
 - Rotation by k: `k %= n` first, then reverse-whole + reverse-two-halves trick, O(n) time O(1) space.
@@ -678,7 +678,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
       System.out.println(arr[3]);
   }
   ```
-  - Key pointer: arrays are passed by reference in Java — output is 98, not 40.
+  - Key pointer: the method gets a copy of the reference to the same array — output is 98, not 40.
   - **Example:** Input: `arr = {10, 20, 30, 40, 50}`, then `fun(arr)` → Output: `98`
 - **Q:** You can increase any single array element by 1 per second; find minimum time to make all elements equal.
   - Key pointer: answer = sum(max - A[i]) for all i.
@@ -719,7 +719,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given a binary string, flip at most one contiguous subrange to maximize count of 1s; return lexicographically smallest valid [L,R], or empty if no flip helps.
   - **Example:** Input: `"010"` (0-based indices) → Output: `[0, 0]` (flipping index 0 gives `"110"`, which has the max of 2 ones and is the lexicographically smallest valid range)
 - **Q:** Given array A and integer B, find minimum swaps to bring all elements ≤B together (swaps between any two elements).
-  - Key pointer: sliding window of size k=count(≤B); minimize swaps = maximize "bad" elements already inside some window of that size, then answer = that max.
+  - Key pointer: sliding window of size k=count(≤B); the answer is the minimum number of "bad" elements (>B) in any window of that size.
   - **Example:** Input: `A = [1, 5, 2, 6, 3]`, `B = 3` → Output: `1` (swap 5 with 3)
 - **Q:** Given a permutation of [0..N-1], find the minimum swaps to sort it ascending.
   - Key pointer: cycle decomposition — min swaps for a cycle of length k is (k-1).
@@ -827,7 +827,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - Key pointer: first record which rows and columns contain a zero (boolean arrays), then zero them in a second pass so newly zeroed cells do not spread the zeros incorrectly.
   - **Example:** Input: `[[1,2,3,4],[5,6,7,0],[9,2,0,4]]` → Output: `[[1,2,0,0],[0,0,0,0],[0,0,0,0]]` (A[1][3] = 0 zeroes row 1 and column 3; A[2][2] = 0 zeroes row 2 and column 2)
 - **Q:** Given an array A of N integers and integer B, you may set any single element of A to -1 in one operation. Find the minimum number of operations so that the maximum element of the resulting array equals B; return -1 if it is not possible.
-  - Key pointer: the maximum can only be lowered, so if any element is below B the answer is -1; otherwise repeatedly turn the current maximum into -1 (in sorted descending order) until the maximum equals B, counting the operations.
+  - Key pointer: the maximum can only be lowered, so if B is not in the array the answer is -1; otherwise every element greater than B must be set to -1, so the answer is that count.
   - **Example:** Input: `A = [2, 4, 3, 1, 5]`, `B = 3` → Output: `2` (set 5 and then 4 to -1, leaving max 3); Input: `A = [1, 4, 2]`, `B = 3` → Output: `-1`
 - **Q:** Given N, M, Q and an N×M matrix A filled with 1..N·M in row-major order, process Q queries: type 1 C1 C2 swaps columns C1 and C2; type 2 R1 R2 swaps rows R1 and R2; type 3 X1 Y1 X2 Y2 prints A[X1][Y1] | A[X2][Y2]; type 4 X1 Y1 X2 Y2 prints A[X1][Y1] & A[X2][Y2]. Constraints: 1 ≤ N, M, Q ≤ 10^5. Print the answer of each type 3 or 4 query on its own line.
   - Key pointer: keep row and column permutation arrays (row index map and column index map) so swaps are O(1); each lookup then goes through the maps to the original cell.
@@ -999,13 +999,13 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `A = [[1,1],[1,1]]` → Output: `16`; `A = [[1,2],[3,4]]` → Output: `40`
 - **Q:** Given an N×M matrix A and Q queries, each query gives top-left (b,c) and bottom-right (d,e) as 1-based indexes; for each query return the sum of the submatrix mod 1e9+7. Constraints: 1 <= N,M <= 1000, -1e5 <= A[i][j] <= 1e5, 1 <= Q <= 1e5.
   - Key pointer: build a 2D prefix-sum table, then each query is pre[d][e] - pre[b-1][e] - pre[d][c-1] + pre[b-1][c-1]; take the result mod 1e9+7 with non-negative normalization.
-  - **Example:** Input: `A = [[1,2,3],[4,5,6],[7,8,9]]`, queries `(1,1,2,2)` and `(2,2,3,3)` → Output: `[12, 28]` (derived from the statement, not shown on screen)
+  - **Example:** Input: `A = [[1,2,3],[4,5,6],[7,8,9]]`, queries `(1,1,2,2)` and `(2,2,3,3)` → Output: `[12, 28]`
 - **Q:** Given an N×N matrix A and integer B (1 <= B <= N), find the maximum sum of any B×B square submatrix. Constraints: 1 <= N <= 1000, -100 <= A[i][j] <= 100.
   - Key pointer: prefix sums over the matrix give each B×B square sum in O(1); take the maximum over all top-left corners.
-  - **Example:** Input: `A = [[1,1,1,1,1],[2,2,2,2,2],[3,8,6,7,3],[4,4,4,4,4],[5,5,5,5,5]]`, `B = 3` → Output: `48`; `A = [[2,2],[2,2]]`, `B = 2` → Output: `8` (derived from the statement, not shown on screen)
+  - **Example:** Input: `A = [[1,1,1,1,1],[2,2,2,2,2],[3,8,6,7,3],[4,4,4,4,4],[5,5,5,5,5]]`, `B = 3` → Output: `48`; `A = [[2,2],[2,2]]`, `B = 2` → Output: `8`
 - **Q:** Given a row-wise and column-wise sorted N×M matrix A, return the maximum sum over all non-empty submatrices. Values may be negative. Constraints: 1 <= N,M <= 1000, -1e9 <= A[i][j] <= 1e9.
-  - Key pointer: start from the top-right corner and use a running column-sum scheme, or apply the O(N²·M) row-pair compression with Kadane on column sums; the matrix ordering allows pruning.
-  - **Example:** Input: `A = [[-5,-4,-3],[-1,2,3],[2,2,4]]` → Output: `12` (submatrix `-1 2 3`); `A = [[1,2,3],[4,5,6],[7,8,9]]` → Output: `45`
+  - Key pointer: because rows and columns are sorted, a best submatrix always ends at the bottom-right cell, so compute the sum of each such rectangle with suffix sums and take the maximum: O(N·M).
+  - **Example:** Input: `A = [[-5,-4,-3],[-1,2,3],[2,2,4]]` → Output: `12` (the bottom two rows); `A = [[1,2,3],[4,5,6],[7,8,9]]` → Output: `45`
 - **Q:** Given a string A, an integer B (max number of changes), and a single character C, find the maximum number of contiguous characters equal to C you can obtain in A after making at most B changes (a change replaces any character at any index with any character). Constraints: 1 <= len(A) <= 10000, 1 <= B <= 10000, len(C) = 1.
   - Key pointer: sliding window that keeps at most B non-C characters; the window length is the answer, grow the right end and shrink the left whenever the non-C count exceeds B.
   - **Example:** Input: A = "oyorooms", B = 1, C = "o" → Output: `4`; Input: A = "abacus", B = 2, C = "a" → Output: `4`
@@ -1230,7 +1230,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given binary array B length A, count subarrays whose bitwise OR of all elements is 1.
   - **Example:** Input: `B = [0, 1, 0]` → Output: `4` (`[1]`, `[0,1]`, `[1,0]`, `[0,1,0]`)
 - **Q:** Alex's score starts at 0; each turn either double it or +1; min "+1" moves to reach exactly score A.
-  - Key pointer: equals the popcount of A (excluding leading bit).
+  - Key pointer: equals the popcount of A (the number of set bits).
   - **Example:** Input: `A = 5` → Output: `2` (0 →+1→ 1 →×2→ 2 →×2→ 4 →+1→ 5)
 - **Q:** Boomer's food stash doubles daily starting at 1 unit; given net total received, find number of "well-behaved" days.
   - Key pointer: popcount of the total.
@@ -1242,8 +1242,8 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - Key pointer: build answer bit by bit from highest down, greedily check if ≥2 numbers share the candidate pattern.
   - **Example:** Input: `A = [3, 5, 6]` → Output: `4` (`5 & 6 = 4`)
 - **Q:** Given A, find X (largest < A) and Y (smallest > A) such that XOR-sum equals arithmetic sum with A; find X^Y.
-  - Key pointer: X = flip A's lowest set bit to 0; Y = flip A's lowest unset bit to 1.
-  - **Example:** Input: `A = 5` (101) → Output: `3` (X = 4, Y = 7, `4 ^ 7 = 3`)
+  - Key pointer: XOR equals sum only when the two numbers share no set bits. X = the complement of A within A's bit length; Y = the smallest power of two greater than A.
+  - **Example:** Input: `A = 5` (101) → Output: `10` (X = 2, Y = 8, `2 ^ 8 = 10`)
 - **Q:** Find the pair with minimum XOR value in an array.
   - Key pointer: sort first — the minimum-XOR pair is always adjacent after sorting.
   - **Example:** Input: `A = [9, 5, 3]` → Output: `6` (pair 3, 5: `3 ^ 5 = 6`)
@@ -1373,10 +1373,10 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: foo(3, 5) → Output: 243
 - **Q:** Given `int foo(int x) { if (x <= 2) return x; return foo(x-1) + foo(x-2) + foo(x-3); }` (main prints `foo(5)`), what value is printed?
   - Key pointer: foo(0)=0, foo(1)=1, foo(2)=2, then compute bottom-up: foo(3)=3, foo(4)=6, foo(5)=11.
-  - **Example:** Input: `foo(5)` → Output: `11` (derived from the code; the MCQ options were 11, 15, 12, 10, None of these)
-- **Q:** Given `int bar(x,y){ if(y==0) return 0; return x + bar(x,y-1); }` and `int foo(x,y){ if(y==0) return 1; return bar(x, foo(x,y-1)); }`, what does `foo(3,5)` return? (Same code is shown in C++, Java, Python and C#.)
+  - **Example:** Input: `foo(5)` → Output: `11` (MCQ options: 11, 15, 12, 10, None of these)
+- **Q:** Given `int bar(x,y){ if(y==0) return 0; return x + bar(x,y-1); }` and `int foo(x,y){ if(y==0) return 1; return bar(x, foo(x,y-1)); }`, what does `foo(3,5)` return?
   - Key pointer: bar(x,y) = x*y and foo(x,y) = x*foo(x,y-1) with foo(x,0)=1, so foo(x,y) = x^y.
-  - **Example:** Input: `foo(3,5)` → Output: `243` (derived from the code; no answer shown on screen)
+  - **Example:** Input: `foo(3,5)` → Output: `243`
 
 ## 11. Binary Search
 
@@ -1471,7 +1471,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 ---
 - **Q:** Given an N×M matrix A whose rows and columns are both sorted in non-decreasing order, and an integer B, return the position of B encoded as `i*1009 + j` using 1-based row i and column j. If B occurs several times return the smallest such code; return -1 if absent. Expected time is linear. Constraints: 1 <= N,M <= 1000, -1e5 <= A[i][j], B <= 1e5.
   - Key pointer: start at the top-right corner; if the cell equals B record it and move left, if it is greater move left, else move down (staircase search).
-  - **Example:** Input: `A = [[1,2,3],[4,5,6],[7,8,9]]`, `B = 2` → Output: `1011` (row 1, column 2); `A = [[1,2],[3,3]]`, `B = 3` → Output: `2019` (smallest code, row 2 column 1) (derived from the statement, not shown on screen)
+  - **Example:** Input: `A = [[1,2,3],[4,5,6],[7,8,9]]`, `B = 2` → Output: `1011` (row 1, column 2); `A = [[1,2],[3,3]]`, `B = 3` → Output: `2019` (smallest code, row 2 column 1)
 - **Q:** Given an N×N binary matrix A where each row is sorted (0s then 1s), return the 0-based index of the row with the maximum number of 1s. If two rows tie, return the lower index. Expected time O(rows + cols). Constraints: 1 <= N <= 1000, A[i][j] in {0,1}.
   - Key pointer: staircase walk from the top-right corner: move left while the cell is 1 and record the row, then move down.
   - **Example:** Input: `A = [[0,1,1],[0,0,1],[0,1,1]]` → Output: `0`; `A = [[0,0,0,0],[0,0,0,1],[0,0,1,1],[0,1,1,1]]` → Output: `3`
@@ -1818,7 +1818,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: dictionary `["cat","dog"]`, queries `["cat","cow","dog"]` → Output: `[1,0,1]`
 - **Q:** Given N words (no word a prefix of another), find the shortest unique prefix of each.
   - Key pointer: Trie with a per-node count of passing words; shortest unique prefix ends at the first node with count==1.
-  - **Example:** Input: `["zebra","dove","dog","duck"]` → Output: `["z","dov","dog","duc"]`
+  - **Example:** Input: `["zebra","dove","dog","duck"]` → Output: `["z","dov","dog","du"]`
 - **Q:** Design a contact-finder: add a name, and count contacts starting with a given prefix.
   - Key pointer: Trie with a counter per node, incremented on insert.
   - **Example:** Input: add `"alice"`, add `"alan"`, count prefix `"al"` → Output: `2`
@@ -2269,7 +2269,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - Overloading: same method name with a different parameter type, count or order; resolved at compile time; no `@Override` needed.
 - Overriding: subclass method with an identical signature; resolved at runtime via dynamic dispatch; return type must be same or covariant, access cannot be more restrictive, `@Override` recommended; `static` and `private` methods cannot be overridden.
 - Instance methods dispatch by the object's runtime type, while fields and static members resolve by the declared reference type — the classic exam trap.
-- Static members belong to the class (one copy in Method Area), are accessed as `ClassName.member`, need no object, live from class load to unload, and are shared, so they are not thread-safe by default; use for utilities, counters, constants.
+- Static members belong to the class (one copy per class), are accessed as `ClassName.member`, need no object, live from class load to unload, and are shared, so they are not thread-safe by default; use for utilities, counters, constants.
 - Instance members belong to each object (one copy per object on the heap), are accessed as `objectRef.member`, live from creation to GC, and hold object-specific state.
 - `this` refers to the current instance: `this()` calls a same-class constructor and must be the first line; `this.field` disambiguates a field from a parameter.
 - `super` refers to the parent: `super()` calls the parent constructor and must be the first line; `super.field` reaches a hidden parent field; `super.method()` calls the overridden parent method.
@@ -2390,7 +2390,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - String is immutable: its internal char array never changes; every "modification" (e.g. `s.concat(...)`) creates a NEW String object. Reasons: security (DB URLs, file paths, class loading), safe sharing in the String Pool, thread safety without synchronization, and a cached `hashCode`.
 - String Pool: `"Java"` literals share one pool object; `new String("Java")` creates a heap object outside the pool. `==` compares references, `equals()` compares content, and `intern()` returns the pool reference.
 - Building strings in loops: `+` creates intermediate objects, so use `StringBuilder` (`sb.append(...).append(...)`, then `toString()`). Reverse with `new StringBuilder(s).reverse().toString()`.
-- `StringBuilder` vs `StringBuffer`: both mutable and both use the heap; `StringBuilder` is faster (no sync), `StringBuffer` is synchronized and suits multi-threaded building. Plain `String` is best for fixed text, keys and passwords.
+- `StringBuilder` vs `StringBuffer`: both mutable and both use the heap; `StringBuilder` is faster (no sync), `StringBuffer` is synchronized and suits multi-threaded building. Plain `String` is best for fixed text and keys; for passwords prefer `char[]`, which can be cleared.
 - Common `String` methods: `substring(start,end)` is `[start,end)`; `strip()` is Unicode-aware (Java 11) vs `trim()`; `isBlank()` (Java 11) is true for empty or whitespace-only; `split(regex)`; `formatted()` (`"Hi %s".formatted("John")`).
 - Generics give compile-time type safety, and type parameters are erased at runtime (replaced by `Object` or the bound) — `Box<String>` and `Box<Integer>` are both just `Box` at runtime, so you cannot write `new T()`, `instanceof Box<String>`, or `T.class`.
 - Bounded generic method example: `<T extends Comparable<T>> T max(T a, T b)`.
@@ -2405,7 +2405,7 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - `TreeSet`/`TreeMap` require elements to be `Comparable` (or a `Comparator` supplied) — backed by a Red-Black Tree, O(log n) ops, keeps sorted order; useful methods: `ceiling()`, `floor()`, `higher()`, `lower()`. Null is not allowed (`compareTo` throws NPE).
 - For custom objects in a `HashSet`/`HashMap` key or `PriorityQueue`: override `equals()`+`hashCode()` consistently (HashSet/Map), or implement `Comparable`/supply a `Comparator` (PriorityQueue/TreeSet) — equal objects must produce the same hash.
 - `PriorityQueue` is a min-heap by default: add/poll O(log n), `peek()` O(1) for the min. `ArrayDeque` is O(1) amortized at both ends and faster than `LinkedList` for stack/queue use.
-- Fail-fast iterators (`ArrayList`, `HashMap`, `HashSet`) throw `ConcurrentModificationException` when the collection changes during iteration (via the `modCount` counter). Fail-safe iterators (`CopyOnWriteArrayList`, `ConcurrentHashMap`) iterate over a copy and never throw. Safe removal: `iterator.remove()` or `list.removeIf(...)`.
+- Fail-fast iterators (`ArrayList`, `HashMap`, `HashSet`) throw `ConcurrentModificationException` when the collection changes during iteration (via the `modCount` counter). `CopyOnWriteArrayList` iterates over a snapshot and `ConcurrentHashMap` iterators are weakly consistent; neither throws. Safe removal: `iterator.remove()` or `list.removeIf(...)`.
 - Exception hierarchy: `Throwable` → `Error` (JVM-level, e.g. `OutOfMemoryError`, `StackOverflowError`; don't catch) and `Exception` → `RuntimeException` (unchecked: NPE, ArrayIndexOutOfBounds, ClassCast, IllegalArgument, Arithmetic) or checked (`IOException`, `SQLException`; compiler requires handling).
 - `throw` throws an exception instance inside a method body; `throws` declares checked exceptions a method may throw in its signature. try-with-resources (Java 7+) auto-closes any `AutoCloseable`; multi-catch uses `catch (IOException | SQLException e)`.
 - Exception chaining: `throw new ServiceException("msg", e)` preserves the original cause via `getCause()`. Custom exceptions extend `Exception` (checked) or `RuntimeException` (unchecked).
