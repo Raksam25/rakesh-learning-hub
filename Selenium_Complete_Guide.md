@@ -1,7 +1,10 @@
 # Selenium Complete Guide (Java)
 
-*Last updated: 2026-12-24.*
+*Last updated: 2026-12-25.* · Selenium 4.55.0 · Java 11+
+
 > Covers day-to-day Selenium commands (what each call does, what it sends and what to watch for) and the high-level and low-level design of the Java bindings — for SDET / Senior SDET / Lead SDET roles.
+>
+> For framework layout, parallel runs and interview material, see [SDET Automation Reference](SDET_Automation_Reference.md) and [SDET Java Reference](SDET_Java_Reference.md). The Playwright counterpart of this page is the [Playwright Complete Guide](Playwright_Complete_Guide.md).
 
 ---
 
@@ -22,8 +25,14 @@
 14. [JavaScript ((JavascriptExecutor) driver)](#14-javascript-javascriptexecutor-driver)
 15. [Screenshots, files, print driver.…](#15-screenshots-files-print-driver)
 16. [Exceptions you will meet failure](#16-exceptions-you-will-meet-failure)
-17. [High-level design (HLD)](#17-high-level-design-hld)
-18. [Low-level design (LLD)](#18-low-level-design-lld)
+17. [BiDi: console, errors and network driver.script() / driver.network()](#17-bidi-console-errors-and-network-driverscript--drivernetwork)
+18. [Event listeners new EventFiringDecorator<>(listener)](#18-event-listeners-new-eventfiringdecoratorlistener)
+19. [Grid in practice java -jar selenium-server.jar …](#19-grid-in-practice-java--jar-selenium-serverjar-)
+20. [Page Factory PageFactory.initElements(…)](#20-page-factory-pagefactoryinitelements)
+21. [Selenium 3 to 4: what changed](#21-selenium-3-to-4-what-changed)
+22. [End-to-end example (JUnit 5)](#22-end-to-end-example-junit-5)
+23. [High-level design (HLD)](#23-high-level-design-hld)
+24. [Low-level design (LLD)](#24-low-level-design-lld)
 
 ---
 
@@ -36,6 +45,9 @@ Start & stop
 ├── options.addArguments("--headless=new")
 ├── options.setPageLoadStrategy(PageLoadStrategy.EAGER)
 ├── options.setAcceptInsecureCerts(true)
+├── options.setBrowserVersion("stable") / setProxy(p)
+├── options.setUnhandledPromptBehaviour(b) / setStrictFileInteractability(true)
+├── options.setExperimentalOption("prefs" | "mobileEmulation", map)
 ├── driver.close()
 └── driver.quit()
 
@@ -68,6 +80,7 @@ switchTo()
 
 manage()
 ├── manage().addCookie(new Cookie("k","v"))
+├── new Cookie.Builder("k","v").isHttpOnly(true).build()
 ├── manage().getCookies()
 ├── manage().getCookieNamed("k")
 ├── manage().deleteCookieNamed("k")
@@ -135,6 +148,8 @@ Waits
 ├── …alertIsPresent() / numberOfWindowsToBe(n) / frameToBeAvailableAndSwitchToIt(by)
 ├── …and(..) / or(..) / not(..)
 ├── new FluentWait<>(driver).withTimeout(..).pollingEvery(..).ignoring(..)
+├── wait.withMessage("…")
+├── …visibilityOfAllElementsLocatedBy / elementSelectionStateToBe / jsReturnsValue
 └── wait.until(d -> d.findElements(by).size() > 3)
 
 Mouse & keyboard
@@ -146,7 +161,8 @@ Mouse & keyboard
 ├── sendKeys(Keys.TAB)
 ├── scrollToElement(el) / scrollByAmount(x,y)
 ├── moveByOffset(x,y) / moveToLocation(x,y)
-└── pause(Duration)
+├── pause(Duration)
+└── ((Interactive) driver).resetInputState()
 
 Dropdowns
 ├── selectByVisibleText("India")
@@ -170,7 +186,8 @@ Screenshots, files, print
 ├── fileInput.sendKeys("/abs/path/a.pdf")
 ├── ((RemoteWebDriver) driver).setFileDetector(new LocalFileDetector())
 ├── ((HasDownloads) driver).getDownloadableFiles() / downloadFile(name, dir)
-└── ((PrintsPage) driver).print(new PrintOptions())
+├── ((PrintsPage) driver).print(new PrintOptions())
+└── ((HasVirtualAuthenticator) driver).addVirtualAuthenticator(options)
 
 Exceptions you will meet
 ├── NoSuchElementException
@@ -181,11 +198,20 @@ Exceptions you will meet
 ├── NoSuchFrameException / NoSuchWindowException / NoAlertPresentException
 ├── UnhandledAlertException
 └── SessionNotCreatedException
+
+BiDi, events, Page Factory
+├── options.enableBiDi()
+├── driver.script().addConsoleMessageHandler / addJavaScriptErrorHandler
+├── driver.network().addAuthenticationHandler / addRequestHandler
+├── new EventFiringDecorator<>(listener).decorate(driver)
+└── PageFactory.initElements(driver, page)
 ```
 
 ---
 
-> The Java snippets assume `driver` is an open `WebDriver` and `wait` is a `WebDriverWait`. Ids and names such as `save` or `pay-frame` are placeholders for your own page. Each block stands on its own. If you also import `java.util.*`, import `org.openqa.selenium.NoSuchElementException` explicitly, or the name is ambiguous.
+> The Java snippets assume `driver` is an open `WebDriver` and `wait` is a `WebDriverWait`. Ids and names such as `save` or `pay-frame` are placeholders for your own page. Each block stands on its own. Import Selenium's `NoSuchElementException`, `TimeoutException` and `Proxy` explicitly if you also use `java.util.*`, `java.util.concurrent.*` or `java.lang.reflect.*`, or the names are ambiguous.
+
+> In **Sends**, `POST /url` and other short paths are relative to `/session/{id}`; paths that start with `/session` are shown in full. `script` means the call runs JavaScript in the page, `capability` means it travels with the new-session request, `polls` means repeated commands, and `BiDi` means a message over the WebSocket.
 
 ## 2. Start and stop `new ChromeDriver(options)`
 
@@ -200,6 +226,12 @@ Exceptions you will meet
 | `options.setAcceptInsecureCerts(true)` | Accept self-signed TLS | `capability` | Test environments only |
 | `driver.close()` | Close the current window/tab | `DELETE /session/{id}/window` | Switch to another handle afterwards |
 | `driver.quit()` | End the session and every window | `DELETE /session/{id}` | Always in teardown (@AfterEach / finally) |
+| `options.setBrowserVersion("stable")` | Ask for a browser version | `capability` | Selenium Manager downloads it for local runs |
+| `options.setUnhandledPromptBehaviour(…)` | What happens to an unexpected alert | `capability` | Default: dismiss and report |
+| `options.setStrictFileInteractability(true)` | Require a usable file input for uploads | `capability` |  |
+| `options.setProxy(new Proxy()…)` | Route traffic through a proxy | `capability` |  |
+| `options.setExperimentalOption("prefs", …)` | Chrome profile settings, such as download folder | `capability` | Chromium only |
+| `options.setExperimentalOption("mobileEmulation", …)` | Emulate a phone | `capability` | Chromium only; not a real device |
 
 ```java
 // Local session. FirefoxDriver, EdgeDriver and SafariDriver work the same way.
@@ -222,6 +254,19 @@ RemoteWebDriver remote = new RemoteWebDriver(
         URI.create("http://localhost:4444").toURL(), new ChromeOptions());
 remote.setFileDetector(new LocalFileDetector());      // uploads from your machine
 remote.quit();
+```
+
+```java
+// More options used in real frameworks
+ChromeOptions more = new ChromeOptions();
+more.setBrowserVersion("stable");
+more.setUnhandledPromptBehaviour(UnexpectedAlertBehaviour.ACCEPT);
+more.setStrictFileInteractability(true);
+more.setProxy(new Proxy().setHttpProxy("proxy.local:3128").setSslProxy("proxy.local:3128"));
+more.setExperimentalOption("prefs", Map.of(
+        "download.default_directory", Path.of("target").toAbsolutePath().toString(),
+        "download.prompt_for_download", false));
+more.setExperimentalOption("mobileEmulation", Map.of("deviceName", "Pixel 7"));
 ```
 
 ---
@@ -365,6 +410,7 @@ prompt.accept();
 | `manage().window().getSize() / getPosition()` | Read geometry | `GET /window/rect` |  |
 | `manage().window().setPosition(new Point(0,0))` | Move window | `POST /window/rect` |  |
 | `manage().logs().get(LogType.BROWSER)` | Browser console logs (beta) | `POST /se/log` | Chromium-based; not part of W3C |
+| `new Cookie.Builder(name, value)…build()` | Cookie with path, domain, expiry, flags | `POST /cookie` | `domain` must match the current site |
 
 ```java
 // Cookies (open the domain first)
@@ -394,6 +440,17 @@ Point position = driver.manage().window().getPosition();
 // Browser console (Chromium)
 for (LogEntry entry : driver.manage().logs().get(LogType.BROWSER))
     System.out.println(entry.getLevel() + " " + entry.getMessage());
+```
+
+```java
+// A cookie with attributes, as login cookies usually need
+Cookie session = new Cookie.Builder("session", "abc123")
+        .path("/")
+        .isHttpOnly(true)
+        .sameSite("Lax")
+        // .domain("example.com")                      // must match the current site
+        .build();
+driver.manage().addCookie(session);
 ```
 
 ---
@@ -565,6 +622,10 @@ root.findElement(By.cssSelector("button.inner")).click();
 | `…and(..) / or(..) / not(..)` | Combine conditions | `polls` |  |
 | `new FluentWait<>(driver).withTimeout(..).pollingEvery(..).ignoring(..)` | Custom polling and ignored exceptions | `polls` | WebDriverWait is a FluentWait |
 | `wait.until(d -> d.findElements(by).size() > 3)` | Own condition as a lambda | `polls` |  |
+| `wait.withMessage("…")` | Text added to the TimeoutException | `-` | Makes failures readable |
+| `…visibilityOfAllElementsLocatedBy(by)` | Every match visible | `polls` |  |
+| `…elementSelectionStateToBe(by, true)` | Checkbox or option state | `polls` |  |
+| `…jsReturnsValue("return …")` | Script returns a non-empty value | `polls` |  |
 
 ```java
 By save = By.id("save");
@@ -623,6 +684,14 @@ new FluentWait<>(driver)
 wait.until(d -> d.findElements(rows).size() > 1);
 ```
 
+```java
+wait.withMessage("cart did not load")
+    .until(ExpectedConditions.visibilityOfAllElementsLocatedBy(By.cssSelector("tr.row")));
+driver.findElement(By.id("agree")).click();
+wait.until(ExpectedConditions.elementSelectionStateToBe(By.id("agree"), true));
+wait.until(ExpectedConditions.jsReturnsValue("return document.title"));
+```
+
 ---
 
 ## 12. Mouse and keyboard `new Actions(driver)`
@@ -640,6 +709,7 @@ wait.until(d -> d.findElements(rows).size() > 1);
 | `scrollToElement(el) / scrollByAmount(x,y)` | Wheel scroll | `POST /actions` |  |
 | `moveByOffset(x,y) / moveToLocation(x,y)` | Coordinates | `POST /actions` | Canvas, maps |
 | `pause(Duration)` | Pause inside the chain | `POST /actions` |  |
+| `((Interactive) driver).resetInputState()` | Release every held key and button | `DELETE /actions` | Use in teardown after a failed chain |
 
 ```java
 Actions actions    = new Actions(driver);
@@ -663,6 +733,11 @@ actions.sendKeys(Keys.TAB).perform();
 actions.scrollToElement(driver.findElement(By.id("footer"))).perform();
 actions.scrollByAmount(0, -300).perform();
 actions.moveToLocation(50, 50).moveByOffset(10, 10).perform();
+```
+
+```java
+new Actions(driver).keyDown(Keys.SHIFT).perform();
+((Interactive) driver).resetInputState();             // Shift is no longer held
 ```
 
 ---
@@ -752,6 +827,7 @@ js.unpin(key);
 | `((RemoteWebDriver) driver).setFileDetector(new LocalFileDetector())` | Upload from your machine to Grid | `POST /se/file` |  |
 | `((HasDownloads) driver).getDownloadableFiles() / downloadFile(name, dir)` | Fetch Grid downloads | `/se/files` | Needs se:downloadsEnabled and --enable-managed-downloads |
 | `((PrintsPage) driver).print(new PrintOptions())` | Page to PDF | `POST /print` |  |
+| `((HasVirtualAuthenticator) driver).addVirtualAuthenticator(…)` | Fake security key for passkey / WebAuthn tests | `POST /webauthn/authenticator` | Page must be HTTPS or localhost |
 
 ```java
 // Screenshots
@@ -787,22 +863,35 @@ try {
 }
 ```
 
+```java
+// Passkey / WebAuthn testing without hardware
+HasVirtualAuthenticator webauthn = (HasVirtualAuthenticator) driver;
+VirtualAuthenticator key = webauthn.addVirtualAuthenticator(new VirtualAuthenticatorOptions()
+        .setProtocol(VirtualAuthenticatorOptions.Protocol.CTAP2)
+        .setHasResidentKey(true)
+        .setHasUserVerification(true)
+        .setIsUserVerified(true));
+// register or sign in through the UI here
+List<Credential> stored = key.getCredentials();
+webauthn.removeVirtualAuthenticator(key);
+```
+
 ---
 
 ## 16. Exceptions you will meet `failure`
 
 **Flow:** `command fails` → `driver returns W3C error` → `ErrorHandler` → `Java exception`
 
-| Call | Does | Sends | Watch for |
-|---|---|---|---|
-| `NoSuchElementException` | Not found | `-` | Wrong locator, wrong frame or too early |
-| `StaleElementReferenceException` | DOM changed after you found it | `-` | Find again |
-| `ElementClickInterceptedException` | Another element is on top | `-` | Wait for overlay to go |
-| `ElementNotInteractableException` | Hidden or not usable | `-` | Wait for visibility |
-| `TimeoutException` | Wait ran out | `-` | Check the condition and locator |
-| `NoSuchFrameException / NoSuchWindowException / NoAlertPresentException` | switchTo target missing | `-` | Wait before switching |
-| `UnhandledAlertException` | Alert blocked a command | `-` | Handle the alert |
-| `SessionNotCreatedException` | Browser did not start | `-` | Version or capability mismatch |
+| Exception | Meaning | Fix |
+|---|---|---|
+| `NoSuchElementException` | Not found | Wrong locator, wrong frame or too early |
+| `StaleElementReferenceException` | DOM changed after you found it | Find again |
+| `ElementClickInterceptedException` | Another element is on top | Wait for overlay to go |
+| `ElementNotInteractableException` | Hidden or not usable | Wait for visibility |
+| `TimeoutException` | Wait ran out | Check the condition and locator |
+| `NoSuchFrameException / NoSuchWindowException / NoAlertPresentException` | switchTo target missing | Wait before switching |
+| `UnhandledAlertException` | Alert blocked a command | Handle the alert |
+| `SessionNotCreatedException` | Browser did not start | Version or capability mismatch |
 
 ```java
 // NoSuchElementException
@@ -852,9 +941,301 @@ catch (SessionNotCreatedException e) { /* version or capability mismatch */ }
 
 ---
 
-## 17. High-level design (HLD)
+## 17. BiDi: console, errors and network `driver.script()` / `driver.network()`
 
-### 17.1 System context
+**Flow:** `options.enableBiDi()` → `driver opens a WebSocket` → `register handler` → `browser pushes events`
+
+WebDriver BiDi is the W3C two-way protocol. Prefer it to Chrome DevTools (CDP), which is tied to the browser version. The `script()` and `network()` helpers are marked `@Beta`, and support differs between browsers.
+
+| Call | Does | Sends | Watch for |
+|---|---|---|---|
+| `options.enableBiDi()` | Turn BiDi on | `capability` | Needed for everything below |
+| `new BrowsingContext(driver, handle).navigate(url, …)` | Navigate over BiDi | `BiDi` | Package `org.openqa.selenium.bidi.browsingcontext`; use it when requests are intercepted |
+| `script().addConsoleMessageHandler(c)` | Receive console messages | `BiDi` | Register before the action; events arrive on another thread |
+| `script().addJavaScriptErrorHandler(c)` | Receive uncaught JS errors | `BiDi` | Fail the test on unexpected errors |
+| `script().addDomMutationHandler(c)` | Receive DOM attribute changes | `BiDi` |  |
+| `network().addAuthenticationHandler(creds)` | Answer HTTP basic auth | `BiDi` | Replaces `user:pass@host` URLs |
+| `network().addRequestHandler(filter, fn)` | Change a request before it is sent | `BiDi` | Filter narrowly |
+| `new Network(driver).onResponseCompleted(c)` | Observe responses | `BiDi` | Class `org.openqa.selenium.bidi.module.Network` |
+
+Each handler method returns an id; pass it to the matching `remove…Handler` when you are done.
+
+**Observing** (console, errors, DOM changes, responses) works with ordinary `driver.get()`:
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.addArguments("--headless=new");
+options.enableBiDi();
+WebDriver bidi = new ChromeDriver(options);
+try {
+    RemoteWebDriver remote = (RemoteWebDriver) bidi;
+    List<String> console = new CopyOnWriteArrayList<>();
+    List<String> errors = new CopyOnWriteArrayList<>();
+    List<String> changes = new CopyOnWriteArrayList<>();
+    List<String> responses = new CopyOnWriteArrayList<>();
+
+    String consoleId = remote.script().addConsoleMessageHandler(m -> console.add(m.getText()));
+    remote.script().addJavaScriptErrorHandler(e -> errors.add(e.getText()));
+    remote.script().addDomMutationHandler(m -> changes.add(m.getAttributeName()));
+
+    try (org.openqa.selenium.bidi.module.Network network =
+                 new org.openqa.selenium.bidi.module.Network(bidi)) {
+        network.onResponseCompleted(r -> responses.add(
+                r.getResponseData().getStatus() + " " + r.getResponseData().getUrl()));
+
+        bidi.get("https://example.com");
+        ((JavascriptExecutor) bidi).executeScript(
+                "console.log('hello'); setTimeout(() => { throw new Error('boom') });"
+              + "document.body.setAttribute('data-state', 'ready');");
+
+        new WebDriverWait(bidi, Duration.ofSeconds(10)).until(d ->
+                !console.isEmpty() && !errors.isEmpty() && !responses.isEmpty() && !changes.isEmpty());
+    }
+    remote.script().removeConsoleMessageHandler(consoleId);
+} finally {
+    bidi.quit();
+}
+```
+
+**Intercepting** (basic auth, changing requests) needs one precaution. A classic command that waits for an intercepted request can hang until it times out, and `driver.get()` is one (seen with Selenium 4.55.0 and Chrome 149). Navigate with BiDi's `BrowsingContext` instead. Removing a handler does not lift the interception, so use a separate session for these tests.
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.addArguments("--headless=new");
+options.enableBiDi();
+WebDriver bidi = new ChromeDriver(options);
+try {
+    RemoteWebDriver remote = (RemoteWebDriver) bidi;
+    remote.network().addAuthenticationHandler(new UsernameAndPassword("qa", "secret"));
+    remote.network().addRequestHandler(
+            uri -> uri.getPath().startsWith("/api/"),
+            request -> request.addHeader("x-test-run", "1"));
+
+    BrowsingContext tab = new BrowsingContext(bidi, bidi.getWindowHandle());
+    tab.navigate("https://example.com/secure", ReadinessState.COMPLETE);   // not bidi.get()
+    ((JavascriptExecutor) bidi).executeScript("fetch('/api/user')");       // does not wait
+} finally {
+    bidi.quit();
+}
+```
+
+---
+
+## 18. Event listeners `new EventFiringDecorator<>(listener)`
+
+**Flow:** `decorate(driver)` → `you call the decorated driver` → `before…` → `real call` → `after…` or `onError`
+
+| Call | Does | Watch for |
+|---|---|---|
+| `implements WebDriverListener` | Override only the events you need | All methods have empty defaults |
+| `beforeClick` / `afterClick` | Around element clicks | Keep listeners cheap |
+| `afterFindElement` | After a successful find |  |
+| `onError` | Any call threw | Capture evidence here |
+| `new EventFiringDecorator<>(listener).decorate(driver)` | Wrap the driver | Only calls on the **returned** driver and its elements fire events |
+
+The listener must be a **`public` class** (a top-level or `public static` nested one). With an anonymous or package-private class, the decorator cannot call your methods: it logs a warning and the test carries on without them.
+
+```java
+public class LoggingListener implements WebDriverListener {
+    private final WebDriver raw;
+
+    public LoggingListener(WebDriver raw) {
+        this.raw = raw;
+    }
+
+    @Override public void beforeClick(WebElement element) {
+        System.out.println("click " + element);
+    }
+
+    @Override public void afterFindElement(WebDriver d, By locator, WebElement result) {
+        System.out.println("found " + locator);
+    }
+
+    @Override public void onError(Object target, Method method, Object[] args,
+                                  InvocationTargetException e) {
+        System.out.println(method.getName() + " failed: " + e.getTargetException().getClass());
+        byte[] png = ((TakesScreenshot) raw).getScreenshotAs(OutputType.BYTES);
+        // attach png to your report
+    }
+}
+```
+
+```java
+WebDriver logged = new EventFiringDecorator<>(new LoggingListener(driver)).decorate(driver);
+logged.findElement(By.id("save")).click();
+```
+
+---
+
+## 19. Grid in practice `java -jar selenium-server.jar …`
+
+**Flow:** `start Grid` → `check /status` → `RemoteWebDriver(gridUrl, options)` → `Grid picks a matching node` → `quit() frees the slot`
+
+| Command | Does |
+|---|---|
+| `java -jar selenium-server-<version>.jar standalone` | All Grid parts in one process, port 4444 |
+| `java -jar selenium-server-<version>.jar hub` | Hub only |
+| `java -jar selenium-server-<version>.jar node --hub http://<hub-host>:4444` | Add a node to the hub |
+| `docker run -d -p 4444:4444 -p 7900:7900 --shm-size=2g selenium/standalone-chrome` | Standalone Chrome in Docker; watch it on port 7900 |
+| `curl http://localhost:4444/status` | Readiness and nodes |
+| `--enable-managed-downloads true` | Node option for fetching downloads |
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.setPlatformName("linux");
+options.setCapability("se:name", "checkout - pay by card");   // shown in the Grid UI
+// Cloud vendors take their own block; the prefix and keys come from the vendor
+options.setCapability("cloud:options", Map.of("build", "nightly-42"));
+
+RemoteWebDriver remote = new RemoteWebDriver(
+        URI.create("http://localhost:4444").toURL(), options);
+try {
+    System.out.println(remote.getSessionId() + " " + remote.getCapabilities().getBrowserVersion());
+} finally {
+    remote.quit();
+}
+```
+
+---
+
+## 20. Page Factory `PageFactory.initElements(…)`
+
+**Flow:** `@FindBy fields` → `initElements` → `proxy in each field` → `element looked up when used`
+
+| Call | Does | Watch for |
+|---|---|---|
+| `@FindBy(id = "email")` | Locator for a field (`id`, `name`, `css`, `xpath` and more) |  |
+| `@FindAll` / `@FindBys` | Match any / match nested |  |
+| `PageFactory.initElements(driver, this)` | Fill the fields with proxies | No element is looked up yet |
+| `new AjaxElementLocatorFactory(driver, 10)` | Retry each lookup for up to 10 s | Do not combine with implicit waits |
+| `@CacheLookup` | Look up once and reuse | Goes stale if the page re-renders |
+
+Many teams use plain `By` fields with explicit waits instead. For that comparison see [SDET Automation Reference](SDET_Automation_Reference.md).
+
+```java
+class SignInForm {
+    @FindBy(id = "email")        private WebElement email;
+    @FindBy(name = "password")   private WebElement password;
+    @FindBy(id = "login")        private WebElement signIn;
+
+    SignInForm(WebDriver driver) {
+        PageFactory.initElements(new AjaxElementLocatorFactory(driver, 10), this);
+    }
+
+    void signIn(String user, String secret) {
+        email.sendKeys(user);
+        password.sendKeys(secret);
+        signIn.click();
+    }
+}
+
+new SignInForm(driver).signIn("qa@example.com", "secret");
+```
+
+---
+
+## 21. Selenium 3 to 4: what changed
+
+| Selenium 3 | Selenium 4 |
+|---|---|
+| JSON Wire Protocol and W3C | W3C WebDriver only |
+| `DesiredCapabilities` | Browser `Options` classes |
+| `findElementById(…)` and similar | `findElement(By.…)` |
+| `new WebDriverWait(driver, 10)` | `new WebDriverWait(driver, Duration.ofSeconds(10))` |
+| `implicitlyWait(10, TimeUnit.SECONDS)` | `implicitlyWait(Duration.ofSeconds(10))` |
+| `getAttribute` | `getDomAttribute` / `getDomProperty` |
+| `EventFiringWebDriver` | `EventFiringDecorator` |
+| Driver binaries set by hand or by a third-party library | Selenium Manager (4.6+) |
+| Open a tab with JavaScript | `switchTo().newWindow(…)` |
+| No built-in browser events | BiDi, plus DevTools for Chromium |
+| Hub and node Grid | Rewritten Grid: standalone, hub/node or distributed |
+| (not available) | Relative locators, element screenshots |
+
+---
+
+## 22. End-to-end example (JUnit 5)
+
+**Flow:** `@BeforeEach starts driver` → `test uses a page object` → `screenshot if it failed` → `@AfterEach quits`
+
+Needs `org.junit.jupiter:junit-jupiter` on the test classpath.
+
+```java
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.time.Duration;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.*;
+import org.openqa.selenium.*;
+import org.openqa.selenium.chrome.*;
+import org.openqa.selenium.support.ui.*;
+
+class SignInTest {
+    private WebDriver driver;
+
+    // runs after the test method and before @AfterEach, so the browser is still open
+    @RegisterExtension
+    final AfterTestExecutionCallback screenshotOnFailure = context -> {
+        if (context.getExecutionException().isPresent()) saveScreenshot(context.getDisplayName());
+    };
+
+    @BeforeEach
+    void start() {
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--headless=new");
+        driver = new ChromeDriver(options);
+    }
+
+    @AfterEach
+    void stop() {
+        driver.quit();
+    }
+
+    @Test
+    void userCanSignIn() {
+        new SignInPage(driver).open("https://example.com").signIn("qa@example.com", "secret");
+        assertTrue(driver.getCurrentUrl().contains("email="));
+    }
+
+    private void saveScreenshot(String name) throws IOException {
+        Files.createDirectories(Path.of("target"));
+        Files.write(Path.of("target", name.replaceAll("\\W", "_") + ".png"),
+                ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
+    }
+
+    static class SignInPage {
+        private final WebDriver driver;
+        private final WebDriverWait wait;
+        private final By email = By.id("email");
+        private final By password = By.name("password");
+        private final By signIn = By.id("login");
+
+        SignInPage(WebDriver driver) {
+            this.driver = driver;
+            this.wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        }
+
+        SignInPage open(String baseUrl) {
+            driver.get(baseUrl);
+            return this;
+        }
+
+        void signIn(String user, String secret) {
+            wait.until(ExpectedConditions.visibilityOfElementLocated(email)).sendKeys(user);
+            driver.findElement(password).sendKeys(secret);
+            driver.findElement(signIn).click();
+            wait.until(ExpectedConditions.urlContains("email="));
+        }
+    }
+}
+```
+
+---
+
+## 23. High-level design (HLD)
+
+### 23.1 System context
 
 ```mermaid
 flowchart LR
@@ -867,7 +1248,7 @@ flowchart LR
   G --> D
 ```
 
-### 17.2 Java client layers
+### 23.2 Java client layers
 
 Arrows show how a call travels down the layers. Support is optional: tests can call the API directly.
 
@@ -880,7 +1261,7 @@ flowchart TB
   C --> H["Transport<br/>HttpClient, ClientConfig"]
 ```
 
-### 17.3 Grid components and deployment
+### 23.3 Grid components and deployment
 
 Standalone mode runs all of these in one process. Distributed mode runs them separately.
 
@@ -901,9 +1282,9 @@ flowchart LR
 
 ---
 
-## 18. Low-level design (LLD)
+## 24. Low-level design (LLD)
 
-### 18.1 Driver and element hierarchy
+### 24.1 Driver and element hierarchy
 
 RemoteWebDriver also implements HasCapabilities, HasBiDi, HasDownloads, PrintsPage, HasVirtualAuthenticator, HasFederatedCredentialManagement and HasWebExtensions.
 
@@ -973,7 +1354,7 @@ classDiagram
   RemoteWebElement --> RemoteWebDriver : parent
 ```
 
-### 18.2 Command execution classes
+### 24.2 Command execution classes
 
 ```mermaid
 classDiagram
@@ -1032,7 +1413,7 @@ classDiagram
   ErrorHandler ..> Response : checks
 ```
 
-### 18.3 Locators and waits
+### 24.3 Locators and waits
 
 ```mermaid
 classDiagram
@@ -1078,7 +1459,7 @@ classDiagram
   FluentWait <|-- WebDriverWait
 ```
 
-### 18.4 Sequence: new ChromeDriver()
+### 24.4 Sequence: new ChromeDriver()
 
 ```mermaid
 sequenceDiagram
@@ -1110,7 +1491,7 @@ sequenceDiagram
   CD-->>T: driver (CDP, casting and permissions added)
 ```
 
-### 18.5 Sequence: findElement(By.id) then click()
+### 24.5 Sequence: findElement(By.id) then click()
 
 isDisplayed() differs: the W3C codec turns it into a script that runs a JavaScript atom.
 
@@ -1145,7 +1526,7 @@ sequenceDiagram
   D-->>T: success, or an exception raised by ErrorHandler
 ```
 
-### 18.6 ElementLocation: how a locator is resolved
+### 24.6 ElementLocation: how a locator is resolved
 
 ```mermaid
 flowchart TD
@@ -1159,7 +1540,7 @@ flowchart TD
   F --> G["Cache CONTEXT"]
 ```
 
-### 18.7 WebDriverWait.until loop
+### 24.7 WebDriverWait.until loop
 
 ```mermaid
 flowchart TD
@@ -1173,7 +1554,7 @@ flowchart TD
   S --> B
 ```
 
-### 18.8 quit() and failure handling
+### 24.8 quit() and failure handling
 
 ```mermaid
 flowchart TD
@@ -1189,7 +1570,7 @@ flowchart TD
   W -->|no| U["UnreachableBrowserException"]
 ```
 
-### 18.9 Interface reference
+### 24.9 Interface reference
 
 | Interface | Responsibility | Main implementation |
 |---|---|---|
@@ -1201,7 +1582,7 @@ flowchart TD
 | By.Remotable | Locator the driver can resolve itself | Built-in By classes |
 | Wait | Repeat until a condition passes | FluentWait |
 
-### 18.10 Class reference (paths under java/src/org/openqa/selenium)
+### 24.10 Class reference (paths under java/src/org/openqa/selenium)
 
 | Class | Path | Responsibility |
 |---|---|---|
