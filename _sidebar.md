@@ -7,6 +7,8 @@
 
 - **SDET**
   - [SDET Java Reference](SDET_Java_Reference.md)
+  - [Selenium Complete Guide](Selenium_Complete_Guide.md)
+  - [Playwright Complete Guide](Playwright_Complete_Guide.md)
   - [SDET Automation Reference](SDET_Automation_Reference.md)
   - [SDET Framework Design](SDET_Framework_Design.md)
   - [SDET Non-Functional Testing](SDET_NonFunctional_Testing.md)
