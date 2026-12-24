@@ -1,6 +1,6 @@
 # Claude Code — Complete Team Reference Guide
 
-*Last updated: 2026-12-03. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
+*Last updated: 2026-12-25. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
 
 > From first install to advanced automation: everything your team needs to use Claude Code effectively in daily development and testing.
 
@@ -776,8 +776,8 @@ Opens a browser of all memory files and CLAUDE.md files loaded in the current se
 
 ### Settings hierarchy (highest to lowest priority)
 
-1. `--settings` CLI flag (current session only)
-2. Managed policy settings (organization-wide, admins only)
+1. Managed policy settings (organization-wide, admins only; nothing overrides them)
+2. `--settings` CLI flag (current session only)
 3. `.claude/settings.local.json` (project, personal, gitignored)
 4. `.claude/settings.json` (project, team-shared)
 5. `~/.claude/settings.json` (user, all projects)
@@ -787,7 +787,7 @@ Opens a browser of all memory files and CLAUDE.md files loaded in the current se
 ```json
 // .claude/settings.json
 {
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "autoUpdatesChannel": "stable",
   "permissions": {
     "allow": [
@@ -1183,11 +1183,22 @@ on:
 jobs:
   review:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: anthropics/claude-code-action@beta
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+          plugins: "code-review@claude-plugins-official"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
 ```
 
 ### Common GitHub workflows
@@ -1236,7 +1247,7 @@ Run Claude Code in scripts, CI/CD, and batch processing:
 git log --oneline -20 | claude -p "summarize these commits"
 
 # Pass a prompt directly
-claude -p "review this file for security issues" --file src/auth.ts
+claude -p "review src/auth.ts for security issues"
 
 # Output formats
 claude -p "..." --output-format json
@@ -1263,18 +1274,19 @@ claude -p "review this diff for security issues" <<< "$(git diff --staged)"
 
 ## 25. The Claude Code SDK
 
-The SDK lets you build applications and automation on top of Claude Code programmatically.
+The Claude Code SDK is now called the **Claude Agent SDK**. It gives you Claude Code's tools, agent loop and context management in Python and TypeScript.
 
 ### Install
 
 ```bash
-npm install @anthropic-ai/claude-code
+npm install @anthropic-ai/claude-agent-sdk   # TypeScript
+pip install claude-agent-sdk                 # Python
 ```
 
 ### Basic usage
 
 ```javascript
-import { query } from "@anthropic-ai/claude-code";
+import { query } from "@anthropic-ai/claude-agent-sdk";
 
 const messages = [];
 for await (const message of query({
@@ -1301,9 +1313,9 @@ for await (const message of query({
 | Option | Description |
 |---|---|
 | `maxTurns` | Maximum agentic loop iterations |
-| `permissionMode` | `default`, `acceptEdits`, `bypassPermissions`, `plan` |
+| `permissionMode` | `default`, `acceptEdits`, `plan`, `dontAsk`, `auto`, `bypassPermissions` |
 | `model` | Override the model |
-| `systemPrompt` | Append to the system prompt |
+| `systemPrompt` | Set the system prompt, or use the `claude_code` preset with `append` to extend it |
 | `agents` | Define custom subagents inline |
 | `mcpServers` | Configure MCP servers |
 
@@ -1329,11 +1341,11 @@ export ANTHROPIC_API_KEY="your-api-key"
 
 ```python
 message = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-sonnet-5-6",
     max_tokens=1024,
     messages=[{"role": "user", "content": "Explain this code: ..."}]
 )
-print(message.content[0].text)
+print(next(b.text for b in message.content if b.type == "text"))
 ```
 
 ### Multi-turn conversation
@@ -1343,19 +1355,19 @@ messages = []
 
 # Turn 1
 messages.append({"role": "user", "content": "What is dependency injection?"})
-response = client.messages.create(model="claude-sonnet-5-5", max_tokens=500, messages=messages)
-messages.append({"role": "assistant", "content": response.content[0].text})
+response = client.messages.create(model="claude-sonnet-5-6", max_tokens=500, messages=messages)
+messages.append({"role": "assistant", "content": response.content})  # keep all blocks
 
 # Turn 2
 messages.append({"role": "user", "content": "Show me an example in Python"})
-response = client.messages.create(model="claude-sonnet-5-5", max_tokens=500, messages=messages)
+response = client.messages.create(model="claude-sonnet-5-6", max_tokens=500, messages=messages)
 ```
 
 ### System prompts
 
 ```python
 message = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-sonnet-5-6",
     max_tokens=1024,
     system="You are a senior Python developer. Review code for security issues only.",
     messages=[{"role": "user", "content": "Review this: ..."}]
@@ -1366,7 +1378,7 @@ message = client.messages.create(
 
 ```python
 with client.messages.stream(
-    model="claude-sonnet-5-5",
+    model="claude-sonnet-5-6",
     max_tokens=1024,
     messages=[{"role": "user", "content": "Write a function to..."}]
 ) as stream:
@@ -1390,7 +1402,7 @@ tools = [{
 }]
 
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-sonnet-5-6",
     max_tokens=1024,
     tools=tools,
     messages=[{"role": "user", "content": "Run the auth tests"}]
@@ -1408,7 +1420,7 @@ if response.stop_reason == "tool_use":
 
 ```python
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-sonnet-5-6",
     max_tokens=1024,
     system=[{
         "type": "text",
@@ -1419,16 +1431,19 @@ response = client.messages.create(
 )
 ```
 
-### Extended thinking (deeper reasoning)
+### Adaptive thinking (deeper reasoning)
 
 ```python
 response = client.messages.create(
-    model="claude-opus-5-5",
+    model="claude-opus-5-6",
     max_tokens=16000,
-    thinking={"type": "enabled", "budget_tokens": 10000},
+    thinking={"type": "adaptive"},
+    output_config={"effort": "high"},   # main control over how much Claude thinks
     messages=[{"role": "user", "content": "Design the database schema for..."}]
 )
 ```
+
+Current models take no `budget_tokens`; the older `{"type": "enabled", "budget_tokens": ...}` form is rejected.
 
 ### Structured output
 
@@ -1453,7 +1468,7 @@ Use these XML tags:
 # 5. Include chunks as context in the Claude prompt
 
 response = client.messages.create(
-    model="claude-sonnet-5-5",
+    model="claude-sonnet-5-6",
     max_tokens=1024,
     messages=[{
         "role": "user",
@@ -1464,13 +1479,13 @@ response = client.messages.create(
 
 ### Current model IDs
 
-> Model IDs were last checked on 2026-12-03. Models are retired and replaced regularly, so confirm the current IDs in Anthropic's model documentation before copying them into code.
+> Model IDs were last checked on 2026-12-25. Models are retired and replaced regularly, so confirm the current IDs in Anthropic's model documentation before copying them into code.
 
 | Model | ID | Best for |
 |---|---|---|
 | Fable 5.2 | `claude-fable-5-2` | Frontier tasks |
-| Opus 5.5 | `claude-opus-5-5` | Complex reasoning, architecture |
-| Sonnet 5.5 | `claude-sonnet-5-5` | Most coding tasks (best balance) |
+| Opus 5.6 | `claude-opus-5-6` | Complex reasoning, architecture |
+| Sonnet 5.6 | `claude-sonnet-5-6` | Most coding tasks (best balance) |
 | Haiku 5.5 | `claude-haiku-5-5` | Fast, cheap, simple tasks |
 
 ---

@@ -247,6 +247,11 @@ public class Employee {
     @Column(name = "full_name", nullable = false, length = 100)
     private String name;
 
+    @Column(unique = true)
+    private String email;
+
+    private BigDecimal salary;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dept_id")
     private Department department;
@@ -261,7 +266,7 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     Optional<Employee> findByEmail(String email);
 
     @Query("SELECT e FROM Employee e WHERE e.salary > :minSalary")
-    List<Employee> findHighEarners(@Param("minSalary") double minSalary);
+    List<Employee> findHighEarners(@Param("minSalary") BigDecimal minSalary);
 }
 ```
 
@@ -302,7 +307,7 @@ public class BankingService {
 
     // PROPAGATION.REQUIRED (default): joins existing transaction or creates new
     @Transactional
-    public void transfer(Long fromId, Long toId, double amount) {
+    public void transfer(Long fromId, Long toId, BigDecimal amount) {
         Account from = accountRepo.findById(fromId).orElseThrow();
         Account to   = accountRepo.findById(toId).orElseThrow();
 
@@ -420,9 +425,9 @@ public class ServiceRegistryApplication {
     public static void main(String[] args) { SpringApplication.run(ServiceRegistryApplication.class, args); }
 }
 
-// Eureka Client
+// Eureka Client: no annotation needed. Add spring-cloud-starter-netflix-eureka-client
+// and set eureka.client.service-url.defaultZone
 @SpringBootApplication
-@EnableEurekaClient
 public class OrderServiceApplication { ... }
 ```
 
@@ -535,8 +540,8 @@ public class ProductService {
 | `@SpringBootTest` | Full integration test; loads complete `ApplicationContext` |
 | `@WebMvcTest(Controller.class)` | Web layer slice test only |
 | `@DataJpaTest` | JPA layer slice test; uses in-memory DB |
-| `@MockBean` | Replace bean with Mockito mock |
-| `@SpyBean` | Replace bean with Mockito spy (partial mock) |
+| `@MockitoBean` | Replace bean with Mockito mock (was `@MockBean`, removed in Spring Boot 4) |
+| `@MockitoSpyBean` | Replace bean with Mockito spy (was `@SpyBean`, removed in Spring Boot 4) |
 | `@AutoConfigureMockMvc` | Configure MockMvc for controller testing |
 | `@TestConfiguration` | Additional beans for test context only |
 

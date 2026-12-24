@@ -1,6 +1,6 @@
 # SDET Interview Questions — Sorted by Difficulty
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 > Ordered: Easy → Hard → Hardest. Each group starts with a **Study from** line linking to where the answers are explained.  
 > Covers: Core Java · Modern Java & JUnit 5/Mockito · Python · TypeScript · Event-Driven (Kafka/GraphQL/gRPC) · Resilience & Migration · OOP · Collections · Exceptions · Concurrency · Java 8+ · Database · API/REST Assured · Selenium · JavaScript · JMeter · BDD · AI/LLM · Framework Design · SDET Lead Coding · Playwright · CI/CD · Test Strategy · Contract Testing · Non-Functional · Quality Leadership
 
@@ -217,7 +217,7 @@
 
 ## 1.10 Selenium — Easy
 
-> **Study from:** [Automation 1.1 What Selenium Is, and What Changed in Selenium 4](SDET_Automation_Reference.md#11-what-selenium-is-and-what-changed-in-selenium-4) · [Automation 1.3 Locators](SDET_Automation_Reference.md#13-locators) · [Automation 1.5 Element Interactions](SDET_Automation_Reference.md#15-element-interactions)
+> **Study from:** [Automation 1.1 What Selenium Is, and What Changed in Selenium 4](SDET_Automation_Reference.md#11-what-selenium-is-and-what-changed-in-selenium-4) · [Automation 1.3 Locators](SDET_Automation_Reference.md#13-locators) · [Automation 1.5 Element Interactions](SDET_Automation_Reference.md#15-element-interactions) · [Selenium Guide 1 Command Tree](Selenium_Complete_Guide.md#1-command-tree-what-you-can-call) · [Selenium Guide 8 Find elements](Selenium_Complete_Guide.md#8-find-elements-driverfindelementby) · [Selenium Guide 11 Waits](Selenium_Complete_Guide.md#11-waits-new-webdriverwaitdriver-durationofseconds10)
 
 69. What is Selenium? Which Selenium components do you know?
 70. Difference between Selenium 3 and Selenium 4.
@@ -323,7 +323,7 @@
 
 ## 1.16 Playwright — Easy
 
-> **Study from:** [Automation 2.1 What Playwright Is](SDET_Automation_Reference.md#21-what-playwright-is) · [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.13 Core Objects and Running Tests](SDET_Automation_Reference.md#213-core-objects-and-running-tests) · [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [JavaScript 6.4 How Playwright Works](JavaScript_Reference.md#64-how-playwright-works-internals-worth-knowing)
+> **Study from:** [Automation 2.1 What Playwright Is](SDET_Automation_Reference.md#21-what-playwright-is) · [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.13 Core Objects and Running Tests](SDET_Automation_Reference.md#213-core-objects-and-running-tests) · [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [JavaScript 6.4 How Playwright Works](JavaScript_Reference.md#64-how-playwright-works-internals-worth-knowing) · [Playwright Guide 6 Locators](Playwright_Complete_Guide.md#6-finding-elements-locators) · [Playwright Guide 11 Assertions](Playwright_Complete_Guide.md#11-assertions)
 
 127. What is Playwright and which browsers and languages does it support?
 128. What is auto-waiting, and why do Playwright tests need far fewer explicit waits than Selenium tests?
@@ -385,7 +385,7 @@
 
 ## 1.20 TypeScript — Easy
 
-> **Study from:** [JavaScript 7 TypeScript Essentials for Playwright](JavaScript_Reference.md#7-typescript-essentials-for-playwright) · [TypeScript 1 The Type System You Use in Test Code](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code) · [TypeScript 2 Project Setup](TypeScript_Reference.md#2-project-setup-tsconfig-eslint-scripts) · [TypeScript 5 Page Objects and Components](TypeScript_Reference.md#5-page-objects-and-components)
+> **Study from:** [JavaScript 7 TypeScript Essentials for Playwright](JavaScript_Reference.md#7-typescript-essentials-for-playwright) · [TypeScript 1 The Type System You Use in Test Code](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code) · [TypeScript 2 Project Setup](TypeScript_Reference.md#2-project-setup-tsconfig-eslint-scripts) · [TypeScript 5 Page Objects and Components](TypeScript_Reference.md#5-page-objects-and-components) · [Playwright Guide 17 Test Runner](Playwright_Complete_Guide.md#17-test-runner)
 
 161. What does TypeScript add to JavaScript, and what happens to the types at runtime?
 162. What is the difference between `interface` and `type`?
@@ -559,7 +559,7 @@
 
 ## 2.8 Selenium — Hard
 
-> **Study from:** [Automation 1.3 Locators](SDET_Automation_Reference.md#13-locators) · [Automation 1.4 Synchronization (Waits)](SDET_Automation_Reference.md#14-synchronization-waits) · [Automation 1.5 Element Interactions](SDET_Automation_Reference.md#15-element-interactions) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests)
+> **Study from:** [Automation 1.3 Locators](SDET_Automation_Reference.md#13-locators) · [Automation 1.4 Synchronization (Waits)](SDET_Automation_Reference.md#14-synchronization-waits) · [Automation 1.5 Element Interactions](SDET_Automation_Reference.md#15-element-interactions) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests) · [Selenium Guide 5 switchTo](Selenium_Complete_Guide.md#5-switchto-driverswitchto) · [Selenium Guide 11 Waits](Selenium_Complete_Guide.md#11-waits-new-webdriverwaitdriver-durationofseconds10) · [Selenium Guide 16 Exceptions](Selenium_Complete_Guide.md#16-exceptions-you-will-meet-failure) · [Selenium Guide 19 Grid](Selenium_Complete_Guide.md#19-grid-in-practice-java--jar-selenium-serverjar-)
 
 85. How do you handle synchronization issues using waits? (implicit vs explicit vs fluent)
 86. How do you handle dynamic elements?
@@ -719,7 +719,7 @@
 
 ## 2.14 Playwright — Hard
 
-> **Study from:** [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.6 Fixtures and Page Objects](SDET_Automation_Reference.md#26-fixtures-and-page-objects) · [Automation 2.8 API Testing and Network Control](SDET_Automation_Reference.md#28-api-testing-and-network-control) · [Automation 2.9 Authentication, Contexts and State](SDET_Automation_Reference.md#29-authentication-contexts-and-state) · [Automation 2.10 Parallelism, CI and Debugging](SDET_Automation_Reference.md#210-parallelism-ci-and-debugging) · [Automation 2.14 Authentication State and Fixtures in Depth](SDET_Automation_Reference.md#214-authentication-state-and-fixtures-in-depth) · [Automation 2.15 Network Control, UI-Plus-API Tests and Special Cases](SDET_Automation_Reference.md#215-network-control-ui-plus-api-tests-and-special-cases) · [Automation 2.16 Scaling Execution and Fixing Flaky Tests](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data)
+> **Study from:** [Automation 2.4 Locators and Auto-Waiting](SDET_Automation_Reference.md#24-locators-and-auto-waiting) · [Automation 2.6 Fixtures and Page Objects](SDET_Automation_Reference.md#26-fixtures-and-page-objects) · [Automation 2.8 API Testing and Network Control](SDET_Automation_Reference.md#28-api-testing-and-network-control) · [Automation 2.9 Authentication, Contexts and State](SDET_Automation_Reference.md#29-authentication-contexts-and-state) · [Automation 2.10 Parallelism, CI and Debugging](SDET_Automation_Reference.md#210-parallelism-ci-and-debugging) · [Automation 2.14 Authentication State and Fixtures in Depth](SDET_Automation_Reference.md#214-authentication-state-and-fixtures-in-depth) · [Automation 2.15 Network Control, UI-Plus-API Tests and Special Cases](SDET_Automation_Reference.md#215-network-control-ui-plus-api-tests-and-special-cases) · [Automation 2.16 Scaling Execution and Fixing Flaky Tests](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data) · [Playwright Guide 10 Waits](Playwright_Complete_Guide.md#10-waits-and-timeouts) · [Playwright Guide 15 Network and API](Playwright_Complete_Guide.md#15-network-and-api) · [Playwright Guide 17 Test Runner](Playwright_Complete_Guide.md#17-test-runner)
 
 186. Explain how Playwright's actionability checks (visible, stable, enabled, receives events) work before a click.
 187. How do you share a logged-in state across tests without logging in through the UI every time (`storageState`)?
@@ -829,7 +829,7 @@
 
 ## 2.20 TypeScript & Playwright Framework — Hard
 
-> **Study from:** [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 6 API Contracts](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data) · [TypeScript 9 Visual, Accessibility and Time Control](TypeScript_Reference.md#9-visual-accessibility-and-time-control) · [Python and TypeScript Examples 11 Answers](SDET_Python_Reference.md#11-interview-questions-with-answers)
+> **Study from:** [TypeScript 3 Playwright Config](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [TypeScript 4 Fixtures](TypeScript_Reference.md#4-fixtures-typed-scoped-composable) · [TypeScript 6 API Contracts](TypeScript_Reference.md#6-api-contracts-zod-openapi-and-typed-clients) · [TypeScript 7 Reliable Waiting](TypeScript_Reference.md#7-reliable-waiting-and-assertions) · [TypeScript 8 Network Control](TypeScript_Reference.md#8-network-control-and-test-data) · [TypeScript 9 Visual, Accessibility and Time Control](TypeScript_Reference.md#9-visual-accessibility-and-time-control) · [Python and TypeScript Examples 11 Answers](SDET_Python_Reference.md#11-interview-questions-with-answers) · [Playwright Guide 18 Configuration and CI](Playwright_Complete_Guide.md#18-configuration-projects-and-ci)
 
 254. When do you use a Playwright fixture instead of `beforeEach`? What are test-scoped and worker-scoped fixtures?
 255. What is the difference between `workers`, `projects` and `--shard`, and how do they combine?
@@ -999,7 +999,7 @@
 
 ## 3.6 Selenium Framework Design — Hardest
 
-> **Study from:** [Automation 1.6 Shadow DOM](SDET_Automation_Reference.md#16-shadow-dom) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design) · [Automation 1.10 Parallel Execution and Scale](SDET_Automation_Reference.md#110-parallel-execution-and-scale)
+> **Study from:** [Automation 1.6 Shadow DOM](SDET_Automation_Reference.md#16-shadow-dom) · [Automation 1.7 Flaky Tests](SDET_Automation_Reference.md#17-flaky-tests) · [Automation 1.9 Page Object Model and Framework Design](SDET_Automation_Reference.md#19-page-object-model-and-framework-design) · [Automation 1.10 Parallel Execution and Scale](SDET_Automation_Reference.md#110-parallel-execution-and-scale) · [Selenium Guide 20 Page Factory](Selenium_Complete_Guide.md#20-page-factory-pagefactoryinitelements) · [Selenium Guide 22 End-to-end](Selenium_Complete_Guide.md#22-end-to-end-example-junit-5) · [Selenium Guide 23 Design (HLD)](Selenium_Complete_Guide.md#23-high-level-design-hld)
 
 56. How do you design a Page Object Model (POM) framework from scratch? Cover BasePage, Page classes, DriverManager, BaseTest.
 57. Difference between Page Object Model and Page Factory (@FindBy). When would you choose each?
@@ -1301,7 +1301,7 @@
 
 ## 3.16 Playwright & Framework Migration — Hardest
 
-> **Study from:** [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.11 Worked Example: Selenium/TestNG Framework Ported to Playwright](SDET_Automation_Reference.md#211-worked-example-seleniumtestng-framework-ported-to-playwright) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case) · [TypeScript 3 and 11 Config and CI](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [Python and TypeScript Examples 9 Side-by-Side](SDET_Python_Reference.md#9-side-by-side-the-same-scenario-in-java-python-and-typescript)
+> **Study from:** [Automation 2.2 Selenium vs Playwright vs Cypress](SDET_Automation_Reference.md#22-selenium-vs-playwright-vs-cypress) · [Automation 2.11 Worked Example: Selenium/TestNG Framework Ported to Playwright](SDET_Automation_Reference.md#211-worked-example-seleniumtestng-framework-ported-to-playwright) · [Automation 2.17 Choosing Playwright and Migrating to It](SDET_Automation_Reference.md#217-choosing-playwright-and-migrating-to-it) · [Leadership 8 Test Debt, Migrations and the Business Case](SDET_Quality_Leadership.md#8-test-debt-migrations-and-the-business-case) · [TypeScript 3 and 11 Config and CI](TypeScript_Reference.md#3-playwright-config-projects-environments-reporters) · [Python and TypeScript Examples 9 Side-by-Side](SDET_Python_Reference.md#9-side-by-side-the-same-scenario-in-java-python-and-typescript) · [Playwright Guide 23 Selenium to Playwright](Playwright_Complete_Guide.md#23-selenium-to-playwright) · [Playwright Guide 24 Design (HLD)](Playwright_Complete_Guide.md#24-high-level-design-hld)
 
 171. Plan a migration of a 2,000-test Selenium/TestNG suite to Playwright without a big-bang rewrite.
 172. What are the risks of running both frameworks in parallel for six months, and how do you control them?
@@ -1352,7 +1352,7 @@
 
 ## 3.19 TypeScript Framework & Platform Design — Hardest
 
-> **Study from:** [TypeScript 12 Designing a TypeScript Test Framework](TypeScript_Reference.md#12-designing-a-typescript-test-framework-architect-view) · [TypeScript 11 CI: Sharding, Merging Reports, Caching](TypeScript_Reference.md#11-ci-sharding-merging-reports-caching) · [JavaScript 5.1 Concurrency Control Patterns](JavaScript_Reference.md#51-concurrency-control-patterns) · [Framework Design 10.13 Language Mapping](SDET_Framework_Design.md#1013-language-mapping-where-each-principle-is-implemented)
+> **Study from:** [TypeScript 12 Designing a TypeScript Test Framework](TypeScript_Reference.md#12-designing-a-typescript-test-framework-architect-view) · [TypeScript 11 CI: Sharding, Merging Reports, Caching](TypeScript_Reference.md#11-ci-sharding-merging-reports-caching) · [JavaScript 5.1 Concurrency Control Patterns](JavaScript_Reference.md#51-concurrency-control-patterns) · [Framework Design 10.13 Language Mapping](SDET_Framework_Design.md#1013-language-mapping-where-each-principle-is-implemented) · [Playwright Guide 18 Configuration and CI](Playwright_Complete_Guide.md#18-configuration-projects-and-ci) · [Playwright Guide 21 End-to-end](Playwright_Complete_Guide.md#21-end-to-end-example)
 
 201. Design a TypeScript and Playwright framework that fifty teams will share. Cover the package, fixtures, types, configuration, versioning and governance.
 202. Your Playwright suite takes 60 minutes. Walk through how you measure it and cut it to 10.

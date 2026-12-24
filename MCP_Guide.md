@@ -1,8 +1,10 @@
 # Model Context Protocol (MCP) — Complete Guide
 
-*Last updated: 2026-12-03. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
+*Last updated: 2026-12-25. Claude Code, MCP and model details change quickly, so check the official documentation for the current state.*
 
 > From zero to production: a team reference for understanding, building, and deploying MCP servers and clients.
+>
+> Written against protocol version **2026-07-28**. That version made MCP stateless, so servers and tutorials built for 2025-11-25 or earlier look different; see [what changed](#what-changed-from-2025-11-25).
 
 ---
 
@@ -102,7 +104,7 @@ MCP is an open protocol with broad industry adoption:
 
 | Layer | Responsibility |
 |---|---|
-| **Data Layer** | JSON-RPC 2.0 protocol: message structure, lifecycle, primitives (tools/resources/prompts), notifications |
+| **Data Layer** | JSON-RPC 2.0 protocol: message structure, discovery, primitives (tools/resources/prompts), notifications |
 | **Transport Layer** | Communication channel: STDIO for local, Streamable HTTP for remote |
 
 > MCP focuses solely on the protocol for context exchange — it does **not** dictate how AI applications use LLMs or manage context internally.
@@ -164,7 +166,7 @@ Protocol operations:
 | `resources/list` | List available direct resources |
 | `resources/templates/list` | Discover resource templates |
 | `resources/read` | Retrieve resource contents |
-| `resources/subscribe` | Monitor resource changes |
+| `subscriptions/listen` | Stream change notifications the client opted in to, including resource updates |
 
 Templates support **parameter completion** — typing "Par" for `weather://forecast/{city}` might suggest "Paris" or "Park City".
 
@@ -190,19 +192,22 @@ Typical UI patterns: slash commands (`/plan-vacation`), command palettes, contex
 
 ### Client-side Primitives
 
-Servers can also leverage capabilities exposed by clients:
+Servers can also ask for capabilities that clients offer:
 
-| Primitive | Purpose |
+| Primitive | Purpose | Status |
+|---|---|---|
+| **Elicitation** | Server asks the user for more input or a confirmation | Current |
+| **Sampling** | Server asks the client's AI app for an LLM completion | Deprecated in 2026-07-28 |
+| **Roots** | Client tells the server which directories are in scope | Deprecated in 2026-07-28 |
+| **Logging** | Server sends log messages to the client | Deprecated in 2026-07-28 |
+
+Deprecated features still work for at least twelve months, but new servers should not adopt them.
+
+### Extensions
+
+| Extension | Purpose |
 |---|---|
-| **Sampling** | Server requests an LLM completion from the client's AI app — stays model-independent |
-| **Elicitation** | Server requests additional input or confirmation from the user |
-| **Logging** | Server sends log messages to client for debugging/monitoring |
-
-### Cross-cutting Utility Primitives
-
-| Primitive | Purpose |
-|---|---|
-| **Tasks** *(Experimental)* | Durable wrappers for deferred/async operations (batch processing, long workflows) |
+| **Tasks** (`io.modelcontextprotocol/tasks`) | Long-running work: the server returns a task handle and the client polls with `tasks/get` |
 
 ---
 
@@ -218,25 +223,27 @@ MCP uses **JSON-RPC 2.0** as its underlying RPC protocol.
 | **Response** | Matches an `id` from a prior request |
 | **Notification** | No `id`, no response expected (fire-and-forget) |
 
-### Lifecycle Management
+### Stateless Requests
 
-MCP is a **stateful protocol**. Connections go through:
+MCP is a **stateless protocol**. There is no handshake and no protocol-level session: every request carries its own protocol version and client capabilities in `_meta`, so any server instance can handle it.
 
-1. **Initialize** — capability negotiation handshake
-2. **Ready** — client sends `notifications/initialized`
-3. **Active** — normal operation (list/call/read/subscribe)
-4. **Termination** — clean shutdown
+| `_meta` key (prefix `io.modelcontextprotocol/`) | Purpose |
+|---|---|
+| `protocolVersion` | Required. Version used for this request |
+| `clientCapabilities` | Required. What the client supports for this request |
+| `clientInfo` | Recommended. Client name and version |
 
-Capabilities declared during initialization tell each side what primitives and features are available. If protocol versions can't be negotiated, the connection is terminated.
+A server that needs to keep state between calls returns its own handle (for example a `cart_id`), and the client passes it back as an ordinary tool argument.
 
 ### Notifications
 
-Real-time updates without polling. Example: when a server's tool list changes, it sends:
+A client that wants change notifications opens one `subscriptions/listen` request and names the types it wants (`toolsListChanged`, `promptsListChanged`, `resourcesListChanged`, `resourceSubscriptions`). The server then sends matching notifications on that stream:
 
 ```json
 {
   "jsonrpc": "2.0",
-  "method": "notifications/tools/list_changed"
+  "method": "notifications/tools/list_changed",
+  "params": { "_meta": { "io.modelcontextprotocol/subscriptionId": "4" } }
 }
 ```
 
@@ -248,28 +255,41 @@ The client then re-fetches `tools/list` to refresh its registry.
 
 | Transport | Use case | Auth support |
 |---|---|---|
-| **STDIO** | Local processes on the same machine; optimal performance, no network overhead | N/A (process-level trust) |
-| **Streamable HTTP** | Remote servers; uses HTTP POST for requests, optional Server-Sent Events for streaming | Bearer tokens, API keys, custom headers, **OAuth 2.1 recommended** |
+| **STDIO** | Local processes on the same machine; no network overhead | N/A (process-level trust) |
+| **Streamable HTTP** | Remote servers; each request is an HTTP POST, and the response is JSON or a Server-Sent Events stream | OAuth 2.1 based authorization; bearer tokens, API keys, custom headers |
 
-The transport layer is abstracted away — the same JSON-RPC 2.0 messages flow over both transports.
+Streamable HTTP requests also carry headers that let gateways route without reading the body:
+
+```http
+POST /mcp HTTP/1.1
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: get_weather
+```
+
+The older HTTP+SSE transport is deprecated. A broken response stream cannot be resumed; the client sends the request again with a new `id`.
 
 ---
 
 ## 8. Lifecycle: Step-by-Step Walkthrough
 
-### Step 1 — Initialization
+### Step 1 — Discovery (optional)
 
-Client sends:
+Every server implements `server/discover`. A client may call it first, or send any request directly and handle an unsupported-version error.
 
 ```json
 {
   "jsonrpc": "2.0",
   "id": 1,
-  "method": "initialize",
+  "method": "server/discover",
   "params": {
-    "protocolVersion": "2025-06-18",
-    "capabilities": { "elicitation": {} },
-    "clientInfo": { "name": "example-client", "version": "1.0.0" }
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { "name": "example-client", "version": "1.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": {}
+    }
   }
 }
 ```
@@ -281,21 +301,19 @@ Server responds:
   "jsonrpc": "2.0",
   "id": 1,
   "result": {
-    "protocolVersion": "2025-06-18",
-    "capabilities": {
-      "tools": { "listChanged": true },
-      "resources": {}
-    },
-    "serverInfo": { "name": "example-server", "version": "1.0.0" }
+    "resultType": "complete",
+    "supportedVersions": ["2026-07-28"],
+    "capabilities": { "tools": { "listChanged": true }, "resources": {} },
+    "ttlMs": 3600000,
+    "cacheScope": "public",
+    "_meta": {
+      "io.modelcontextprotocol/serverInfo": { "name": "example-server", "version": "1.0.0" }
+    }
   }
 }
 ```
 
-Client signals ready:
-
-```json
-{ "jsonrpc": "2.0", "method": "notifications/initialized" }
-```
+The examples below leave `_meta` out to stay short. Real requests always include it.
 
 ### Step 2 — Tool Discovery
 
@@ -303,7 +321,7 @@ Client signals ready:
 { "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
 ```
 
-Returns array of tool definitions with names, descriptions, and JSON Schema input specs.
+Returns tool definitions with names, descriptions and JSON Schema input specs, plus `ttlMs` and `cacheScope` so the client can cache the list.
 
 ### Step 3 — Tool Execution
 
@@ -326,20 +344,29 @@ Response:
   "jsonrpc": "2.0",
   "id": 3,
   "result": {
+    "resultType": "complete",
     "content": [{ "type": "text", "text": "Current weather in San Francisco: 68°F, partly cloudy..." }]
   }
 }
 ```
 
-### Step 4 — Real-time Updates
+### Step 4 — When the server needs more input
 
-Server notifies when its tool list changes (only if it declared `"listChanged": true` during init):
+A server does not send its own requests to the client. It answers with `"resultType": "input_required"`, and the client retries the original request with the answers ([Client Concepts](#13-client-concepts-advanced)).
 
-```json
-{ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" }
-```
+### What changed from 2025-11-25
 
-Client re-fetches `tools/list` to stay in sync.
+| Before | 2026-07-28 |
+|---|---|
+| `initialize` and `notifications/initialized` handshake | Removed; version and capabilities travel in `_meta` on every request |
+| `Mcp-Session-Id` sessions | Removed; use server-issued handles as tool arguments |
+| `resources/subscribe` and an HTTP GET stream | `subscriptions/listen` |
+| Server-initiated `elicitation/create`, `sampling/createMessage`, `roots/list` | Returned inside an `input_required` result |
+| `ping`, `logging/setLevel` | Removed |
+| Experimental Tasks in the core protocol | Official extension |
+| Roots, Sampling, Logging | Deprecated |
+
+Many deployed clients and servers still speak the older versions. When testing an integration, check which version each side supports.
 
 ---
 
@@ -351,15 +378,14 @@ Client re-fetches `tools/list` to stay in sync.
 | **Python** | Tier 1 | [modelcontextprotocol/python-sdk](https://github.com/modelcontextprotocol/python-sdk) |
 | **C#** | Tier 1 | [modelcontextprotocol/csharp-sdk](https://github.com/modelcontextprotocol/csharp-sdk) |
 | **Go** | Tier 1 | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) |
+| **Rust** | Tier 1 | [modelcontextprotocol/rust-sdk](https://github.com/modelcontextprotocol/rust-sdk) |
+| **Ruby** | Tier 1 | [modelcontextprotocol/ruby-sdk](https://github.com/modelcontextprotocol/ruby-sdk) |
+| **Swift** | Tier 1 | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) |
 | **Java** | Tier 2 | [modelcontextprotocol/java-sdk](https://github.com/modelcontextprotocol/java-sdk) |
-| **Rust** | Tier 2 | [modelcontextprotocol/rust-sdk](https://github.com/modelcontextprotocol/rust-sdk) |
-| **Swift** | Tier 3 | [modelcontextprotocol/swift-sdk](https://github.com/modelcontextprotocol/swift-sdk) |
-| **Ruby** | Tier 3 | [modelcontextprotocol/ruby-sdk](https://github.com/modelcontextprotocol/ruby-sdk) |
 | **PHP** | Tier 3 | [modelcontextprotocol/php-sdk](https://github.com/modelcontextprotocol/php-sdk) |
 | **Kotlin** | Tier 3 | [modelcontextprotocol/kotlin-sdk](https://github.com/modelcontextprotocol/kotlin-sdk) |
 
-**Tier 1** = full feature completeness, official protocol support, active maintenance.  
-All SDKs support: creating servers with tools/resources/prompts, building clients, STDIO and HTTP transports.
+Tiers reflect feature completeness, protocol support and maintenance commitment; the [SDK page](https://modelcontextprotocol.io/docs/sdk) has the current list.
 
 ---
 
@@ -370,7 +396,7 @@ This walkthrough builds a weather server with two tools: `get_alerts` and `get_f
 ### System Requirements
 
 - Python 3.10 or higher
-- `mcp` Python SDK ≥ 1.2.0
+- `mcp` Python SDK 2.x (1.x used `FastMCP` in place of `MCPServer`)
 
 ### Step 1 — Set up the project
 
@@ -385,7 +411,7 @@ uv venv
 source .venv/bin/activate        # On Windows: .venv\Scripts\activate
 
 # Install dependencies
-uv add "mcp[cli]" httpx
+uv add "mcp[cli]"
 
 # Create server file
 touch weather.py
@@ -396,11 +422,11 @@ touch weather.py
 ```python
 # weather.py
 from typing import Any
-import httpx
-from mcp.server.fastmcp import FastMCP
+import httpx2  # installed with mcp
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
-# Initialize FastMCP server
-mcp = FastMCP("weather")
+mcp = MCPServer("weather")
 
 NWS_API_BASE = "https://api.weather.gov"
 USER_AGENT = "weather-app/1.0"
@@ -408,7 +434,7 @@ USER_AGENT = "weather-app/1.0"
 
 async def make_nws_request(url: str) -> dict[str, Any] | None:
     headers = {"User-Agent": USER_AGENT, "Accept": "application/geo+json"}
-    async with httpx.AsyncClient() as client:
+    async with httpx2.AsyncClient(follow_redirects=True) as client:
         try:
             response = await client.get(url, headers=headers, timeout=30.0)
             response.raise_for_status()
@@ -434,11 +460,11 @@ async def get_alerts(state: str) -> str:
     Args:
         state: Two-letter US state code (e.g. CA, NY)
     """
-    url = f"{NWS_API_BASE}/alerts/active/area/{state}"
+    url = f"{NWS_API_BASE}/alerts/active/area/{state.upper()}"
     data = await make_nws_request(url)
 
     if not data or "features" not in data:
-        return "Unable to fetch alerts or no alerts found."
+        raise ToolError("Unable to fetch alerts.")
     if not data["features"]:
         return "No active alerts for this state."
 
@@ -458,13 +484,13 @@ async def get_forecast(latitude: float, longitude: float) -> str:
     points_data = await make_nws_request(points_url)
 
     if not points_data:
-        return "Unable to fetch forecast data for this location."
+        raise ToolError("Unable to fetch forecast data for this location.")
 
     forecast_url = points_data["properties"]["forecast"]
     forecast_data = await make_nws_request(forecast_url)
 
     if not forecast_data:
-        return "Unable to fetch detailed forecast."
+        raise ToolError("Unable to fetch detailed forecast.")
 
     periods = forecast_data["properties"]["periods"]
     forecasts = []
@@ -520,18 +546,22 @@ logging.info("Processing request")  # writes to stderr by default
 
 Download from [claude.ai/download](https://claude.ai/download). Keep it updated to the latest version.
 
-> **Note:** Claude Desktop is not yet available on Linux. Linux users should build an MCP client instead.
+> **Note:** Claude Desktop is available on macOS and Windows, and on Linux (Ubuntu and Debian) as a beta.
 
 ### Step 2 — Edit the config file
 
 Open (create if missing):
 
-- **macOS/Linux:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Linux:** `~/.config/Claude/claude_desktop_config.json`
 - **Windows:** `%AppData%\Claude\claude_desktop_config.json`
 
 ```bash
-# macOS/Linux
+# macOS
 code ~/Library/Application\ Support/Claude/claude_desktop_config.json
+
+# Linux
+code ~/.config/Claude/claude_desktop_config.json
 
 # Windows
 code $env:AppData\Claude\claude_desktop_config.json
@@ -593,35 +623,63 @@ Three servers working together:
 
 ## 13. Client Concepts (Advanced)
 
-These are capabilities that **clients expose to servers** — allowing server authors to build richer interactions.
+These are capabilities that **clients expose to servers**. A server asks for them by returning an `input_required` result; the client collects the answer and retries the original request with `inputResponses`.
 
-### Sampling
+### Elicitation
 
-Allows a server to request an LLM completion from the client's AI application. The server stays model-independent — it doesn't need its own LLM SDK.
+Asks the user for more input, for example a confirmation before a destructive action.
 
 ```json
 {
-  "method": "sampling/createMessage",
-  "params": {
-    "messages": [{ "role": "user", "content": "Summarize this document: ..." }],
-    "maxTokens": 500
+  "jsonrpc": "2.0",
+  "id": 5,
+  "result": {
+    "resultType": "input_required",
+    "inputRequests": {
+      "confirm_delete": {
+        "method": "elicitation/create",
+        "params": {
+          "mode": "form",
+          "message": "Delete all records?",
+          "requestedSchema": {
+            "type": "object",
+            "properties": { "confirm": { "type": "boolean" } },
+            "required": ["confirm"]
+          }
+        }
+      }
+    },
+    "requestState": "opaque-value-the-client-sends-back"
   }
 }
 ```
 
-Use case: a code analysis server that needs to reason over large files without bundling an LLM.
-
-### Elicitation
-
-Allows a server to request additional input from the user — useful for confirmations before destructive actions.
+The client then repeats the call with a new `id`:
 
 ```json
-{ "method": "elicitation/create", "params": { "message": "Are you sure you want to delete all records?" } }
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "delete_records",
+    "arguments": {},
+    "inputResponses": {
+      "confirm_delete": { "action": "accept", "content": { "confirm": true } }
+    },
+    "requestState": "opaque-value-the-client-sends-back"
+  }
+}
 ```
 
-### Roots
+Treat `requestState` as untrusted on the server: it passes through the client, so protect it against tampering.
 
-Allows clients to expose file system roots to servers, scoping what the server can access.
+### Sampling and Roots (deprecated)
+
+| Feature | What it did | Use instead |
+|---|---|---|
+| Sampling | Server requested an LLM completion from the client's app | Call an LLM provider's API from the server |
+| Roots | Client listed the directories in scope | Tool parameters, resource URIs or server configuration |
 
 ---
 
@@ -629,9 +687,10 @@ Allows clients to expose file system roots to servers, scoping what the server c
 
 ### For Remote Servers (Streamable HTTP)
 
-- MCP **recommends OAuth 2.1** for obtaining auth tokens
-- Supported auth mechanisms: bearer tokens, API keys, custom headers
-- See: [Understanding Authorization in MCP](https://modelcontextprotocol.io/docs/concepts/auth)
+- MCP authorization is based on **OAuth 2.1**
+- Prefer Client ID Metadata Documents for client registration; Dynamic Client Registration is deprecated
+- Other common mechanisms: bearer tokens, API keys, custom headers
+- See: [Understanding Authorization in MCP](https://modelcontextprotocol.io/docs/tutorials/security/authorization)
 
 ### General Security Best Practices
 
@@ -639,7 +698,7 @@ Allows clients to expose file system roots to servers, scoping what the server c
 |---|---|
 | Implement user approval for tool calls | Maintains human oversight over AI actions |
 | Log all tool executions | Auditability and debugging |
-| Scope resource access with Roots | Prevents servers from accessing unintended files |
+| Restrict file access in server configuration | Prevents servers from accessing unintended files |
 | Validate all tool inputs with JSON Schema | Prevents injection attacks |
 | Use HTTPS for remote transport | Encrypts data in transit |
 | Rotate auth tokens | Limits blast radius of leaked credentials |
@@ -673,7 +732,7 @@ npx @modelcontextprotocol/inspector
 |---|---|---|
 | Server not appearing in Claude Desktop | Config file path wrong or JSON syntax error | Validate JSON, use absolute paths |
 | Tool calls silently fail | Writing to stdout in STDIO server | Use `sys.stderr` or a logging library |
-| Protocol version mismatch | Client and server on different protocol versions | Update SDK to latest version |
+| Protocol version mismatch | Client and server support different protocol versions | Check `server/discover`; update the SDK on the older side |
 | Auth failures on remote server | Token expired or wrong scope | Refresh token, check OAuth scopes |
 
 ### Logging Checklist for STDIO Servers
@@ -699,7 +758,7 @@ npx @modelcontextprotocol/inspector
 - **Use meaningful URIs** — e.g., `calendar://events/2024-06` not `resource://1`
 - **Declare MIME types** — lets clients handle content appropriately
 - **Use templates for dynamic data** — e.g., `weather://forecast/{city}/{date}`
-- **Support subscriptions** for frequently changing data
+- **Publish update notifications** (`subscriptions/listen`) for frequently changing data
 
 ### Prompt Design
 
@@ -728,10 +787,10 @@ npx @modelcontextprotocol/inspector
 | SDK list | https://modelcontextprotocol.io/docs/sdk |
 | MCP Inspector | https://github.com/modelcontextprotocol/inspector |
 | Reference servers | https://github.com/modelcontextprotocol/servers |
-| Authorization guide | https://modelcontextprotocol.io/docs/concepts/auth |
-| Security best practices | https://modelcontextprotocol.io/docs/concepts/security |
+| Authorization guide | https://modelcontextprotocol.io/docs/tutorials/security/authorization |
+| Security best practices | https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices |
 | MCP Registry | https://modelcontextprotocol.io/registry |
 
 ---
 
-*Generated from official MCP documentation at modelcontextprotocol.io — June 2026.*
+*Based on the official MCP documentation at modelcontextprotocol.io, protocol version 2026-07-28.*

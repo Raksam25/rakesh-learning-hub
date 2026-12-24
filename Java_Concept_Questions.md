@@ -1,6 +1,6 @@
 # Java Concept Questions
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > **Scope.** Concept-style practice questions on the JVM, exception handling,
 > design patterns and Spring Boot, plus classic brain teasers. Split out of
@@ -317,13 +317,13 @@
 - **`@Secured` vs `@PreAuthorize`:** `@Secured("ROLE_ADMIN")` is the older role-only check and takes no SpEL, so the `ROLE_` prefix must be written out; it is enforced only when method security enables it (`@EnableMethodSecurity(securedEnabled = true)`).
 - **`@PostAuthorize`:** checks the rule after the method returns, so it can inspect the result via `returnObject` (e.g. `returnObject.ownerId == authentication.principal.id`); the method body has already run by the time access is denied, while `@PreAuthorize` blocks before execution.
 - **Slice vs full tests:** `@SpringBootTest` loads the complete `ApplicationContext` for integration tests; `@WebMvcTest(Controller.class)` loads only the web layer (controllers, `@ControllerAdvice`, filters), so services and repositories must be supplied as mocks; `@DataJpaTest` loads only JPA repositories and entities on an in-memory database and rolls back each test's transaction.
-- **Mock vs spy:** `@MockBean` replaces the bean in the context with a Mockito mock whose unstubbed methods return defaults (`null`, `0`, `false`); `@SpyBean` wraps the real bean in a partial mock so unstubbed methods run real code. Spring Framework 6.2 offers `@MockitoBean` and `@MockitoSpyBean` as the newer forms.
+- **Mock vs spy:** `@MockitoBean` replaces the bean in the context with a Mockito mock whose unstubbed methods return defaults (`null`, `0`, `false`); `@MockitoSpyBean` wraps the real bean in a partial mock so unstubbed methods run real code. These replace `@MockBean` and `@SpyBean`, which were deprecated in Spring Boot 3.4 and removed in 4.0.
 - **MockMvc setup:** `@AutoConfigureMockMvc` configures a `MockMvc` bean for controller tests (needed with `@SpringBootTest`, which does not supply one by default), letting tests call endpoints without starting a server.
 - **Test-only config:** `@TestConfiguration` declares extra beans that exist only in the test context (e.g. a fixed `Clock` or a stub gateway), and `@TestPropertySource(properties = "...")` overrides property values for the test without editing `application.yml`.
 - **Monolith vs microservices:** a monolith is one deployable unit with a shared database and ACID transactions, while microservices deploy and scale independently, each owns its database, and data consistency is eventual (Saga pattern).
 - **Synchronous REST between services:** simple, but it couples services, and if the callee is down the caller's request fails; `RestTemplate` (or `WebClient` for reactive) makes the call.
 - **Asynchronous messaging (Kafka/RabbitMQ):** the publisher sends an event (e.g. `kafkaTemplate.send("order-events", event)`) and does not wait, a `@KafkaListener` consumes it when ready, giving decoupling and resilience at the cost of eventual consistency.
-- **Service discovery with Eureka:** the registry server uses `@EnableEurekaServer`, each client uses `@EnableEurekaClient` and points `eureka.client.service-url.defaultZone` at it, and `@LoadBalanced` on a `RestTemplate` bean lets calls use a service name such as `http://INVENTORY-SERVICE/...`.
+- **Service discovery with Eureka:** the registry server uses `@EnableEurekaServer`, each client adds the Eureka client starter (no annotation needed) and points `eureka.client.service-url.defaultZone` at it, and `@LoadBalanced` on a `RestTemplate` bean lets calls use a service name such as `http://INVENTORY-SERVICE/...`.
 - **Circuit breaker states (Resilience4j):** `CLOSED` passes requests through, `OPEN` fails fast without calling the service once the failure threshold is hit, and `HALF-OPEN` allows a limited number of test calls to check recovery.
 - **Resilience4j config:** `@CircuitBreaker(name = "...", fallbackMethod = "...")` and `@Retry` wrap a method, and `slidingWindowSize`, `failureRateThreshold`, `waitDurationInOpenState`, `permittedNumberOfCallsInHalfOpenState` and `maxAttempts` tune the behavior.
 - **API Gateway (general microservices concept, not covered in the source excerpt):** a single entry point that routes client requests to the right backend service and can apply cross-cutting concerns such as authentication before forwarding.
@@ -405,15 +405,15 @@
   - **Example:** Input: `@Lazy @Service class ReportService { ReportService() { log("init"); } }` with no injection point → Output: `init` is not logged at startup; it is logged the first time `ReportService` is requested.
 - **Q:** A `@WebMvcTest(OrderController.class)` test has `OrderController` depending on `OrderService`, and the test does not declare anything for `OrderService`. What happens, and what annotation fixes it?
   - Key pointer: `@WebMvcTest` loads only the web layer, so services and repositories are absent from the context and must be supplied.
-  - **Example:** Input: `@WebMvcTest(OrderController.class)` with no mock for `OrderService` → Output: context startup fails with `NoSuchBeanDefinitionException`; adding `@MockBean OrderService orderService` resolves it.
+  - **Example:** Input: `@WebMvcTest(OrderController.class)` with no mock for `OrderService` → Output: context startup fails with `NoSuchBeanDefinitionException`; adding `@MockitoBean OrderService orderService` resolves it.
 - **Q:** A `@DataJpaTest` method saves an `Employee` and the test ends. Is that row visible to the next test method?
   - Key pointer: `@DataJpaTest` runs each test in a transaction that is rolled back afterwards, and it uses an in-memory database by default.
   - **Example:** Input: test A calls `employeeRepo.save(new Employee("Ana"))`, then test B calls `employeeRepo.count()` → Output: test B sees `0` (assuming it starts empty), because test A's transaction was rolled back.
 - **Q:** A test needs the full application wired with real beans and a real datasource, including services and repositories, to check an end-to-end flow. Which annotation fits, and what does it load?
   - **Example:** Input: `@SpringBootTest class CheckoutFlowIT` → Output: the complete `ApplicationContext` is loaded, so every service, repository and controller is a real bean.
-- **Q:** A test uses `@SpyBean EmailService emailService` and does not stub anything, then calls `checkout()` and verifies `emailService.send(...)` was called. Does the real `send()` method execute?
-  - Key pointer: `@SpyBean` wraps the real bean, so unstubbed methods run real code; `@MockBean` would return defaults and skip the real logic.
-  - **Example:** Input: `@SpyBean` on `EmailService`, no stubbing, `checkout()` runs → Output: the real `send()` body executes, and `verify(emailService).send(...)` passes.
+- **Q:** A test uses `@MockitoSpyBean EmailService emailService` and does not stub anything, then calls `checkout()` and verifies `emailService.send(...)` was called. Does the real `send()` method execute?
+  - Key pointer: `@MockitoSpyBean` wraps the real bean, so unstubbed methods run real code; `@MockitoBean` would return defaults and skip the real logic.
+  - **Example:** Input: `@MockitoSpyBean` on `EmailService`, no stubbing, `checkout()` runs → Output: the real `send()` body executes, and `verify(emailService).send(...)` passes.
 - **Q:** A `@SpringBootTest` class autowires a `MockMvc` field but has no other annotation. What is the result?
   - **Example:** Input: `@SpringBootTest class ApiTest { @Autowired MockMvc mvc; }` → Output: no `MockMvc` bean is available and context setup fails; adding `@AutoConfigureMockMvc` supplies it.
 - **Q:** A test class is annotated `@TestPropertySource(properties = "app.max-retries=1")`, while `application.yml` sets `app.max-retries: 5`. What value does `@Value("${app.max-retries}")` receive inside that test?
