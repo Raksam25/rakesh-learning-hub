@@ -1,6 +1,6 @@
 # Playwright Complete Guide (TypeScript)
 
-*Last updated: 2026-12-24.*
+*Last updated: 2026-12-25.* · Playwright 1.66.1 · Node.js 20+
 > Covers day-to-day Playwright commands (what each call does, what it sends and what to watch for) and the high-level and low-level design of the library and test runner — for SDET / Senior SDET / Lead SDET roles.
 >
 > For setup, framework layout and Selenium comparison in prose, see [SDET Automation Reference](SDET_Automation_Reference.md#2-playwright-typescript). The Selenium counterpart of this page is the [Selenium Complete Guide](Selenium_Complete_Guide.md).
@@ -25,10 +25,14 @@
 15. [Network and API](#15-network-and-api)
 16. [Screenshots, Video, Trace and PDF](#16-screenshots-video-trace-and-pdf)
 17. [Test Runner](#17-test-runner)
-18. [Errors You Will Meet](#18-errors-you-will-meet)
-19. [Selenium to Playwright](#19-selenium-to-playwright)
-20. [High-level Design (HLD)](#20-high-level-design-hld)
-21. [Low-level Design (LLD)](#21-low-level-design-lld)
+18. [Configuration, Projects and CI](#18-configuration-projects-and-ci)
+19. [Debugging](#19-debugging)
+20. [AI Tooling](#20-ai-tooling)
+21. [End-to-end Example](#21-end-to-end-example)
+22. [Errors You Will Meet](#22-errors-you-will-meet)
+23. [Selenium to Playwright](#23-selenium-to-playwright)
+24. [High-level Design (HLD)](#24-high-level-design-hld)
+25. [Low-level Design (LLD)](#25-low-level-design-lld)
 
 ---
 
@@ -58,6 +62,8 @@ Frames, tabs, dialogs
 context
 ├── addCookies() / cookies() / clearCookies()
 ├── storageState() / setStorageState()
+├── page.localStorage / page.sessionStorage
+├── credentials (virtual passkeys) / setHTTPCredentials()
 ├── grantPermissions() / clearPermissions()
 ├── setGeolocation() / setOffline() / setExtraHTTPHeaders()
 └── addInitScript() / exposeFunction()
@@ -66,7 +72,7 @@ Find elements
 ├── getByRole / getByLabel / getByPlaceholder / getByText
 ├── getByAltText / getByTitle / getByTestId
 ├── locator(css | xpath)
-└── filter() / first() / last() / nth() / and() / or()
+└── filter() / first() / last() / nth() / and() / or() / within()
 
 locator (actions)
 ├── click() / dblclick() / hover() / tap()
@@ -105,7 +111,7 @@ JavaScript
 Network & API
 ├── page.route() / context.route() / routeFromHAR() / routeWebSocket()
 ├── route.fulfill() / continue() / abort() / fallback() / fetch()
-└── request.get() / post() / put() / patch() / delete()
+└── request.get() / post() / put() / patch() / delete() / newContext()
 
 Evidence
 ├── page.screenshot() / locator.screenshot() / page.pdf()
@@ -116,7 +122,12 @@ Test runner
 ├── test() / test.describe() / test.step()
 ├── test.beforeEach() / afterEach() / beforeAll() / afterAll()
 ├── test.extend() / test.use()
-└── test.skip() / fixme() / fail() / slow() / only()
+├── test.skip() / fixme() / fail() / slow() / only()
+├── expect.extend() / mergeTests()
+└── { lock } / retryStrategy / workerInfo.parallelIndex
+
+Debugging
+└── page.pause() / --debug / --ui / show-trace / trace
 ```
 
 ---
@@ -127,7 +138,7 @@ Test runner
 
 **Flow:** `launch()` → `browser process starts` → `newContext()` → `newPage()` → `page ready` → `close()`
 
-In **Sends**, `Object.method` is the message the client sends to the Playwright server (see [section 21.6](#216-the-client-server-protocol)).
+In **Sends**, `Object.method` is the message the client sends to the Playwright server (see [section 25.6](#256-the-client-server-protocol)).
 
 | Call | Does | Sends | Watch for |
 |---|---|---|---|
@@ -273,6 +284,8 @@ await page.getByRole('button', { name: 'Rename' }).click();
 
 **Flow:** `browser.newContext(options)` → `set cookies / permissions / routes` → `every page in it inherits`
 
+**`storageState()` does not save `sessionStorage`.** An app that keeps its token there looks signed out in the new context. Save it yourself and restore it with `addInitScript` (example below). Passkeys are saved only with `storageState({ credentials: true })`, and IndexedDB only with `indexedDB: true`.
+
 | Call | Does | Sends | Watch for |
 |---|---|---|---|
 | `context.addCookies([{ name, value, url }])` | Add cookies | `BrowserContext.addCookies` | Needs `url`, or `domain` and `path`; no need to open the site first |
@@ -288,6 +301,12 @@ await page.getByRole('button', { name: 'Rename' }).click();
 | `context.addInitScript(fn)` | Script that runs before page scripts | `BrowserContext.addInitScript` | Runs on every navigation |
 | `page.clock.install()` / `runFor()` / `setFixedTime()` | Control time | `BrowserContext.clockInstall` and related | Install before the app reads the time |
 | `newContext({ ...devices['iPhone 14'] })` | Mobile emulation | `Browser.newContext` | Emulation, not a real device |
+| `page.localStorage`, `page.sessionStorage` | `getItem`, `setItem`, `items`, `removeItem`, `clear` | `webStorage…` | For the current page's origin |
+| `context.credentials` | Virtual WebAuthn authenticator for passkeys | `credentials…` | `install()` before the page uses `navigator.credentials` |
+| `httpCredentials` option | Basic and other HTTP auth | `Browser.newContext` | Or `setHTTPCredentials()` |
+| `clientCertificates` option | Mutual TLS | `Browser.newContext` | One entry per `origin`, PEM or PFX |
+| `proxy` option | Route traffic through a proxy | `Browser.newContext` | `server`, `bypass`, `username`, `password` |
+| `timezoneId`, `userAgent`, `locale` options | Regional and client variations | `Browser.newContext` | All can be set in `use` |
 
 ```ts
 // Cookies
@@ -302,7 +321,7 @@ await context.setStorageState('auth/admin.json');
 
 // Two users in one test
 const admin = await browser.newContext({ storageState: 'auth/admin.json' });
-const buyer = await browser.newContext({ storageState: 'auth/admin.json' });
+const buyer = await browser.newContext({ storageState: 'auth/buyer.json' });
 const adminPage = await admin.newPage();
 const buyerPage = await buyer.newPage();
 await admin.close();
@@ -316,6 +335,12 @@ await context.setOffline(false);
 await context.setExtraHTTPHeaders({ 'x-test-run': '1' });
 await context.addInitScript(() => localStorage.setItem('flag', 'on'));
 
+// Web storage of the current origin
+await page.localStorage.setItem('theme', 'dark');
+const theme = await page.localStorage.getItem('theme');
+await page.sessionStorage.setItem('step', '2');
+const stored = await page.sessionStorage.items();      // [{ name, value }]
+
 // Time
 await page.clock.install({ time: new Date('2026-01-01T10:00:00') });
 await page.goto('/');
@@ -325,6 +350,43 @@ await page.clock.setFixedTime(new Date('2026-06-01T10:00:00'));
 // Mobile emulation: import { devices } from '@playwright/test'
 const phone = await browser.newContext({ ...devices['iPhone 14'] });
 await phone.close();
+```
+
+```ts
+// Carry sessionStorage into another context
+const saved = JSON.stringify(await page.sessionStorage.items());
+const next = await browser.newContext({ storageState: await context.storageState() });
+await next.addInitScript(json => {
+  if (sessionStorage.length) return;                    // do not overwrite later changes
+  for (const { name, value } of JSON.parse(json)) sessionStorage.setItem(name, value);
+}, saved);
+await next.close();
+```
+
+```ts
+// Context options: HTTP auth, mutual TLS, proxy, region
+const secured = await browser.newContext({
+  httpCredentials: { username: 'qa', password: process.env.QA_PASSWORD ?? '' },
+  clientCertificates: [{ origin: 'https://mtls.example.com', certPath: 'certs/qa.pem', keyPath: 'certs/qa.key' }],
+  proxy: { server: 'http://proxy.internal:3128', bypass: 'localhost' },
+  timezoneId: 'Europe/Riga',
+  locale: 'lv-LV',
+  userAgent: 'qa-bot',
+});
+await secured.close();
+```
+
+```ts
+// Passkeys: register and sign in without a real authenticator
+await context.credentials.install();                   // before the app touches navigator.credentials
+await page.goto('/security');
+await page.getByRole('button', { name: 'Add passkey' }).click();
+await expect(page.getByText('Passkey added')).toBeVisible();
+const [passkey] = await context.credentials.get();     // keys included: store safely to re-seed with create()
+
+await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+await expect(page.getByText('Signed in')).toBeVisible();
+await context.credentials.delete(passkey.id);
 ```
 
 ---
@@ -379,6 +441,7 @@ await page.locator('my-widget button').click();        // CSS goes into the shad
 | `locator.and(other)` | Matches both | |
 | `locator.or(other)` | Matches either | Throws on strictness if both are present |
 | `locator.describe('Cart row')` | Readable name in traces and errors | |
+| `locator.within(parent)` | Matches inside each `parent` | `nth()` counts inside each parent: a whole column of a table |
 
 ```ts
 // Chain and filter
@@ -399,6 +462,9 @@ await expect(rows.nth(1)).toContainText('Mouse');
 const save = page.getByRole('button').and(page.getByText('Save', { exact: true }));
 const done = page.getByText('Order confirmed').or(page.getByText('Order failed'));
 await expect(done).toBeVisible();
+
+// Second cell of every row
+const prices = page.getByRole('cell').nth(1).within(page.getByRole('row'));
 
 // Readable name in traces
 const row = imac.describe('Cart row');
@@ -700,6 +766,51 @@ expect(1 + 1).toBe(2);                                 // plain value, no retry
 
 A missing `await` on a web assertion is a common cause of false passes. Lint with `@typescript-eslint/no-floating-promises`.
 
+Two more traps:
+- **`not.toBeVisible()` and `toBeHidden()` pass when the element does not exist**, so a mistyped locator passes. Prove the locator first (assert it visible before the action that hides it), or assert what should be there instead.
+- **`toPass()` ignores `expect.timeout`.** Its own default timeout is 0, so without `{ timeout }` it retries until the test times out.
+
+### Visual comparison
+
+```ts
+await expect(page).toHaveScreenshot('cart.png', {
+  maxDiffPixelRatio: 0.01,                   // or maxDiffPixels
+  mask: [page.getByTestId('total')],         // hide changing data
+  animations: 'disabled',
+});
+```
+
+Baselines differ by browser and operating system, so create them where CI runs (the Docker image in [section 18](#18-configuration-projects-and-ci)). Accept intended changes with `npx playwright test --update-snapshots`, then review the image diff like code. Project-wide limits go in `expect.toHaveScreenshot` in the config.
+
+### Custom matchers
+
+```ts
+import { test, expect as baseExpect, type Locator } from '@playwright/test';
+
+export const expect = baseExpect.extend({
+  async toHaveAmount(locator: Locator, amount: number, options?: { timeout?: number }) {
+    const expected = `$${amount.toFixed(2)}`;
+    let pass = true;
+    let message = '';
+    try {
+      // Reuse a web-first assertion so it still retries
+      await baseExpect(locator).toHaveText(expected, options);
+    } catch (e) {
+      pass = false;
+      message = (e as Error).message;
+    }
+    return { pass, name: 'toHaveAmount', message: () => message || `expected not to show ${expected}` };
+  },
+});
+
+test('total', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('total')).toHaveAmount(120);
+});
+```
+
+This short form is for positive use. For `.not`, run the inner assertion with `this.isNot` taken into account.
+
 ---
 
 ## 12. Mouse, Keyboard and Touch
@@ -852,6 +963,8 @@ const four = await page.evaluate(() => (window as any).double(2));
 
 Service workers can swallow requests before `route` sees them: set `serviceWorkers: 'block'` in the context.
 
+**Routes mock only the browser's traffic.** Calls made with `request` or `page.request` are not intercepted and reach the real server.
+
 ```ts
 // Observe
 page.on('request', r => console.log('>', r.method(), r.url()));
@@ -889,6 +1002,21 @@ await request.patch('/api/orders/42', { data: { qty: 3 } });
 await request.delete('/api/orders/42');
 ```
 
+`request.newContext()` builds an API client with its own base URL and headers, for another service or another user. Dispose it when done.
+
+```ts
+import { test, expect, request as playwrightRequest } from '@playwright/test';
+
+test('order through the admin API', async () => {
+  const api = await playwrightRequest.newContext({
+    baseURL: process.env.API_URL,
+    extraHTTPHeaders: { Authorization: `Bearer ${process.env.API_TOKEN}` },
+  });
+  await expect(await api.get('/api/orders/42')).toBeOK();
+  await api.dispose();
+});
+```
+
 ---
 
 ## 16. Screenshots, Video, Trace and PDF
@@ -903,7 +1031,7 @@ await request.delete('/api/orders/42');
 | `context.tracing.start()` / `stop({ path })` | Manual trace (outside the runner) | |
 | `npx playwright show-trace trace.zip` | Open a trace | Traces can hold tokens and personal data |
 | `page.pdf({ path })` | Print to PDF | Chromium only |
-| `page.consoleMessages()` / `pageErrors()` / `requests()` | Recent activity | Useful in a teardown fixture |
+| `page.consoleMessages()` / `pageErrors()` / `requests()` | Recent activity | Keeps only recent entries (about 200 console messages); use `page.on(…)` to collect everything |
 | `testInfo.attach(name, { body, contentType })` | Add a file to the report | |
 
 ```ts
@@ -1036,9 +1164,274 @@ test.describe('cart', () => {
 });
 ```
 
+### Data-driven tests
+
+```ts
+import { test, expect } from '@playwright/test';
+
+for (const { sku, price } of [{ sku: 'imac', price: '$100.00' }, { sku: 'mouse', price: '$20.00' }]) {
+  test(`price of ${sku}`, async ({ page }) => {          // titles must be unique
+    await page.goto(`/item/${sku}`);
+    await expect(page.getByTestId('price')).toHaveText(price);
+  });
+}
+```
+
+### Parallel-safe data
+
+Tests that share one account or record collide once they run in parallel. Give each worker its own with a worker-scoped fixture. `parallelIndex` runs from 0 to `workers - 1` and stays the same when a worker is restarted.
+
+```ts
+import { test as base, expect } from '@playwright/test';
+
+export const test = base.extend<{}, { account: { email: string } }>({
+  account: [async ({}, use, workerInfo) => {
+    const account = { email: `qa+${workerInfo.parallelIndex}@example.com` };
+    // create the account through your API here
+    await use(account);
+    // and delete it here
+  }, { scope: 'worker' }],
+});
+```
+
+Sharded machines each count from 0, so add the shard number to the name if they share a backend.
+
+### Combining fixtures
+
+```ts
+import { mergeTests, mergeExpects } from '@playwright/test';
+import { test as apiTest, expect as apiExpect } from './api-fixtures';
+import { test as pageTest, expect as pageExpect } from './page-fixtures';
+
+export const test = mergeTests(apiTest, pageTest);
+export const expect = mergeExpects(apiExpect, pageExpect);
+```
+
+### Locks and retries
+
+| Setting | Does | Watch for |
+|---|---|---|
+| `test(title, { lock: 'user-settings' }, fn)` | Tests sharing a lock name never run at the same time | Also on `describe`; `'-exclusive-'` runs a test alone |
+| `retryStrategy: 'isolated'` | Retries run last, one at a time in one worker | Also `'immediate'` (default) and `'deferred'` |
+| `--fail-on-flaky-tests` | A pass-on-retry fails the run | Good for a release gate |
+
+```ts
+test('change the shop currency', { lock: 'shop-settings' }, async ({ page }) => {
+  await page.goto('/settings');
+});
+```
+
 ---
 
-## 18. Errors You Will Meet
+## 18. Configuration, Projects and CI
+
+**Flow:** `playwright.config.ts` → `webServer starts` → `setup project` → `browser projects` → `reporters`
+
+```ts
+// playwright.config.ts
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: true,                        // tests inside a file run in parallel too
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 4 : undefined,
+  reporter: process.env.CI ? [['blob'], ['junit', { outputFile: 'results.xml' }]] : [['html']],
+  use: {
+    baseURL: process.env.BASE_URL ?? 'http://localhost:3000',   // makes goto('/') work
+    testIdAttribute: 'data-testid',
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState: '.auth/user.json' },
+      dependencies: ['setup'],                // runs first
+    },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'], storageState: '.auth/user.json' },
+      dependencies: ['setup'],
+    },
+  ],
+  webServer: {                                // start the app for the run
+    command: 'npm run start',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});
+```
+
+| Setting | Does | Watch for |
+|---|---|---|
+| `baseURL` | Prefix for relative URLs in `goto`, `request` and `toHaveURL` | |
+| `projects` | Same tests with different browsers, devices or environments | `--project` picks one |
+| `dependencies` / `teardown` | Projects that run before or after | Shown in the report, with traces, unlike `globalSetup` |
+| `webServer` | Start the app and wait for its URL | Not needed against a deployed environment |
+| `fullyParallel` | Parallel within a file | Needs independent tests |
+| `use` | Default fixture options | Override per file with `test.use()` |
+
+### Sign in once
+
+```ts
+// tests/auth.setup.ts
+import { test as setup, expect } from '@playwright/test';
+
+setup('authenticate', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(process.env.TEST_USER!);
+  await page.getByLabel('Password').fill(process.env.TEST_PASSWORD!);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/dashboard/);              // wait before saving
+  await page.context().storageState({ path: '.auth/user.json' });
+});
+```
+
+Add `.auth/` to `.gitignore`: it holds live session tokens. A test of the login page itself starts clean with `test.use({ storageState: { cookies: [], origins: [] } })`. For API sign-in and one account per worker, see [SDET Automation Reference](SDET_Automation_Reference.md#214-authentication-state-and-fixtures-in-depth).
+
+### CI with sharding and Docker
+
+```yaml
+# .github/workflows/e2e.yml
+name: e2e
+on: [pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.1-noble   # match your @playwright/test version
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
+        env:
+          HOME: /root                                       # Firefox needs this inside the container
+          TEST_USER: ${{ secrets.TEST_USER }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+  report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: all-blob-reports, pattern: blob-report-*, merge-multiple: true }
+      - run: npx playwright merge-reports --reporter html all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with: { name: html-report, path: playwright-report }
+```
+
+More on reports and caching: [TypeScript Reference](TypeScript_Reference.md#11-ci-sharding-merging-reports-caching).
+
+---
+
+## 19. Debugging
+
+**Flow:** `read the error and call log` → `open the trace` → `reproduce with --debug or --ui` → `fix the locator, wait or data`
+
+| Tool | Command | Use it for |
+|---|---|---|
+| Inspector | `npx playwright test login.spec.ts --debug` | Step through, try locators live |
+| Pause | `await page.pause()` | Stop at one point; needs `--headed` |
+| UI mode | `npx playwright test --ui` | Watch mode with a timeline of every step |
+| Env var | `PWDEBUG=1` | Same as `--debug`, for scripts outside the runner |
+| Protocol log | `DEBUG=pw:api npx playwright test` | Every call and its retries, in the terminal |
+| Trace viewer | `npx playwright show-trace trace.zip` | A failure that happened on CI |
+| Trace in terminal | `npx playwright trace open trace.zip`, then `trace actions`, `trace errors` | Headless machines and AI agents |
+
+```ts
+await page.goto('/');
+await page.pause();                                    // remove before committing
+await page.getByRole('button', { name: 'Save' }).highlight();   // outline what a locator matches
+```
+
+**Reading a trace:** start at the red action. The **Call** tab shows the locator and the call log, **Before / After** snapshots show the page at that moment, and **Network** and **Console** show what failed around it. The snapshot is live DOM, so you can test a new locator against it.
+
+---
+
+## 20. AI Tooling
+
+| Command | Does | Watch for |
+|---|---|---|
+| `npx playwright mcp` | MCP server: an agent drives a browser through accessibility snapshots | The agent can do anything the signed-in user can: use test accounts |
+| `npx playwright init-agents --loop=claude` | Adds planner, generator and healer agent definitions to the repo | Also `codex`, `copilot`, `opencode`, `vscode` |
+| `locator.ariaSnapshot()` | Compact page description to give a model | |
+| `npx playwright codegen <url>` | Records actions and locators (no AI) | A starting point, not a finished test |
+
+Review generated tests and "healed" locators like any other change: a healed locator can make a test pass against a real defect.
+
+---
+
+## 21. End-to-end Example
+
+Page object, fixture, API set-up and UI check together. It relies on `baseURL` from [section 18](#18-configuration-projects-and-ci).
+
+```ts
+// tests/fixtures.ts
+import { test as base, expect, type Page } from '@playwright/test';
+
+export class OrdersPage {
+  constructor(private readonly page: Page) {}
+  async open() { await this.page.goto('/orders'); }
+  row(id: string) { return this.page.getByRole('row').filter({ hasText: id }); }
+  async cancel(id: string) {
+    await this.row(id).getByRole('button', { name: 'Cancel' }).click();
+  }
+}
+
+type Fixtures = { ordersPage: OrdersPage; orderId: string };
+
+export const test = base.extend<Fixtures>({
+  ordersPage: async ({ page }, use) => {
+    await use(new OrdersPage(page));
+  },
+  orderId: async ({ request }, use) => {
+    const res = await request.post('/api/orders', { data: { sku: 'A1', qty: 1 } });
+    await expect(res).toBeOK();
+    const { id } = await res.json();
+    await use(String(id));
+    await request.delete(`/api/orders/${id}`);           // runs even when the test fails
+  },
+});
+export { expect };
+```
+
+```ts
+// tests/orders.spec.ts
+import { test, expect } from './fixtures';
+
+test('user can cancel an order', { tag: '@smoke' }, async ({ ordersPage, orderId }) => {
+  await ordersPage.open();
+  await expect(ordersPage.row(orderId)).toContainText('New');
+  await ordersPage.cancel(orderId);
+  await expect(ordersPage.row(orderId)).toContainText('Cancelled');
+});
+```
+
+- The test creates its own data, so it is safe in parallel.
+- The API does the set-up; the UI is used only for what is under test.
+- Locators live in the page object; assertions stay in the test.
+
+---
+
+## 22. Errors You Will Meet
 
 | Error text | Usual cause | Fix |
 |---|---|---|
@@ -1075,7 +1468,7 @@ await expect(page.goto('http://localhost:1/')).rejects.toThrow(/net::ERR_/);
 
 ---
 
-## 19. Selenium to Playwright
+## 23. Selenium to Playwright
 
 | Selenium | Playwright |
 |---|---|
@@ -1099,9 +1492,9 @@ await expect(page.goto('http://localhost:1/')).rejects.toThrow(/net::ERR_/);
 
 ---
 
-## 20. High-level Design (HLD)
+## 24. High-level Design (HLD)
 
-### 20.1 System context
+### 24.1 System context
 
 ```mermaid
 flowchart LR
@@ -1117,7 +1510,7 @@ flowchart LR
     Runner --> Rep["Reports, traces, videos"]
 ```
 
-### 20.2 Library layers
+### 24.2 Library layers
 
 Client and server live in one repository. In Node.js they run in the **same process** and exchange messages in memory. The Python, Java and .NET libraries drive the same server running as a separate Node.js process.
 
@@ -1134,7 +1527,7 @@ flowchart TD
     Inj --> Br
 ```
 
-### 20.3 Local and remote deployment
+### 24.3 Local and remote deployment
 
 ```mermaid
 flowchart LR
@@ -1156,7 +1549,7 @@ flowchart LR
 | Firefox | Juggler (Playwright's own) | `-juggler-pipe` |
 | WebKit | WebKit inspector protocol | `--inspector-pipe` |
 
-### 20.4 Test runner processes
+### 24.4 Test runner processes
 
 ```mermaid
 flowchart TD
@@ -1174,9 +1567,9 @@ A worker is restarted after a test failure, so later tests start clean. Sharding
 
 ---
 
-## 21. Low-level Design (LLD)
+## 25. Low-level Design (LLD)
 
-### 21.1 Public object model
+### 25.1 Public object model
 
 ```mermaid
 classDiagram
@@ -1235,7 +1628,7 @@ classDiagram
     Page --> Locator : delegates to mainFrame
 ```
 
-### 21.2 Client, dispatcher and server classes
+### 25.2 Client, dispatcher and server classes
 
 ```mermaid
 classDiagram
@@ -1291,7 +1684,7 @@ classDiagram
 
 `ClientPage` and `ServerPage` stand for the two classes both named `Page`, one under `client/` and one under `server/`; the same applies to `Frame`.
 
-### 21.3 Sequence: launch, context, page
+### 25.3 Sequence: launch, context, page
 
 ```mermaid
 sequenceDiagram
@@ -1315,7 +1708,7 @@ sequenceDiagram
     C-->>T: page
 ```
 
-### 21.4 Sequence: locator.click()
+### 25.4 Sequence: locator.click()
 
 ```mermaid
 sequenceDiagram
@@ -1342,7 +1735,7 @@ sequenceDiagram
     L-->>T: resolved promise
 ```
 
-### 21.5 Auto-wait retry loop
+### 25.5 Auto-wait retry loop
 
 ```mermaid
 flowchart TD
@@ -1368,11 +1761,11 @@ flowchart TD
 | Scroll alignment on retries | default, end, centre, start (to get out from under sticky elements) |
 | Stable | same bounding box for consecutive animation frames |
 
-### 21.6 The client-server protocol
+### 25.6 The client-server protocol
 
 Each client object is a `ChannelOwner` with a `guid`. `_channel` is a JavaScript `Proxy`: calling `this._channel.click(params)` validates the parameters and sends `{ id, guid, method, params }`. The server finds the dispatcher by `guid`, runs the method with a `Progress` object (which carries the timeout and the call log), and replies with the same `id`. The server also **pushes** messages: object creation (`__create__`), disposal (`__dispose__`) and events such as `dialog` or `download`. The method lists are defined in `packages/protocol/spec/*.yml`.
 
-### 21.7 How a selector is resolved
+### 25.7 How a selector is resolved
 
 ```mermaid
 flowchart LR
@@ -1388,7 +1781,7 @@ flowchart LR
 
 `locator.toString()` shows the chain, and `npx playwright test --debug` lets you try locators live.
 
-### 21.8 expect() loop
+### 25.8 expect() loop
 
 ```mermaid
 flowchart TD
@@ -1404,7 +1797,7 @@ flowchart TD
 
 The retry happens on the server, so an assertion is one round trip from the test.
 
-### 21.9 Test and fixture lifecycle
+### 25.9 Test and fixture lifecycle
 
 ```mermaid
 flowchart TD
@@ -1419,12 +1812,14 @@ flowchart TD
     I -- "yes" --> D
     I -- "no" --> J["afterAll"]
     J --> K["Tear down worker fixtures"]
-    H -- "test failed" --> R["Save trace and video, restart worker, retry if configured"]
+    H -- "test failed" --> R["afterAll, tear down worker fixtures, stop the worker"]
+    R --> N["New worker for the retry or the remaining tests"]
+    N --> B
 ```
 
-Fixtures are **lazy**: only those a test (or its hooks) asks for are set up, unless declared with `auto: true`.
+A failure ends the worker, so `beforeAll` and `afterAll` can run more than once in a run. Fixtures are **lazy**: only those a test (or its hooks) asks for are set up, unless declared with `auto: true`.
 
-### 21.10 Class reference (paths under packages/)
+### 25.10 Class reference (paths under packages/)
 
 | Class | File | Role |
 |---|---|---|
