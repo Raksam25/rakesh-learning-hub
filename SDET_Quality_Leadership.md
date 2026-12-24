@@ -13,7 +13,7 @@
 6. [Leading People](#6-leading-people)
 7. [Stakeholders and Release Readiness](#7-stakeholders-and-release-readiness)
 8. [Test Debt, Migrations and the Business Case](#8-test-debt-migrations-and-the-business-case)
-9. [Model Answers to Leadership Questions](#9-model-answers-to-leadership-questions)
+9. [Answers to Leadership Questions](#9-answers-to-leadership-questions)
 10. [Planning, Budget, Career Growth, Vendors and Compliance](#10-planning-budget-career-growth-vendors-and-compliance)
 
 ---
@@ -351,7 +351,7 @@ Example: if flaky reruns cost eight engineers 30 minutes each day, that is 20 en
 
 ---
 
-## 9. Model Answers to Leadership Questions
+## 9. Answers to Leadership Questions
 
 These are condensed answers showing structure. Adapt them with real examples from your own experience, because interviewers probe for specifics.
 
@@ -622,7 +622,7 @@ In regulated domains (payments, health, banking, public sector) testing is also 
 4. **No production data in tests** unless masked, and never in logs or screenshots (see [Non-Functional 2.8](SDET_NonFunctional_Testing.md#28-security-of-the-test-framework-itself)).
 5. **Retention and access:** keep evidence for the required period and limit who can change it.
 
-### 10.6 Interview Questions with Model Answers
+### 10.6 Interview Questions with Answers
 
 **How do you set quality goals for your team for a quarter?**
 Start from business pain (escapes, release delay, incident cost), choose three to five objectives, and write key results as outcomes with a baseline and a target: change failure rate, time to feedback, flake rate, escaped defects. Give each one an owner, reserve capacity for unplanned work, review mid-quarter, and report misses honestly.

@@ -13,7 +13,7 @@
 6. [Example: economy conservation under concurrency](#6-example-economy-conservation-under-concurrency)
 7. [Example: the server does not trust the client](#7-example-the-server-does-not-trust-the-client)
 8. [Case study: a multiplayer game with a virtual economy and in-app purchases](#8-case-study-a-multiplayer-game-with-a-virtual-economy-and-in-app-purchases)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -319,7 +319,7 @@ sequenceDiagram
 - **Ledger:** rebuild every balance from the ledger and compare.
 - **Rules:** rewards claimed twice, outside the event window and with a manipulated client clock.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test a multiplayer game?
 

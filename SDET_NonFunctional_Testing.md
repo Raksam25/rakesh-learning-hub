@@ -599,7 +599,7 @@ SELECT MD5(STRING_AGG(id::text || status || amount::text, ',' ORDER BY id)) FROM
 
 **Special cases:** character-set changes (check accents and emoji), time-zone and precision changes (decimals, timestamps), **soft-deleted and archived rows**, large objects, sequences and identity columns after load, and **zero-downtime** approaches (expand and contract: add new columns, dual-write, backfill, switch reads, remove old). For the last, test that **old and new application versions both work** against the intermediate schema.
 
-### 8.4 Interview Questions with Model Answers
+### 8.4 Interview Questions with Answers
 
 **How do you test that a service survives a dependency outage?**
 List its dependencies and the expected behaviour for each failure mode (slow, error, down). Inject each fault in a test environment with a fault proxy, and assert the timeout, retry count, circuit-breaker state, fallback response and a single side effect. Confirm the metrics and alerts fire, and that the service recovers without a restart when the dependency returns.

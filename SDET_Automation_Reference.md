@@ -1111,7 +1111,7 @@ A common result is a **hybrid**: containerized browsers and emulators for the bu
 
 **Choosing the browser, OS and device matrix.** Start from **your analytics** (the combinations that cover roughly 90 to 95 percent of users) and from contract or regulatory requirements. Add **risk** (payment and login flows on more combinations) and your **support policy** (for example the current and previous two OS versions). Group into tiers: **Tier 1** gets the full regression, **Tier 2** a smoke run, **Tier 3** is best effort and covered by user reports. For mobile include screen-size classes, a low-end device, the main manufacturers, and at least one oldest-supported OS. Review the matrix every quarter, and run the full matrix nightly or per release, not on every commit.
 
-### 3.10 Model Answers: Mobile and Cloud Grids
+### 3.10 Answers: Mobile and Cloud Grids
 
 These answer the Mobile & Cloud Grids group in [SDET_Interview_Questions.md](SDET_Interview_Questions.md) ([2.18](SDET_Interview_Questions.md#218-mobile--cloud-grids--hard), questions 234 to 241), plus questions 16 and 106 on extending a framework to mobile.
 
@@ -2209,7 +2209,7 @@ Other ways to isolate, from cheapest to most thorough:
 - Pin image tags, cache pulled images on the agent, and watch memory when many test classes start containers in parallel.
 - A real service in a container proves behaviour an in-memory stand-in (H2) can hide: SQL dialect, locking, JSON columns and extensions.
 
-### 7.13 Model Answers: CI/CD, Docker and Testcontainers
+### 7.13 Answers: CI/CD, Docker and Testcontainers
 
 These answer the CI/CD & Docker groups in [SDET_Interview_Questions.md](SDET_Interview_Questions.md): Easy [1.17](SDET_Interview_Questions.md#117-cicd--docker--easy) (questions 135 to 142) and Hard [2.15](SDET_Interview_Questions.md#215-cicd-docker--testcontainers--hard) (questions 198 to 209).
 
@@ -2724,7 +2724,7 @@ Check: connection, **authentication on connect** (an unauthenticated socket is r
 | WebSocket / SSE | Connection tests with polling assertions | Reconnect and back-pressure |
 | Batch / file feed | Golden-file comparison and reconciliation counts | Partial failures and reruns |
 
-### 10.7 Interview Questions with Model Answers
+### 10.7 Interview Questions with Answers
 
 **How do you test a Kafka consumer that updates a database?**
 Unit-test the handler without a broker. Then run a component test with a Testcontainers broker and a real or containerised database: publish a message, poll for the database change with a timeout, and assert idempotency by sending a duplicate. Add a poison-message case that must reach the dead-letter topic. Add a schema-compatibility check in CI so the producer team cannot break the consumer.

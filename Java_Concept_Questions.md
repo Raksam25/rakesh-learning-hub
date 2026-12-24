@@ -8,7 +8,8 @@
 > stays purely about problem solving.
 >
 > **Study from:** [Java_Complete_Reference.md](Java_Complete_Reference.md) for the
-> concepts behind these questions. Answers here are my own derivations, not an
+> concepts behind these questions, plus [Java Design Patterns](Java_Design_Patterns.md)
+> and [Spring Boot Reference](Spring_Boot_Reference.md).  Answers here are my own derivations, not an
 > official answer key.
 
 ## Table of Contents

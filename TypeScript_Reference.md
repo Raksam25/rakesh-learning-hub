@@ -81,7 +81,7 @@ function isOrder(x: unknown): x is Order {
 
 ## 2. Project Setup: tsconfig, ESLint, Scripts
 
-```jsonc
+```json
 // tsconfig.json
 {
   "compilerOptions": {
@@ -97,7 +97,7 @@ function isOrder(x: unknown): x is Order {
 }
 ```
 
-```jsonc
+```json
 // package.json (excerpt)
 {
   "type": "module",

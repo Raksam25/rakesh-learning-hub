@@ -2,11 +2,15 @@
 
 - **Java**
   - [Java — Complete Reference](Java_Complete_Reference.md)
+  - [Java Design Patterns](Java_Design_Patterns.md)
+  - [Spring Boot Reference](Spring_Boot_Reference.md)
   - [Java / DSA Practice Questions](Java_DSA_Practice_Questions.md)
   - [Java Concept Questions](Java_Concept_Questions.md)
 
 - **SDET**
   - [SDET Java Reference](SDET_Java_Reference.md)
+  - [Selenium Complete Guide](Selenium_Complete_Guide.md)
+  - [Playwright Complete Guide](Playwright_Complete_Guide.md)
   - [SDET Automation Reference](SDET_Automation_Reference.md)
   - [SDET Framework Design](SDET_Framework_Design.md)
   - [SDET Non-Functional Testing](SDET_NonFunctional_Testing.md)

@@ -13,7 +13,7 @@
 6. [Example: lab units and critical values](#6-example-lab-units-and-critical-values)
 7. [Example: access control, break-the-glass and audit](#7-example-access-control-break-the-glass-and-audit)
 8. [Case study: a lab order from the EHR to a critical result](#8-case-study-a-lab-order-from-the-ehr-to-a-critical-result)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -298,7 +298,7 @@ sequenceDiagram
 - **Retry and dead letter:** destination down for hours; no message is lost or applied twice.
 - **Ordering:** a corrected result arriving before the original must still end as the current value.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test a patient-matching (MPI) feature?
 

@@ -13,7 +13,7 @@
 6. [Example: table-driven rating](#6-example-table-driven-rating)
 7. [Example: mediation de-duplication and late records](#7-example-mediation-de-duplication-and-late-records)
 8. [Case study: post-paid mobile, from order to invoice](#8-case-study-post-paid-mobile-from-order-to-invoice)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -322,7 +322,7 @@ sequenceDiagram
 - **Suspense queue:** subscriber created after usage arrives; assert the records are rated once the subscriber exists.
 - **Bill cut-off:** records at 23:59:59 and 00:00:00 on the last day of the cycle.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test a telecom billing system?
 

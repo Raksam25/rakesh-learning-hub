@@ -363,7 +363,7 @@ public void criticalFlowTest() {
 
 ## 4. Collections for Test Data Management
 
-> **Concept background:** [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Java Reference 7.2 Collections Time Complexity](Java_Complete_Reference.md#72-collections-time-complexity)
+> **Concept background:** [Java Reference 2.3 Collections Framework](Java_Complete_Reference.md#23-collections-framework) · [Java Reference 5.2 Collections Time Complexity](Java_Complete_Reference.md#52-collections-time-complexity)
 
 ### 4.1 List — Test Step Sequences & Multiple Values
 ```java
@@ -910,7 +910,7 @@ var apiResponse  = apiClient.post("/checkout", payload, OrderDto.class);
 
 ## 10. Design Patterns for Test Automation
 
-> **Concept background:** [Java Reference 5.1 Singleton Pattern](Java_Complete_Reference.md#51-singleton-pattern) · [Java Reference 5.2 Factory Pattern](Java_Complete_Reference.md#52-factory-pattern) · [Java Reference 5.3 Builder Pattern](Java_Complete_Reference.md#53-builder-pattern) · [Java Reference 5.4 Strategy Pattern](Java_Complete_Reference.md#54-strategy-pattern)
+> **Concept background:** [Design Patterns 1.1 Singleton Pattern](Java_Design_Patterns.md#11-singleton-pattern) · [Design Patterns 1.2 Factory Pattern](Java_Design_Patterns.md#12-factory-pattern) · [Design Patterns 1.3 Builder Pattern](Java_Design_Patterns.md#13-builder-pattern) · [Design Patterns 1.4 Strategy Pattern](Java_Design_Patterns.md#14-strategy-pattern)
 
 ### 10.1 Singleton — DriverManager (Thread-Safe per Thread)
 **Problem:** Multiple instances of WebDriver per thread waste resources.
@@ -1207,7 +1207,7 @@ public class AddToCartTest extends BaseTest {
 
 ## 11. Spring Boot for API & Integration Testing
 
-> **Concept background:** [Java Reference 6.1 IoC & Dependency Injection](Java_Complete_Reference.md#61-ioc--dependency-injection) · [Java Reference 6.3 Spring MVC REST API](Java_Complete_Reference.md#63-spring-mvc-rest-api) · [Java Reference 6.4 Spring Data JPA](Java_Complete_Reference.md#64-spring-data-jpa)
+> **Concept background:** [Spring Boot 1.1 IoC & Dependency Injection](Spring_Boot_Reference.md#11-ioc--dependency-injection) · [Spring Boot 1.3 Spring MVC REST API](Spring_Boot_Reference.md#13-spring-mvc-rest-api) · [Spring Boot 1.4 Spring Data JPA](Spring_Boot_Reference.md#14-spring-data-jpa)
 
 ### 11.1 @SpringBootTest — Integration Testing
 ```java
@@ -1716,4 +1716,3 @@ The Lead SDET / Test Architect topics that used to live here now have their own 
 
 
 *Document covers SDET → Senior SDET scope. Section 15 links to the Lead SDET → Test Architect material.*
-*Source: Recap.docx — Java Complete Reference Guide*

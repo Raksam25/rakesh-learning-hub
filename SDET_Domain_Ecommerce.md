@@ -13,7 +13,7 @@
 6. [Example: promotion stacking as a decision table](#6-example-promotion-stacking-as-a-decision-table)
 7. [Example: the last-item race](#7-example-the-last-item-race)
 8. [Case study: checkout, inventory and order fulfilment](#8-case-study-checkout-inventory-and-order-fulfilment)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -315,7 +315,7 @@ sequenceDiagram
 - **Confirm after expiry:** the customer is refunded or the order is re-checked, never silently oversold.
 - **Reconciler:** inject a warehouse difference and assert the alert and the correction.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test promotions and coupons?
 

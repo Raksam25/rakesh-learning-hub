@@ -13,7 +13,7 @@
 6. [Example: the conservation invariant](#6-example-the-conservation-invariant)
 7. [Example: time-dependent interest with a controllable clock](#7-example-time-dependent-interest-with-a-controllable-clock)
 8. [Case study: an instant payment, the core ledger and end-of-day batch](#8-case-study-an-instant-payment-the-core-ledger-and-end-of-day-batch)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -293,7 +293,7 @@ sequenceDiagram
 - **Rail adapter:** reject, timeout and late-return scenarios from a rail simulator.
 - **Orchestrator:** crash after each step; on restart the payment resumes or reverses, never hangs in `Debited`.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. What does test strategy look like for a core banking migration?
 

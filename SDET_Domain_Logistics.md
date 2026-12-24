@@ -13,7 +13,7 @@
 6. [Example: tracking events that arrive late or twice](#6-example-tracking-events-that-arrive-late-or-twice)
 7. [Example: property test for a route optimizer](#7-example-property-test-for-a-route-optimizer)
 8. [Case study: a parcel from label to proof of delivery](#8-case-study-a-parcel-from-label-to-proof-of-delivery)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -293,7 +293,7 @@ sequenceDiagram
 - **Notifier:** a replay of old events must not send old notifications again.
 - **No-event watcher:** a parcel silent for N hours raises one exception, not one per run.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test a route optimization engine?
 

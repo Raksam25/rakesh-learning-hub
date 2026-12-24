@@ -15,7 +15,7 @@
 8. [Domain Examples in Python](#8-domain-examples-in-python)
 9. [Side-by-Side: the Same Scenario in Java, Python and TypeScript](#9-side-by-side-the-same-scenario-in-java-python-and-typescript)
 10. [Load Testing and CI for Python and TypeScript Suites](#10-load-testing-and-ci-for-python-and-typescript-suites)
-11. [Interview Questions with Model Answers](#11-interview-questions-with-model-answers)
+11. [Interview Questions with Answers](#11-interview-questions-with-answers)
 
 ---
 
@@ -696,7 +696,7 @@ Python-specific points: cache pip (or uv) by lock file, run `ruff` and `mypy` be
 
 ---
 
-## 11. Interview Questions with Model Answers
+## 11. Interview Questions with Answers
 
 ### 11.1 What is a pytest fixture, and how is it different from `setUp` and `tearDown` in xUnit or TestNG?
 **Answer:** A fixture is a function that provides something a test needs, requested by naming it as a parameter. Unlike `@BeforeMethod` it is explicit (you see what a test depends on), composable (fixtures can use other fixtures), scoped (function, class, module, session) and shared through `conftest.py` without inheritance. Setup and teardown live in one place using `yield`, and teardown runs even if the test failed. Factory fixtures let a test create several objects and have them all cleaned up.

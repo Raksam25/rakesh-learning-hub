@@ -13,7 +13,7 @@
 6. [Example: cancellation refund, pro-rata and short-rate](#6-example-cancellation-refund-pro-rata-and-short-rate)
 7. [Example: claim payment as of the date of loss](#7-example-claim-payment-as-of-the-date-of-loss)
 8. [Case study: a motor policy from quote to claim payment](#8-case-study-a-motor-policy-from-quote-to-claim-payment)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -325,7 +325,7 @@ sequenceDiagram
 - **Backdated change:** assert existing claims are flagged, not silently recalculated.
 - **Cancellation:** pro-rata and short-rate refunds match an independent calculator.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How do you test insurance premium calculations?
 

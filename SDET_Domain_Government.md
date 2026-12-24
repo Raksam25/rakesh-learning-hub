@@ -13,7 +13,7 @@
 6. [Example: eligibility rules with effective dates](#6-example-eligibility-rules-with-effective-dates)
 7. [Example: accessibility checks in a pipeline](#7-example-accessibility-checks-in-a-pipeline)
 8. [Case study: an online benefit application with an overnight payment batch](#8-case-study-an-online-benefit-application-with-an-overnight-payment-batch)
-9. [Interview Questions with Model Answers](#9-interview-questions-with-model-answers)
+9. [Interview Questions with Answers](#9-interview-questions-with-answers)
 
 ---
 
@@ -328,7 +328,7 @@ sequenceDiagram
 - **Batch exporter:** run twice, one payment per case; kill it halfway and resume.
 - **Audit:** every state change and every caseworker override has who, when and why.
 
-## 9. Interview Questions with Model Answers
+## 9. Interview Questions with Answers
 
 ### Q1. How would you test an eligibility rules engine when the legislation changes?
 **Answer:** I treat the legislation as the specification. I get the rules as decision tables approved by the policy owner, link each row to the clause it implements, and run them as table-driven tests on the rules engine, which is the cheapest layer. A change in law adds effective-dated rows and I test both sides of the change date, plus whether it applies to existing cases or only to new applications, as the law says. Traceability lets me see which tests to change when a clause changes. I then run a few end-to-end journeys to prove the engine is wired in, and compare outputs before and after the change on a large synthetic population to see the effect of the change.
