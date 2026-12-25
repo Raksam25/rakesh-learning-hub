@@ -1,6 +1,6 @@
 # SDET Domain: Insurance
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Rating and rate versions, the policy lifecycle, claims as of the date of loss, cancellation refunds and migration. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Banking](SDET_Domain_Banking.md), [Healthcare](SDET_Domain_Healthcare.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -89,6 +89,11 @@ Both lifecycles can last **years**, and the rules that apply depend on **dates**
 - Coverage as of the date of loss: policy in force, lapsed, endorsed after the loss, reinstated with a gap.
 - Payment calculation: deductible, limit and sub-limit order, multiple coverages, partial payments, and the reserve updating on each step (see section 7).
 - Fraud screening paths, duplicate detection, subrogation and recovery postings, and a reopened claim.
+
+**Life and health cover** (where the product differs from property and motor)
+- Life: waiting and contestability periods, beneficiary changes and shares that total 100 percent, premium grace period and lapse, surrender value, and a claim with missing or disputed documents.
+- Health: pre-authorization, pre-existing condition rules, co-pay, co-insurance, deductible and out-of-pocket accumulators across many claims, and coordination between two insurers.
+- Accumulators under concurrency and reversal: a reprocessed or voided claim restores the right totals.
 
 **Documents and communication**
 - Generated policy documents and letters contain the right data, the right form version for the jurisdiction and date, and render correctly (text and layout).
@@ -235,11 +240,13 @@ sequenceDiagram
 | Batch | Renewals and document runs | Renew a representative sample; compare with expected premiums |
 | Production | Ledger agrees | Premium and claims vs ledger reconciliation |
 
+Not tested end to end: every rating combination (covered at the engine) and unchanged vendor platform behaviour; test your configuration.
+
 ### 8.5 A traced end-to-end test
 
 1. Load rate table v1 (effective 1 Jan) and v2 (effective 1 June).
 2. Quote and bind a policy from 1 March. Assert the premium uses v1.
-3. Endorse on 1 July (new vehicle). Assert two policy versions exist with no gap and no overlap, and the additional premium is pro-rata from 1 July using v2.
+3. Endorse on 1 July (new vehicle). Assert two policy versions exist with no gap and no overlap, and the additional premium is pro-rata from 1 July. This product re-rates a mid-term change with the table in force on the endorsement date (v2); many products keep the term's original table (v1), so write the rule down and test the one yours uses.
 4. Open a claim with a loss date of 20 June. Assert the claim uses the **first** policy version and its excess.
 5. Cancel on 1 September; assert the refund method matches the cancellation reason, and the ledger totals match billing.
 
@@ -346,3 +353,8 @@ sequenceDiagram
 ### Q5. How do you test a package platform that is mostly configuration (such as a policy or claims suite)?
 
 **Answer:** The risk lives in the configuration, so I test products, rate tables, forms and rules as artifacts, per jurisdiction and per version, with table-driven tests on the rating and rules layers and API-level end-to-end flows on top. UI tests are few. Configuration changes go through the same CI pipeline as code, with regression suites chosen by the area changed. I keep a jurisdiction matrix so a change to one state is checked against the others it could affect, and I track upgrade risk, since vendor upgrades can change behaviour in configured areas.
+
+### Practice prompts (answer aloud)
+
+1. A rate change went live a day early. Which tests should have caught it, and how do you find affected policies?
+2. Design the tests for reinstating a lapsed policy with a claim in the gap.

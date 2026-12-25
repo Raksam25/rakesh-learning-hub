@@ -1,6 +1,6 @@
 # SDET Domain: Travel and Booking
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Supplier-dependent bookings, fares and refunds: GDS/NDC, the PNR lifecycle, supplier testing, state machines and idempotency. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Fintech and Payments](SDET_Domain_Fintech.md), [E-commerce and Retail](SDET_Domain_Ecommerce.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -35,6 +35,9 @@
 | **YQ / YR** | Carrier-imposed surcharges, taxed and refunded differently from base fare. |
 | **ROE** | Rate of exchange used to convert fares and taxes between currencies. |
 | **Rate plan** (hotels) | A priced offer with its own cancellation policy, meal plan and payment model (pay now vs pay at property). |
+| **Ancillary** | An extra sold with a flight: bag, seat, meal, lounge, insurance. |
+| **EMD** | Electronic Miscellaneous Document: the accountable document for many ancillaries and fees, associated with a ticket (EMD-A) or standalone (EMD-S). |
+| **Codeshare / interline** | One airline sells a flight another operates under its own flight number / one journey and ticket across different airlines. |
 
 ## 2. The booking lifecycle
 
@@ -84,6 +87,25 @@ Typical PNR/booking states: `Created -> Held -> Ticketed -> Changed -> Cancelled
 - Refund: full, partial, no-show, non-refundable fare with refundable taxes, YQ handling, multi-passenger with one passenger refunded.
 - Exchange: same price, add-collect, residual value, change of date only vs change of route, fare rule penalty applied.
 - Schedule change: segment retimed or cancelled; customer notification and free change or refund.
+- Accessibility: in the EU, parts of passenger transport e-services (websites, apps, e-tickets) fall under the European Accessibility Act, applying since 28 June 2025; check the scope. See [accessibility testing](SDET_NonFunctional_Testing.md#3-accessibility-testing).
+
+**Ancillaries and EMDs**
+- Add a bag or seat at booking and after ticketing; the price, the EMD and the ledger entry agree.
+- After an exchange, aircraft change or schedule change, the paid seat or bag is carried over, reissued or refunded, never silently lost.
+- Refund the ticket only, the ancillary only, and both; each follows its own rule.
+
+**Codeshare and interline**
+- The customer sees the **operating** carrier; baggage rules, check-in and notifications name the right airline.
+- The two airlines have different record locators; store and show both.
+- A change or cancellation by one carrier updates the whole journey, including connections that are now too short.
+
+**Splitting a PNR**
+- One passenger of several changes or cancels: the booking splits, both records keep the right tickets, ancillaries, contacts and payment shares, and the totals still add up.
+- Retry and failure halfway through a split leave no passenger in both records or in neither.
+
+**Hotels and packages**
+- Check-in and check-out in the property's time zone, cancellation deadlines, no-show fees, pay now vs pay at property, and price per night vs total with local taxes.
+- Package (flight plus hotel): one part fails or is changed by the supplier; test compensation, the refund split and what consumer law requires for packages in that market.
 
 **Money and reconciliation**
 - Every ticket, refund and exchange appears once in the ledger with the right amount and currency.
@@ -93,7 +115,7 @@ Typical PNR/booking states: `Created -> Held -> Ticketed -> Changed -> Cancelled
 
 | Layer | Approach |
 |---|---|
-| **Contract tests** | Pact or schema checks against each supplier API. Catches shape changes before production. See [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md) and the contract-testing section in [SDET_Automation_Reference.md](SDET_Automation_Reference.md). |
+| **Contract tests** | Pact or schema checks against each supplier API. Catches shape changes before production. See [contract testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact). |
 | **Service virtualization** | Record or mock supplier responses so you can simulate errors, slowness and rare fare rules that the sandbox cannot produce. |
 | **Supplier sandbox** | A small, curated set of tests only. Sandboxes are slow, flaky, rate-limited and inconsistent with production, so do not put the whole suite on them. |
 | **Golden-file / replay tests** | Save real (masked) supplier responses for tricky cases (multi-segment refunds, tax breakdowns) and replay them against your pricing and refund logic. |
@@ -105,15 +127,23 @@ Typical PNR/booking states: `Created -> Held -> Ticketed -> Changed -> Cancelled
 Model the allowed transitions explicitly and test both the allowed and the forbidden ones.
 
 ```java
-enum State { CREATED, HELD, TICKETED, CANCELLED, REFUNDED, VOIDED }
+enum State { CREATED, HELD, TICKETED, CHANGED, FAILED, EXPIRED, CANCELLED, VOIDED, REFUNDED }
 
 static final Map<State, Set<State>> ALLOWED = Map.of(
-    State.CREATED,   Set.of(State.HELD, State.CANCELLED),
-    State.HELD,      Set.of(State.TICKETED, State.CANCELLED),
-    State.TICKETED,  Set.of(State.VOIDED, State.REFUNDED),
+    State.CREATED,   Set.of(State.HELD, State.FAILED),
+    State.HELD,      Set.of(State.TICKETED, State.EXPIRED, State.CANCELLED),
+    State.TICKETED,  Set.of(State.CHANGED, State.VOIDED, State.REFUNDED),
+    State.CHANGED,   Set.of(State.TICKETED),
+    State.FAILED,    Set.of(),
+    State.EXPIRED,   Set.of(),
     State.CANCELLED, Set.of(),
-    State.REFUNDED,  Set.of(),
-    State.VOIDED,    Set.of());
+    State.VOIDED,    Set.of(),
+    State.REFUNDED,  Set.of());
+
+static Stream<Arguments> allStatePairs() {
+    return Arrays.stream(State.values())
+        .flatMap(from -> Arrays.stream(State.values()).map(to -> Arguments.of(from, to)));
+}
 
 @ParameterizedTest
 @MethodSource("allStatePairs")
@@ -270,11 +300,13 @@ stateDiagram-v2
     Created --> Failed : supplier rejected
     Held --> Ticketed : ticket issued
     Held --> Expired : time limit passed
+    Held --> Cancelled : cancelled before ticketing
     Ticketed --> Changed : exchange
     Changed --> Ticketed : new ticket issued
     Ticketed --> Voided : cancelled same day
     Ticketed --> Refunded : refund processed
     Expired --> [*]
+    Cancelled --> [*]
     Failed --> [*]
     Voided --> [*]
     Refunded --> [*]
@@ -314,7 +346,7 @@ sequenceDiagram
 - **Idempotency guard:** retry tests with a supplier stub that loses responses.
 - **State machine:** exhaustive transition test plus the time limit watcher on a controllable clock.
 - **Supplier adapter:** contract tests and failure injection (timeout, double response, price change).
-- **Outbox:** assert one event per state change, even when the process crashes between the DB write and the publish.
+- **Outbox:** crash between the DB write and the publish; every state change must still produce its event. An event can be sent twice, so consumers deduplicate by event id.
 
 ## 9. Interview Questions with Answers
 
@@ -325,6 +357,18 @@ sequenceDiagram
 ### Q2. What are the hardest things to test about flights and refunds?
 
 **Answer:** The combinatorics and the money. Refunds depend on fare rules, taxes that are refundable or not, partial refunds across passengers and segments, currency conversion and timing. I build a decision table from the fare rules, add replayed real supplier responses for the tricky cases, and assert on the ledger and not only the screen. Dates and time zones need their own cases: overnight flights, the date line and DST. Then I reconcile to supplier or BSP settlement files so errors that only show up in money are caught.
+
+### Q3. How do you test ancillaries such as bags and seats?
+
+**Answer:** As items with their own lifecycle that depend on the flight. I test purchase at booking and after ticketing, that the price, the EMD and the ledger agree, and above all what happens when the flight changes: exchange, aircraft swap, cancellation. A paid seat must be carried over or refunded. Refunds of ticket and ancillary are tested separately and together, and the supplier stub produces failures where payment succeeds but the ancillary is not confirmed.
+
+### Q4. What is special about testing codeshare and interline journeys?
+
+**Answer:** More than one airline owns the journey. I check that the operating carrier is shown, that both record locators are kept, that baggage and check-in rules come from the right carrier, and that a change by either airline updates the whole itinerary, including a connection that becomes too short. Sandboxes rarely reproduce this well, so I rely on recorded real responses and virtualized suppliers, with a few curated live cases.
+
+### Q5. A package booking confirms the flight but the hotel fails. How do you test it?
+
+**Answer:** First I ask for the business rule: fail the whole package, or offer an alternative. Then I inject the hotel failure at each point (rejected, timeout, unknown outcome) and check that the flight is cancelled or held as the rule says, the payment is voided or partly refunded, the customer is told, and no supplier booking is left orphaned. The unknown outcome matters most: query the supplier before retrying or compensating. A reconciliation job catches anything that slips through.
 
 ### Practice prompts (answer aloud)
 

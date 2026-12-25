@@ -1,6 +1,6 @@
 # SDET Domain: Gaming and Media
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Netcode and anti-cheat, virtual economy, in-app purchases, matchmaking, device performance, and streaming QoE and DRM. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Fintech and Payments](SDET_Domain_Fintech.md), [SaaS and Enterprise B2B](SDET_Domain_SaaS.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -132,16 +132,18 @@ void tradesAndRewardsNeverCreateOrDuplicateItems() throws Exception {
     }
     actions.add(() -> { trades.tryTrade(a, b, sharedItem, 100); return null; });
     actions.add(() -> { trades.tryTrade(a, c, sharedItem, 100); return null; });                     // same item offered to two buyers
-    pool.invokeAll(actions);
+    for (Future<Void> f : pool.invokeAll(actions)) f.get();          // rethrows any exception from a task
     pool.shutdown();
 
     Totals after = economy.totals();
+    assertThat(economy.completedTrades()).isPositive();                  // the test really traded something
     assertThat(after.currency())
         .isEqualTo(before.currency() + economy.createdBySources() - economy.destroyedBySinks());
     assertThat(after.itemCount())
         .isEqualTo(before.itemCount() + economy.itemsCreated() - economy.itemsDestroyed());
     assertThat(economy.duplicateItemIds()).isEmpty();                    // an item exists in exactly one place
-    assertThat(rewards.claimsFor("DAILY_LOGIN", today())).isLessThanOrEqualTo(playersCount());   // once per player per day
+    assertThat(rewards.claimCountsByPlayer("DAILY_LOGIN", today()).values())
+        .isNotEmpty().allMatch(claims -> claims == 1);                  // once per player per day
 }
 ```
 
@@ -232,6 +234,8 @@ sequenceDiagram
 | Load | Launch day and events | Bot swarms; matchmaking queue time and server tick under load |
 | Security | The server does not trust the client | Tampered requests, speed and damage hacks, replayed receipts |
 
+Not tested end to end: every device and network combination (choose a matrix from player data) and fun or balance by automation, which needs people.
+
 ### 8.5 A traced end-to-end test
 
 1. Complete a sandbox purchase of 500 gems; submit the same receipt twice and from two sessions at once.
@@ -319,6 +323,33 @@ sequenceDiagram
 - **Ledger:** rebuild every balance from the ledger and compare.
 - **Rules:** rewards claimed twice, outside the event window and with a manipulated client clock.
 
+### 8.8 Second case study: playing a protected stream
+
+> A shorter, composite example for the media side. Names are illustrative.
+
+```mermaid
+sequenceDiagram
+    participant P as Player
+    participant E as Entitlement service
+    participant C as CDN
+    participant D as DRM licence server
+    P->>E: Request playback
+    E-->>P: Signed manifest URL if subscribed and in region
+    P->>C: Get manifest and segments
+    C-->>P: Encrypted segments
+    P->>D: Request licence
+    D-->>P: Licence with expiry and output rules
+    P->>E: Heartbeat for stream limit and quality telemetry
+```
+
+| What can go wrong | How to test |
+|---|---|
+| Not subscribed or wrong region still plays | Reuse a signed URL from another account or region, and after expiry |
+| Licence fails on one device or DRM system | Device matrix; expiry mid-playback; offline licence |
+| Rebuffering when bandwidth drops | Shaped bandwidth profiles; assert rebuffering ratio and quality switches |
+| CDN node slow or failing | Fault injection; the player moves to another source |
+| Stream limit bypassed or stuck | Parallel sessions; kill the app and check the slot is released |
+
 ## 9. Interview Questions with Answers
 
 ### Q1. How would you test a multiplayer game?
@@ -332,3 +363,8 @@ sequenceDiagram
 ### Q3. How would you test a video streaming platform?
 
 **Answer:** Around quality of experience and devices. I automate playback under controlled bandwidth profiles and measure startup time, rebuffering ratio and bitrate, and verify the player switches quality up and down. DRM gets a licence test per supported device and DRM system, including expiry, offline rules and concurrent stream limits. Regional rules and entitlements are tested from each region, with and without a subscription. Subtitles, audio tracks and ad breaks are checked for presence and sync. Because the device list is long, I keep a tiered device matrix, and synthetic monitoring by region in production.
+
+### Practice prompts (answer aloud)
+
+1. Players found a way to duplicate an item. How do you contain it, and which invariant would have caught it?
+2. Rebuffering doubled after a release, on smart TVs only. How do you investigate and what do you add to the tests?

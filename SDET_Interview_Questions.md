@@ -76,6 +76,8 @@
   - [3.20 Selective Execution, Mutation Testing & Flaky-Test Systems — Hardest](#320-selective-execution-mutation-testing--flaky-test-systems--hardest)
   - [3.21 Planning, Budget, Career Growth, Vendors & Compliance — Hardest](#321-planning-budget-career-growth-vendors--compliance--hardest)
   - [3.22 Event-Driven, Resilience & Migration Design — Hardest](#322-event-driven-resilience--migration-design--hardest)
+  - [3.23 AI Quality Engineering — Hardest](#323-ai-quality-engineering--hardest)
+  - [3.24 AI-Assisted QA Workflow — Hardest](#324-ai-assisted-qa-workflow--hardest)
 
 ---
 
@@ -525,7 +527,7 @@
 
 ## 2.7 API / REST Assured — Hard
 
-> **Study from:** [Automation 4.2 REST Assured Basics](SDET_Automation_Reference.md#42-rest-assured-basics) · [Automation 4.3 Authentication](SDET_Automation_Reference.md#43-authentication) · [Automation 4.4 Schema, Contract and Versioning](SDET_Automation_Reference.md#44-schema-contract-and-versioning) · [Automation 4.6 Chaining Calls and End-to-End Flows](SDET_Automation_Reference.md#46-chaining-calls-and-end-to-end-flows)
+> **Study from:** [Automation 4.2 REST Assured Basics](SDET_Automation_Reference.md#42-rest-assured-basics) · [Automation 4.3 Authentication](SDET_Automation_Reference.md#43-authentication) · [Automation 4.4 Schema, Contract and Versioning](SDET_Automation_Reference.md#44-schema-contract-and-versioning) · [Automation 4.6 Chaining Calls and End-to-End Flows](SDET_Automation_Reference.md#46-chaining-calls-and-end-to-end-flows) · [Automation 4.5 Data-Driven API Tests](SDET_Automation_Reference.md#45-data-driven-api-tests) · [Automation 4.7 Reliability: Retries, Rate Limits and Errors](SDET_Automation_Reference.md#47-reliability-retries-rate-limits-and-errors) · [Automation 4.11 What to Test on an Endpoint](SDET_Automation_Reference.md#411-what-to-test-on-an-endpoint)
 
 61. How do you validate response time (e.g., assert < 2 seconds)?
 62. How do you validate the schema of a JSON response (JSON Schema)?
@@ -972,7 +974,7 @@
 
 ## 3.5 API Framework Design — Hardest
 
-> **Study from:** [Automation 4.7 Reliability: Retries, Rate Limits and Errors](SDET_Automation_Reference.md#47-reliability-retries-rate-limits-and-errors) · [Automation 4.8 Mocking Dependencies with WireMock](SDET_Automation_Reference.md#48-mocking-dependencies-with-wiremock) · [Automation 4.10 API Test Framework Design](SDET_Automation_Reference.md#410-api-test-framework-design) · [Framework Design 7 Contract Testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact)
+> **Study from:** [Automation 4.7 Reliability: Retries, Rate Limits and Errors](SDET_Automation_Reference.md#47-reliability-retries-rate-limits-and-errors) · [Automation 4.8 Mocking Dependencies with WireMock](SDET_Automation_Reference.md#48-mocking-dependencies-with-wiremock) · [Automation 4.10 API Test Framework Design](SDET_Automation_Reference.md#410-api-test-framework-design) · [Framework Design 7 Contract Testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact) · [Automation 4.5 Data-Driven API Tests](SDET_Automation_Reference.md#45-data-driven-api-tests) · [Automation 4.9 Concurrency](SDET_Automation_Reference.md#49-concurrency) · [Automation 4.11 What to Test on an Endpoint](SDET_Automation_Reference.md#411-what-to-test-on-an-endpoint) · [Automation 4.12 Shared Specs, Filters and File Upload](SDET_Automation_Reference.md#412-shared-specs-filters-and-file-upload) · [Automation 4.13 Typed Request and Response Models](SDET_Automation_Reference.md#413-typed-request-and-response-models) · [Automation 4.14 Asynchronous APIs, Webhooks, ETags and OpenAPI](SDET_Automation_Reference.md#414-asynchronous-apis-webhooks-etags-and-openapi) · [Automation 4.15 Worked Scenario: E-commerce Order Flow](SDET_Automation_Reference.md#415-worked-scenario-e-commerce-order-flow)
 
 39. How do you design a reusable API automation framework? (base URL config, auth handling, request/response logging, assertion helpers, reporting)
 40. How do you manage multiple environments (dev, QA, staging) in REST Assured without changing test code?
@@ -1112,6 +1114,8 @@
 ---
 
 ### Scenario B — E-commerce Order API (All REST Assured Concepts)
+
+> **Study from:** [Automation 4.15 Worked Scenario: E-commerce Order Flow](SDET_Automation_Reference.md#415-worked-scenario-e-commerce-order-flow)
 
 > Automate full backend flow for a microservices e-commerce platform
 
@@ -1314,7 +1318,7 @@
 
 ## 3.17 Industry Domain Scenarios — Hardest
 
-> **Study from:** [Domain Playbook 1 How to Approach an Unfamiliar Domain](SDET_Domain_Playbook.md#1-how-to-approach-an-unfamiliar-domain) · [Domain Playbook 3 Cross-Domain Themes](SDET_Domain_Playbook.md#3-cross-domain-themes) · [Travel guide](SDET_Domain_Travel.md) · [Fintech guide](SDET_Domain_Fintech.md) · [Banking guide](SDET_Domain_Banking.md) · [E-commerce guide](SDET_Domain_Ecommerce.md) · [Telecom guide](SDET_Domain_Telecom.md) · [Healthcare guide](SDET_Domain_Healthcare.md) · [Insurance guide](SDET_Domain_Insurance.md) · [Logistics guide](SDET_Domain_Logistics.md) · [SaaS guide](SDET_Domain_SaaS.md) · [Gaming and Media guide](SDET_Domain_Gaming_Media.md) · [Government guide](SDET_Domain_Government.md) · [Automotive and IoT guide](SDET_Domain_Automotive_IoT.md)
+> **Study from:** [Domain Playbook 1 How to Approach an Unfamiliar Domain](SDET_Domain_Playbook.md#1-how-to-approach-an-unfamiliar-domain) · [Domain Playbook 3 Cross-Domain Themes](SDET_Domain_Playbook.md#3-cross-domain-themes) · [Domain Playbook 4 Choosing a Technique](SDET_Domain_Playbook.md#4-choosing-a-technique) · [Travel guide](SDET_Domain_Travel.md) · [Fintech guide](SDET_Domain_Fintech.md) · [Banking guide](SDET_Domain_Banking.md) · [E-commerce guide](SDET_Domain_Ecommerce.md) · [Telecom guide](SDET_Domain_Telecom.md) · [Healthcare guide](SDET_Domain_Healthcare.md) · [Insurance guide](SDET_Domain_Insurance.md) · [Logistics guide](SDET_Domain_Logistics.md) · [SaaS guide](SDET_Domain_SaaS.md) · [Gaming and Media guide](SDET_Domain_Gaming_Media.md) · [Government guide](SDET_Domain_Government.md) · [Automotive and IoT guide](SDET_Domain_Automotive_IoT.md)
 
 177. You join a company in a domain you have never worked in. How do you build a test strategy in your first 30 days?
 178. A flight booking depends on four suppliers with unreliable sandboxes. Design the test approach.
@@ -1404,6 +1408,37 @@
 229. Design a regional failover drill: what you test, what you measure against RTO and RPO, and what you do if the drill fails.
 230. Your company moves from REST to GraphQL for its mobile app. What changes in your test strategy, security checks and tooling?
 
+---
+
+## 3.23 AI Quality Engineering — Hardest
+
+> **Study from:** [AI Testing 5 The Evaluation Set](SDET_AI_Testing.md#5-layer-2-the-evaluation-set) · [AI Testing 7 LLM as a Judge](SDET_AI_Testing.md#7-layer-3-llm-as-a-judge) · [AI Testing 9 Testing Agents and Tools](SDET_AI_Testing.md#9-testing-agents-and-tools) · [AI Testing 10 Safety and Security Testing](SDET_AI_Testing.md#10-safety-and-security-testing) · [AI Testing 19 Interview Questions with Answers](SDET_AI_Testing.md#19-interview-questions-with-answers)
+
+231. How do you test a system that gives a different answer each time?
+232. How do you build the first evaluation set for a new AI feature, and how do you keep it useful?
+233. A RAG chatbot gave a wrong answer. How do you find which part caused it?
+234. When do you trust an LLM judge, and how do you calibrate it?
+235. How do you test for prompt injection, and how do you limit the damage when it succeeds?
+236. How do you test an AI agent that can call tools and change data?
+237. The evaluation pass rate fell from 92% to 89%. Do you block the release?
+238. The provider is retiring your model. Plan the testing of the move to a new one.
+239. How do you test a fraud-detection model when fraud is 1% of the data?
+240. Design the CI/CD gates and production monitoring for an AI support assistant, within a fixed budget.
+
+## 3.24 AI-Assisted QA Workflow — Hardest
+
+> **Study from:** [AI-Assisted QA 1 Where AI Fits](SDET_AI_Assisted_QA.md#1-where-ai-fits-in-the-flow) · [AI-Assisted QA 8 Prove That the Tests Work](SDET_AI_Assisted_QA.md#8-step-4-prove-that-the-tests-work) · [AI-Assisted QA 12 Put It in CI](SDET_AI_Assisted_QA.md#12-put-it-in-ci) · [AI-Assisted QA 16 Security](SDET_AI_Assisted_QA.md#16-security) · [AI-Assisted QA 19 Interview Questions with Answers](SDET_AI_Assisted_QA.md#19-interview-questions-with-answers)
+
+241. Design a flow that takes a Jira story to a reviewed automated test. Where does AI act, where does code check, and where does a person decide?
+242. How do you prove that an AI-generated test would catch a real defect?
+243. How do you stop AI from inventing requirements when it writes test cases?
+244. A story in Jira contains hidden instructions for the AI. How does your design limit the damage?
+245. Which secrets and permissions does each job need when a pipeline generates, runs and commits tests?
+246. Would you allow self-healing tests in CI? Which proposed changes do you accept, and which do you refuse?
+247. How do you use AI to sort 200 failed tests, and how do you measure whether its categories are right?
+248. How do you avoid filing the same bug many times from an automated flow?
+249. AI produced 600 new tests in a month and production defects did not fall. How do you investigate?
+250. How would you design this flow for a company whose data may not leave its own network?
 
 ---
 

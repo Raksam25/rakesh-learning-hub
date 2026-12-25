@@ -1,6 +1,6 @@
 # SDET Domain: Logistics and Supply Chain
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Inventory conservation, tracking events, EDI, route optimization, and devices and labels. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [E-commerce and Retail](SDET_Domain_Ecommerce.md), [Travel and Booking](SDET_Domain_Travel.md), [Telecom](SDET_Domain_Telecom.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -126,7 +126,7 @@ void lateAndDuplicateEventsDoNotCorruptStatus() {
 @RepeatedTest(200)
 void routesAlwaysRespectConstraints(RepetitionInfo info) {
     Random rnd = new Random(info.getCurrentRepetition());          // seeded, so any failure is reproducible
-    Problem problem = Problems.random(rnd, /*stops*/ 40, /*vehicles*/ 5);
+    Problem problem = Problems.randomFeasible(rnd, /*stops*/ 40, /*vehicles*/ 5);   // built from a valid plan, so a solution exists
 
     Plan plan = optimizer.solve(problem);
 
@@ -136,9 +136,10 @@ void routesAlwaysRespectConstraints(RepetitionInfo info) {
         assertThat(r.arrivals()).allSatisfy(a -> assertThat(a.time()).isBetween(a.stop().windowStart(), a.stop().windowEnd()));
         assertThat(r.driveTime()).isLessThanOrEqualTo(r.driver().maxDriveTime());
     }
-    assertThat(plan.totalDistance()).isLessThanOrEqualTo(nearestNeighbour.solve(problem).totalDistance());   // not worse than a naive baseline
 }
 ```
+
+Route **quality** is checked separately, on the benchmark set: compare total cost across the whole set with the previous release and with a simple baseline that obeys the same constraints. A heuristic can lose to the baseline on one problem and still be better overall.
 
 ## 8. Case study: a parcel from label to proof of delivery
 
@@ -208,6 +209,8 @@ sequenceDiagram
 | E2E | One journey per carrier | Sandbox carrier or simulator; label rendering checked separately |
 | Device | Scanner and label printing | Real devices on a small matrix; barcode readability |
 | Production | Parcels flow | Alert on parcels with no event for N hours |
+
+Not tested end to end: every carrier service and lane (contracts and recorded feeds cover them) and physical handling, which needs a pilot site.
 
 ### 8.5 A traced end-to-end test
 
@@ -306,3 +309,8 @@ sequenceDiagram
 ### Q3. How do you test EDI integrations with trading partners?
 
 **Answer:** The standard is not the contract, the partner's implementation is. I keep a profile and sample files per partner, validate mandatory and conditional segments, and test both directions: inbound parse and mapping, and outbound generation. I cover the rejection path (acknowledgements and error handling), version differences and local code values. A mapping change runs against every partner's samples in CI, so one partner's fix doesn't break another's. I would add monitoring for unacknowledged or rejected messages in production.
+
+### Practice prompts (answer aloud)
+
+1. Tracking shows a parcel delivered, then out for delivery. Explain the cause and the test.
+2. A carrier changes its label format with two weeks' notice. What do you test?

@@ -41,3 +41,5 @@
   - [Claude Code Guide](Claude_Code_Guide.md)
   - [Agent Skills & Subagents Guide](Agent_Skills_And_Subagents_Guide.md)
   - [MCP Guide](MCP_Guide.md)
+  - [AI-Assisted QA: Story to Release](SDET_AI_Assisted_QA.md)
+  - [AI Testing for AI QE / SDET](SDET_AI_Testing.md)

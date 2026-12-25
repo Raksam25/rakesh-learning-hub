@@ -1,6 +1,6 @@
 # SDET Domain: Banking
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Ledgers and time: conservation invariants, interest and day-count, batch and end-of-day, ISO 20022, KYC/AML and migration. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Fintech and Payments](SDET_Domain_Fintech.md), [Insurance](SDET_Domain_Insurance.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -28,7 +28,9 @@
 | **EOD / batch** | End-of-day processing: interest accrual, fees, statements, limit resets, file exports. |
 | **Payment rails** | ACH, SEPA, Faster Payments, RTGS, SWIFT, card networks. Each has its own cut-offs and formats. |
 | **ISO 20022** | The XML message standard for payments (`pain.001` initiation, `pacs.008` interbank credit transfer, `camt.053` statement). |
-| **SWIFT MT103** | The legacy single customer credit transfer message, being replaced by ISO 20022. |
+| **SWIFT MT103** | The legacy customer credit transfer message. Cross-border payments on Swift moved to ISO 20022 (`pacs.008`) when coexistence ended in November 2025; MT103 remains in older systems and history. |
+| **Verification of Payee** | Checking that the payee's name matches the account before a transfer is sent; required for euro-area payment providers since 9 October 2025 under the EU Instant Payments Regulation. |
+| **DORA** | The EU Digital Operational Resilience Act, applying to financial firms since 17 January 2025. |
 | **KYC / AML** | Know Your Customer and Anti-Money Laundering: identity verification, transaction monitoring, sanctions screening. |
 | **Maker-checker** | Dual control: one user prepares, another approves. |
 | **Day-count convention** | How interest accrues: Actual/360, Actual/365, 30/360. |
@@ -86,6 +88,11 @@
 - Maker-checker: the same user cannot both create and approve; approval is logged.
 - Audit trail: every sensitive change records the user, the old and new values and the time.
 
+**Payee check and resilience** (EU rules; confirm what applies to your bank)
+- **Verification of Payee:** match, close match, no match and check unavailable each show the right message; the payer's choice to continue is recorded; company names, joint accounts, accents and abbreviations.
+- **Operational resilience (DORA):** rehearse restore and failover against the recovery targets, lose a critical third-party provider, check that incidents are detected, classified and reported on time, and keep the evidence.
+- **Accessibility:** consumer banking services fall under the European Accessibility Act (applies since 28 June 2025; check transition periods). See [accessibility testing](SDET_NonFunctional_Testing.md#3-accessibility-testing).
+
 **Migration**
 - Reconcile record counts, balances and key attributes between old and new systems for the migrated population.
 - **Parallel run:** feed the same transactions to both systems and compare results daily.
@@ -104,6 +111,8 @@
 @Test
 void transferConservesMoney() {
     BigDecimal before = ledger.totalOfAllAccounts();          // customer + fee + suspense accounts
+    BigDecimal fromBefore = balance(from);
+    BigDecimal toBefore = balance(to);
 
     transfer(from, to, new BigDecimal("250.00"));
 
@@ -200,6 +209,8 @@ sequenceDiagram
 | E2E | Customer journeys across channel, core and rail | Scarce shared environment; keep it to a small, stable suite |
 | Batch | EOD is correct and rerunnable | Controllable clock; run the batch twice and compare |
 | Production | Books balance | Daily reconciliation and the conservation check below |
+
+Not tested end to end: rail and clearing behaviour that only the scheme's own certification can show, and every product and date combination (covered at the rule level).
 
 ### 8.5 A traced end-to-end test
 

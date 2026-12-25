@@ -1,6 +1,6 @@
 # SDET Domain: Automotive, IoT and Embedded
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > Software that runs on devices: safety-critical control units, connected vehicles, sensors and fleets. Hardware-in-the-loop testing, real-time behaviour, over-the-air updates, unreliable connectivity, security and scale. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Healthcare](SDET_Domain_Healthcare.md) (regulated device software), [Logistics](SDET_Domain_Logistics.md) (telematics and tracking), [SaaS](SDET_Domain_SaaS.md) (fleet and cloud back-ends). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -104,6 +104,15 @@ The aim is to catch each defect at the **cheapest level that can show it**, and 
 **Security**
 - Secure boot, signed firmware, locked debug ports, certificate rotation and expiry, replay of captured commands, and **fuzzing** of protocols (CAN, BLE, MQTT payloads).
 - Data privacy: location and driver data, retention, consent and deletion.
+
+**EV charging**
+- Protocols: charger to back end (OCPP), vehicle to charger (ISO 15118, including Plug and Charge) and between operators (OCPI). Test the versions deployed in the field.
+- A charger offline during a session: local authorization, buffered meter values, and one transaction billed once after reconnect.
+- Power loss or reboot mid-session, a stuck connector, remote start and stop, smart-charging power limits, and meter values that reconcile with the invoice.
+
+**Cyber Resilience Act** (EU)
+- For connected products in scope, manufacturers have had to report actively exploited vulnerabilities and severe incidents since 11 September 2026, including for products already on the market; the main requirements apply from 11 December 2027. Test that you can detect, identify affected versions, patch and report.
+- Some sectors are excluded because they have their own rules: type-approved road vehicles (R155) and medical devices, for example. Confirm which applies.
 
 **Scale and non-functional**
 - **Fleet simulation:** tens or hundreds of thousands of simulated devices against the back end for connection, telemetry and update load.
@@ -236,6 +245,8 @@ sequenceDiagram
 | Fleet simulation | Thousands of virtual cars | Simulated gateways with unreliable networks and clock drift |
 | Security | Only signed, newer packages install | Replay old packages, tampered images, downgrade attempts |
 | Field | Staged rollout health | Canary percentage, automatic halt on failure rate |
+
+Not tested end to end: every vehicle variant on hardware (choose by risk and let simulation cover the rest) and supplier ECU internals.
 
 ### 8.5 A traced end-to-end test
 
