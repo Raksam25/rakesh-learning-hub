@@ -548,6 +548,8 @@ A framework for one team is a codebase. A framework for several teams is a **pro
         dependencies point DOWN only
 ```
 
+For the code patterns used inside these layers (driver management, factories, builders, listeners, flows), see [SDET Java Reference section 10](SDET_Java_Reference.md#10-design-patterns-for-test-automation).
+
 - **Dependency rule:** a layer may use the layers below it, never above. Tests never touch the driver directly; they call the domain layer, which calls the core layer.
 - **Why it matters:** the technology (Selenium, Playwright, REST Assured) sits in the core layer, so a change of tool or a version upgrade stays out of thousands of tests.
 - **Be honest about abstraction.** Wrapping a tool completely so you could swap it later usually produces a leaky lowest-common-denominator API that hides the tool's best features (Playwright's auto-waiting and tracing, for example) and costs more than a migration would. Isolate the tool **where it is used** (page objects and the core layer) and keep that surface small, instead of building a universal browser interface.

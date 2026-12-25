@@ -83,6 +83,14 @@ public class AppConfig {
 }
 ```
 
+### Guidance
+
+- **Use constructor injection** for required dependencies. Use a setter or `ObjectProvider` for optional ones.
+- **Avoid** making something a bean when it is a plain value object with no dependencies; just use `new`.
+- **Circular dependencies** fail at startup by default in Spring Boot. Fix the design (move the shared part into a third class) instead of reaching for `@Lazy`.
+- **Prototype inside a singleton:** it is injected once, so the singleton keeps the same instance. Ask an `ObjectProvider<T>` each time you need a new one.
+- Spring does not call destroy callbacks on prototype beans, and singletons with changeable fields are not thread-safe.
+
 ---
 
 ## 1.2 Spring Boot Auto-configuration
@@ -105,14 +113,13 @@ public class MyApplication {
 ```properties
 # Server
 server.port=8080
-server.servlet.context-path=/api
 
 # Database
 spring.datasource.url=jdbc:postgresql://localhost:5432/mydb
 spring.datasource.username=postgres
-spring.datasource.password=secret
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
+spring.datasource.password=${DB_PASSWORD}
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.show-sql=false
 ```
 
 ### application.yml (equivalent, more readable)
@@ -120,18 +127,18 @@ spring.jpa.show-sql=true
 ```yaml
 server:
   port: 8080
-  servlet:
-    context-path: /api
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/mydb
     username: postgres
-    password: secret
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
 ```
+
+Keep secrets out of the file: read them from environment variables or a secret manager. `ddl-auto=update` is for throwaway databases only, because it never drops or renames safely and leaves no history; use [Flyway](#110-database-migrations-with-flyway) and `validate`. `show-sql` is for debugging.
 
 ### Property Injection
 
@@ -153,6 +160,20 @@ public class PaymentConfig {
     // getters + setters
 }
 ```
+
+### How auto-configuration works
+
+Each starter brings configuration classes, listed in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Each applies only when its conditions match, such as `@ConditionalOnClass`, `@ConditionalOnProperty` and `@ConditionalOnMissingBean`.
+
+- **Override:** declare your own bean; `@ConditionalOnMissingBean` configuration then backs off.
+- **Exclude:** `@SpringBootApplication(exclude = ...)` or `spring.autoconfigure.exclude`.
+- **Debug:** start with `--debug` to print the conditions report, showing what matched and why.
+- **Profiles:** `application-prod.yml` and `@Profile("prod")` apply when `spring.profiles.active=prod`.
+
+### Guidance
+
+- **`@ConfigurationProperties`** for a group of related settings: typed and can be validated. **`@Value`** for a single one-off value.
+- **Limitations:** behaviour can change just by adding a dependency, and it is not obvious where a bean came from. Too many profiles make environments drift apart.
 
 ---
 
@@ -229,6 +250,14 @@ public class GlobalExceptionHandler {
 }
 ```
 
+### Guidance
+
+- **Use** REST with JSON for resource-style APIs used by browsers and other services. Consider messaging for work that need not finish within the request.
+- **Verbs:** `PUT` replaces and `PATCH` changes part of a resource. `GET`, `PUT` and `DELETE` should be idempotent; `POST` is not, so accept an idempotency key where a retry could create a duplicate.
+- **Errors:** return one consistent shape (`ProblemDetail`) and never a stack trace.
+- **Limitations:** every call blocks a request thread unless virtual threads are enabled (`spring.threads.virtual.enabled=true`); unbounded list endpoints grow with the data, so paginate; changing a response breaks clients, so version the API.
+- The controller above returns entities to stay short. In real APIs return DTOs, as in [1.8](#18-dtos-and-pagination).
+
 ---
 
 ## 1.4 Spring Data JPA
@@ -295,6 +324,14 @@ List<Order> findAll();  // 1 JOIN query fetching orders + items together
 List<Order> findAllWithItems();
 ```
 
+### Guidance
+
+- **Use** JPA for create, read, update and delete on a domain model with relationships.
+- **Avoid** it for bulk updates, reporting and hand-tuned queries; use `JdbcClient`, native SQL or jOOQ.
+- **Fetch join with pagination:** fetching a collection while paging makes Hibernate page in memory. Page the parent ids first, then fetch those rows with their children.
+- Fetch joining two `List` collections at once throws `MultipleBagFetchException`; `@BatchSize` is one way round it.
+- **Limitations:** the SQL is hidden, so check what is generated; bulk `@Modifying` queries bypass the entities already loaded in the persistence context.
+
 ---
 
 ## 1.5 `@Transactional`
@@ -323,7 +360,7 @@ public class BankingService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void logAudit(String action) { ... }
 
-    // Read-only: optimization hint to DB; prevents accidental writes
+    // Read-only: an optimization hint, not a guarantee that writes are blocked
     @Transactional(readOnly = true)
     public List<Account> findAll() { return accountRepo.findAll(); }
 
@@ -337,7 +374,14 @@ public class BankingService {
 - **Method visibility:** `@Transactional` on a `private` method is ignored. With class-based proxies (the Spring Boot default), `protected` and package-visible methods also work since Spring 6.0; interface-based proxies need `public` methods.
 - **Self-invocation:** If `methodA()` calls `this.methodB()` (both `@Transactional`), the `@Transactional` on `methodB()` is bypassed because the call doesn't go through the proxy.
 - **Default rollback:** Only rolls back on `RuntimeException` and `Error`. Checked exceptions do NOT trigger rollback by default.
-- **Transaction timeout:** Use `@Transactional(timeout=30)` to auto-rollback long transactions.
+- **Transaction timeout:** `@Transactional(timeout=30)` (seconds) fails the transaction when database work runs past the deadline; it does not interrupt other code that is still running.
+
+### Guidance
+
+- **Use** it on service methods where several writes must succeed or fail together.
+- **Avoid** slow remote calls inside a transaction: the database connection and locks are held while you wait.
+- **`REQUIRES_NEW`** suits an audit record that must survive a rollback. It needs a second connection while the first is held, so it can exhaust the pool.
+- **Limitations:** it covers one transaction manager, usually one database. It cannot roll back an HTTP call or a published message; see Saga and outbox in [1.7](#17-microservices-architecture).
 
 ---
 
@@ -361,19 +405,38 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         String jwt = authHeader.substring(7);
-        String username = jwtService.extractUsername(jwt);
+        try {
+            String username = jwtService.extractUsername(jwt);
 
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-            UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-            if (jwtService.isTokenValid(jwt, userDetails)) {
-                UsernamePasswordAuthenticationToken authToken =
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+            if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                if (jwtService.isTokenValid(jwt, userDetails)) {
+                    UsernamePasswordAuthenticationToken authToken =
+                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                }
             }
+        } catch (IllegalArgumentException | AuthenticationException e) {
+            // bad token or unknown user: stay anonymous, so the chain below answers 401.
+            // Catch your JWT library's exception type here too
+            SecurityContextHolder.clearContext();
         }
         filterChain.doFilter(request, response);
     }
+}
+```
+
+The filter needs a `JwtService`. This stand-in only shows the contract; real code must verify the signature and expiry with a JWT library.
+
+```java
+@Service
+public class JwtService {   // stand-in, NOT secure
+    public String extractUsername(String jwt) {
+        if (!jwt.startsWith("token-")) throw new IllegalArgumentException("Malformed token");
+        return jwt.substring(6);
+    }
+    public boolean isTokenValid(String jwt, UserDetails user) { return jwt.equals("token-" + user.getUsername()); }
 }
 ```
 
@@ -418,6 +481,13 @@ public class SecurityConfig {
 ```
 
 Rules are checked top to bottom and the first match wins. Without the `exceptionHandling` line, a request with no credentials gets **403** rather than 401. Keep CSRF protection **on** for any application that authenticates with cookies.
+
+### Guidance
+
+- **Use** stateless JWTs for APIs called by several services or non-browser clients.
+- **Prefer** Spring Security's resource server (`oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))`) when an identity provider issues the tokens. It verifies them for you, so no custom filter is needed.
+- **Avoid** JWTs for a simple browser application on one server; a session cookie is easier and can be revoked.
+- **Limitations:** a token stays valid until it expires, so keep lifetimes short and use refresh tokens or a deny list; the payload is only encoded, not encrypted, so put no secrets in it.
 
 ---
 
@@ -502,6 +572,16 @@ public class ProductService {
 }
 ```
 
+### Guidance
+
+- **Use** microservices when teams need to release and scale parts independently.
+- **Avoid** them for a small team or an unclear domain: start with a modular monolith and split later.
+- **Across services:** a **Saga** is a chain of local transactions with a compensating action for each step. The **outbox** saves the event in the same transaction as the data and publishes it afterwards.
+- **Timeouts:** set them on every remote call, for example `spring.http.clients.connect-timeout=2s` and `spring.http.clients.read-timeout=5s` for an auto-configured `RestClient.Builder`.
+- **Retries:** only for idempotent operations, with backoff and a limit, or they multiply the load on a struggling service.
+- **Circuit breaker limits:** thresholds need tuning, a fallback can hide an outage, and a time limit on a `CompletableFuture` does not stop the work already running.
+- **Eureka** is often unnecessary on Kubernetes, where Services and DNS already provide discovery.
+
 ---
 
 > Sections 1.8 to 1.15 and the security configuration in 1.6 were compiled and tested with Spring Boot 4.2.1 on Java 21, using H2 and an embedded Kafka broker. They share one example: a small product API.
@@ -532,6 +612,12 @@ public class Product {
         if (quantity > stock) throw new IllegalStateException("Not enough stock");
         stock -= quantity;
     }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public BigDecimal getPrice() { return price; }
+    public int getStock() { return stock; }
+}
 ```
 
 ```java
@@ -613,6 +699,8 @@ public class ProductController {
 
 `Pageable` is filled from the `page`, `size` and `sort` query parameters, with a maximum size of 2000 by default (`spring.data.web.pageable.max-page-size`). A `Page` runs an extra count query; return a `Slice` when you only need "is there a next page".
 
+**Limitations:** DTOs add mapping code, and deep page numbers get slow because the database still reads the skipped rows; use keyset pagination (continue after the last id) for large tables.
+
 ---
 
 ## 1.9 Optimistic Locking
@@ -638,6 +726,8 @@ public class ConflictHandler {
 
 To protect an edit across two requests, send the version to the client and compare it when the update comes back.
 
+Do not blindly retry a conflict: reload first, and retry only if the change still makes sense.
+
 ---
 
 ## 1.10 Database Migrations with Flyway
@@ -657,6 +747,8 @@ CREATE TABLE product (
 ```
 
 Never edit a script that has been applied: Flyway compares checksums and refuses to start. Add `V2__...` instead.
+
+During a rolling deployment the old code still runs, so change schemas in steps: add the new column, move the code over, remove the old one later. On databases without transactional DDL, such as MySQL, a failed script can leave a partial change to clean up by hand.
 
 `application.properties` for the example:
 
@@ -696,6 +788,8 @@ class CachingAndScheduling {}
 - Like `@Transactional`, it works through a proxy: a call from inside the same class skips the cache.
 - A read that runs between the eviction and the commit can cache the old value again, so set a time-to-live on data that changes.
 
+**Use** it for data read often and changed rarely. **Avoid** it where stale values are unacceptable, such as balances or stock checks.
+
 ---
 
 ## 1.12 Scheduling
@@ -722,6 +816,8 @@ public class StockReport {
 ```
 
 By default all `@Scheduled` methods share **one thread**, so a slow job delays the others (`spring.task.scheduling.pool.size`). Every application instance runs the schedule; use a lock such as ShedLock when a job must run only once.
+
+**Avoid** `@Scheduled` for work that must survive a restart or be retried; use a job store (Quartz with a database) or a platform scheduler such as a Kubernetes CronJob.
 
 ---
 
@@ -752,11 +848,17 @@ public class CatalogHealthIndicator implements HealthIndicator {   // shows up a
 
 Health details are hidden by default. Endpoints such as `env` and `heapdump` expose secrets, so expose only what you need and protect the rest.
 
+Keep slow or external checks out of the liveness probe, or an outage elsewhere will restart healthy instances.
+
 ---
 
 ## 1.14 Messaging with Kafka
 
 Add `spring-boot-starter-kafka`. The JSON serializer settings are in the properties file in 1.10.
+
+```java
+public record OrderPlaced(String orderId, Long productId, int quantity) {}
+```
 
 ```java
 @Component
@@ -794,6 +896,8 @@ public class OrderListener {
 - By default a failing record is retried a few times, then logged and skipped. Send it to a dead-letter topic (`@RetryableTopic` or `DeadLetterPublishingRecoverer`) instead.
 - Wrap the deserializer in `ErrorHandlingDeserializer`, so one malformed message cannot block a partition.
 - Saving to the database and publishing are not one transaction. Use the **outbox pattern** when an event must not be lost.
+
+**Use** Kafka for high-volume events that several consumers read or replay. **Avoid** it when the caller needs an immediate answer. `send` is asynchronous, so check its result if a failed publish matters.
 
 ---
 
@@ -878,6 +982,8 @@ class ProductRepositoryTest {
 ```
 
 H2 is convenient but is not your production database; use Testcontainers to run repository tests against the real one.
+
+**Limitations:** slice tests do not prove the layers work together, mocks can drift from real behaviour, and many differently configured contexts make the suite slow.
 
 ---
 

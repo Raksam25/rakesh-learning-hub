@@ -5,6 +5,8 @@
 > Creational · Behavioural · Structural patterns in Java
 >
 > Related: [Java Complete Reference](Java_Complete_Reference.md) · [Spring Boot Reference](Spring_Boot_Reference.md)
+>
+> The same patterns applied to test automation: [SDET Java Reference section 10](SDET_Java_Reference.md#10-design-patterns-for-test-automation)
 
 ---
 
@@ -107,10 +109,10 @@ This shows the singleton mechanics only. A single `Connection` is not safe to sh
 - Prevents reflection attacks (enum constructors cannot be called via reflection)
 
 **Real-world examples:**
-- Spring beans — default scope is singleton (one instance per ApplicationContext)
-- Logger instances — `LoggerFactory.getLogger(ClassName.class)`
-- Database connection pools — HikariCP, c3p0
-- `Runtime.getRuntime()` — JVM runtime singleton
+- `Runtime.getRuntime()` — the JVM's single runtime object
+- `Desktop.getDesktop()` — one shared desktop object
+
+A Spring "singleton" bean is related but different: it is one instance per bean definition per `ApplicationContext`, and the container, not the class, enforces it.
 
 - **Use when:** exactly one shared object must coordinate access to something, such as a configuration or a registry.
 - **Avoid when:** it would hold changeable business data that many callers share, or tests need to replace it. In Spring, use a singleton bean and inject it.
@@ -258,7 +260,7 @@ User user = new User.Builder("Alice", "alice@example.com")
 
 **Real-world examples:**
 - Lombok `@Builder` annotation — generates builder boilerplate at compile time
-- `StringBuilder` / `StringBuffer` — `append()` returns `this` for chaining
+- `Calendar.Builder` — sets date and time fields step by step
 - Java 11 `HttpRequest.newBuilder().uri(...).GET().build()`
 - Spring `MockMvcRequestBuilders.get('/path').param(...).accept(...)`
 
@@ -413,10 +415,10 @@ public class CsvToDbMigration extends DataMigration {
 ```
 
 **Real-world examples:**
-- `JdbcTemplate.query()` — template handles connection/statement/cleanup; you provide SQL + `RowMapper`
+- `HttpServlet.service()` — routes to the `doGet`/`doPost` methods you override (the classic example)
 - Spring `AbstractController.handleRequest()`
 - TestNG/JUnit lifecycle: `@BeforeClass`, `@BeforeMethod`, `@Test`, `@AfterMethod`, `@AfterClass`
-- `HttpServlet.service()` — routes to `doGet`/`doPost` via template method
+- `JdbcTemplate.query()` — a callback variation: the fixed steps are the same, but you pass a `RowMapper` instead of subclassing
 
 - **Use when:** several classes follow the same steps in the same order and differ only in some of them.
 - **Avoid when:** the variations need to be combined or changed at run time; use Strategy.
@@ -619,6 +621,8 @@ static String drawForm(GuiFactory gui) {          // never names a concrete widg
 }
 ```
 
+**Real-world examples:** `java.sql.Connection` creates the matching `Statement` and `PreparedStatement` objects of one database driver.
+
 - **Use when:** products must match each other, such as one widget set per operating system.
 - **Avoid when:** there is only one product, or the families never vary.
 - **Limitations:** adding a new product type (say, `Menu`) means changing the factory interface and every factory; many small classes.
@@ -643,6 +647,8 @@ class Order {
     Order copy() { return new Order(this); }
 }
 ```
+
+**Real-world examples:** `new ArrayList<>(other)` copies an existing list (shallow); `array.clone()` copies an array.
 
 - **Use when:** building from scratch is expensive, or you want variations of a configured object.
 - **Avoid when:** a constructor is cheap, or the object is immutable and can simply be shared.
@@ -671,6 +677,8 @@ class Editor {                             // the invoker knows only Command
     void undo()         { if (!history.isEmpty()) history.pop().undo(); }
 }
 ```
+
+**Real-world examples:** `Runnable` and `Callable` tasks queued in an `ExecutorService`.
 
 - **Use when:** you need undo, job queues, retries or macro actions.
 - **Avoid when:** a direct method call or a lambda does the job and nothing is stored.
@@ -715,6 +723,8 @@ static Handler pipeline() {
 }
 ```
 
+**Real-world examples:** Servlet `Filter` chain and the Spring Security filter chain.
+
 - **Use when:** checks run in order and should be added or removed independently, as in servlet and security filter chains.
 - **Avoid when:** exactly one known handler deals with each request.
 - **Limitations:** a request may reach the end unhandled unless there is a default; order matters; long chains are hard to debug.
@@ -744,6 +754,8 @@ class Countdown implements Iterable<Integer> {
 // for (int n : new Countdown(3)) ...   gives 3, 2, 1
 ```
 
+**Real-world examples:** `java.util.Iterator`; `Scanner` is an `Iterator<String>`.
+
 - **Use when:** your own type should work in a for-each loop without exposing its internals.
 - **Avoid when:** a `List`, `Set` or stream already gives what you need; return that.
 - **Limitations:** one direction and one pass per iterator; changing the collection while iterating usually throws `ConcurrentModificationException`.
@@ -769,6 +781,8 @@ class ShopOrder {
     void ship() { state = state.ship(); }
 }
 ```
+
+**Real-world examples:** order, payment and ticket workflows; TCP connection states.
 
 - **Use when:** the same `if`/`switch` on a status field appears in many methods.
 - **Avoid when:** there are only a few states and transitions; an `enum` with a `switch` is easier to read.
@@ -797,6 +811,8 @@ class OrderFacade {                         // one call for the common path
 }
 ```
 
+**Real-world examples:** SLF4J over logging libraries; `JdbcTemplate` over raw JDBC.
+
 - **Use when:** callers repeat the same sequence of calls, or should not depend on a complex subsystem.
 - **Avoid when:** it would only forward single calls.
 - **Limitations:** can grow into a class that does everything; may hide options some callers need; it does not handle a failed step for you (the example above has no rollback).
@@ -818,6 +834,8 @@ record Directory(String name, List<Node> children) implements Node {
     }
 }
 ```
+
+**Real-world examples:** `java.awt.Container`, which is itself a `Component`; a test suite that holds tests and other suites.
 
 - **Use when:** the data is a tree and callers should treat one item and a group alike: files and folders, menus, UI components.
 - **Avoid when:** the data is flat, or leaves and groups need quite different operations.
@@ -846,6 +864,8 @@ class AdvancedRemote extends Remote {
 }
 // With 3 remotes and 3 devices: 6 classes, against 9 if every pair needed its own subclass
 ```
+
+**Real-world examples:** JDBC: your code uses one API, and each database driver implements it.
 
 - **Use when:** two dimensions of variation would otherwise multiply subclasses.
 - **Avoid when:** only one side varies.
@@ -929,6 +949,20 @@ class OrderService {
 
 ---
 
+## 1.20 Other Gang of Four Patterns
+
+These come up less often. Know what each is for.
+
+| Pattern | Category | What it does | Use when | Watch out for |
+|---|---|---|---|---|
+| Flyweight | Structural | Shares the unchanging part of many similar objects (`Integer.valueOf` cache) | Huge numbers of objects repeat the same data | Shared state must be immutable |
+| Mediator | Behavioural | Objects talk through one coordinator instead of to each other | Many objects depend on each other | The mediator can grow to do everything |
+| Memento | Behavioural | Saves an object's state so it can be restored, without exposing it | Undo or checkpoints | Snapshots use memory |
+| Visitor | Behavioural | Adds operations to a fixed set of types without changing them (`FileVisitor` is a looser form) | Types are stable, operations keep growing | Adding a type changes every visitor; a sealed type with a pattern `switch` is often simpler |
+| Interpreter | Behavioural | Represents a small grammar as objects and evaluates it | A simple rule or expression language | Does not scale to large grammars; use a parser library |
+
+---
+
 # Section 2: Quick Reference Cheat Sheet
 
 ---
@@ -939,12 +973,12 @@ class OrderService {
 |---|---|---|---|
 | Singleton | Creational | Only one instance per class loader | Spring beans (default), `Runtime.getRuntime()` |
 | Factory (simple / Factory Method) | Creational | Decouple object creation from usage | Spring `BeanFactory`, `WebDriverFactory` |
-| Abstract Factory | Creational | Create families of related objects | Spring `ApplicationContext` implementations |
-| Builder | Creational | Complex objects with many optional params | Lombok `@Builder`, `StringBuilder`, `HttpRequest.newBuilder()` |
-| Prototype | Creational | Clone expensive objects | Spring prototype scope, `Object.clone()` |
+| Abstract Factory | Creational | Create families of related objects | `java.sql.Connection` creating its statements |
+| Builder | Creational | Complex objects with many optional params | Lombok `@Builder`, `Calendar.Builder`, `HttpRequest.newBuilder()` |
+| Prototype | Creational | Clone expensive objects | Copy constructors, `Object.clone()` |
 | Strategy | Behavioral | Swap algorithms at runtime | `java.util.Comparator`, Spring Security `PasswordEncoder` |
 | Observer | Behavioral | Notify dependents of state change | `java.util.EventListener`, Spring `ApplicationEvent` |
-| Template Method | Behavioral | Define algorithm skeleton, subclass fills steps | `JdbcTemplate`, `AbstractController`, `HttpServlet` |
+| Template Method | Behavioral | Define algorithm skeleton, subclass fills steps | `HttpServlet`, `AbstractController` |
 | Command | Behavioral | Encapsulate request as object | `java.lang.Runnable`, Spring `@Async` tasks |
 | Chain of Responsibility | Behavioral | Pass request along handler chain | Spring Security filter chain, Servlet filters |
 | Iterator | Behavioral | Traverse collection without exposing internals | `java.util.Iterator`, enhanced for-loop |
