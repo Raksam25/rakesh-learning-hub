@@ -1,6 +1,6 @@
 # Python Reference for SDETs
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > The Python an SDET needs: language fundamentals that cause real test bugs, functions and decorators, classes and typing, errors, concurrency, packaging, pytest internals (hooks and plugins), and how to design a Python test framework. It is the language background for [SDET_Python_Reference.md](SDET_Python_Reference.md) (working pytest, API, UI and CI examples). Java-side equivalents are in [SDET_Java_Reference.md](SDET_Java_Reference.md); the TypeScript counterpart is [TypeScript_Reference.md](TypeScript_Reference.md).
 
@@ -86,6 +86,7 @@ user_id("42")                          # 'user-42'
 
 ```python
 import functools, time, logging
+import requests
 log = logging.getLogger(__name__)
 
 def timed(fn):
@@ -98,7 +99,8 @@ def timed(fn):
             log.info("%s took %.3fs", fn.__name__, time.perf_counter() - start)
     return wrapper
 
-def retry(times=3, on=(ConnectionError,)):          # decorator WITH arguments: one more layer
+# requests has its own exceptions: the built-in ConnectionError and TimeoutError do NOT catch them (same for httpx)
+def retry(times=2, on=(requests.ConnectionError, requests.Timeout)):   # decorator WITH arguments: one more layer
     def deco(fn):
         @functools.wraps(fn)
         def wrapper(*a, **kw):
@@ -111,7 +113,7 @@ def retry(times=3, on=(ConnectionError,)):          # decorator WITH arguments: 
         return wrapper
     return deco
 
-@retry(times=3)
+@retry(times=2)                                     # two attempts = one retry
 @timed
 def get_order(order_id): ...
 ```
@@ -200,18 +202,20 @@ class Account:
 **`dataclass`** removes the boilerplate (`__init__`, `__repr__`, `__eq__`) and is the standard shape for **test data objects and builders**:
 
 ```python
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
-@dataclass(frozen=True)                    # immutable and hashable
+@dataclass(frozen=True)                    # immutable; hashable as long as every field is hashable
 class Order:
     sku: str
     qty: int = 1
     coupons: tuple[str, ...] = ()
-    tags: list[str] = field(default_factory=list)      # NEVER `= []` (same shared-default bug; dataclass rejects it)
+    tags: tuple[str, ...] = ()              # a tuple, not a list: see below
 
 base = Order(sku="SKU-1")
 bulk = replace(base, qty=100)               # copy with one change: a tiny "builder"
 ```
+
+A **mutable** field needs `tags: list[str] = field(default_factory=list)`, never `= []` (the same shared-default bug; `dataclass` rejects it). Avoid it in a frozen class: hashing the object then raises `TypeError`, and `replace()` gives both copies the **same** list.
 
 **Composition over inheritance:** a `CheckoutPage` should *have* a `Page`, not extend a base class with 40 methods. Use inheritance for real "is-a" relationships only.
 
@@ -261,7 +265,7 @@ Use `mypy --strict` on the framework code (not necessarily on every test). Prefe
 **pydantic** validates data **at runtime** at the boundary (API responses, configuration), which is where type hints alone cannot help:
 
 ```python
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class OrderResponse(BaseModel):
@@ -274,11 +278,11 @@ order = OrderResponse.model_validate(resp.json())        # raises a precise erro
 class Settings(BaseSettings):                             # environment-driven config, validated at start-up
     model_config = SettingsConfigDict(env_prefix="QA_", env_file=".env")
     base_url: str
-    api_token: str
+    api_token: SecretStr                                  # printed as '**********'; read it with get_secret_value()
     timeout_s: float = 10
 ```
 
-A contract change then fails with *"field `total`: Input should be greater than or equal to 0"* rather than a vague `KeyError` deep in a test. Keep **secrets** out of repr/logs (`SecretStr`).
+A contract change then fails with *"field `total`: Input should be greater than or equal to 0"* rather than a vague `KeyError` deep in a test. `SecretStr` keeps **secrets** out of repr and logs.
 
 ---
 
@@ -339,7 +343,7 @@ async def fetch_all(urls):
 **Gotchas**
 - A blocking call (`time.sleep`, `requests.get`) inside `async` code **blocks the whole event loop**; use `await asyncio.sleep` or an async client, or `await asyncio.to_thread(fn)`.
 - **Forgetting `await`** returns a coroutine that never runs (Python warns *"coroutine was never awaited"*), the same bug as a missing `await` in Playwright TypeScript.
-- Create **one event loop** per test session. Use `pytest-asyncio` (`asyncio_mode = "auto"`) or `anyio`; do not call `asyncio.run` inside a running loop.
+- **Event loops in tests:** `pytest-asyncio` with `asyncio_mode = "auto"` runs `async` tests without a marker, but still gives **each test its own loop**. To share a session-scoped async client, use one loop for everything: set `asyncio_default_fixture_loop_scope` and `asyncio_default_test_loop_scope` to `"session"`. `anyio` is an alternative. Do not call `asyncio.run` inside a running loop.
 - **Thread safety:** shared mutable state needs a `Lock`. Better is to share nothing: per-thread clients and per-test data. Selenium `WebDriver` and `requests.Session` are **not** safe to share across threads.
 - **pytest-xdist** runs workers as separate processes, so session fixtures run once **per worker**. Use `worker_id` for unique ports, schemas and users, and a file lock (`filelock`) for truly one-time setup.
 - Free-threaded (no-GIL) builds are becoming available (3.13+), but many libraries do not support them yet; do not assume them.
@@ -378,7 +382,7 @@ async def fetch_all(urls):
 import pytest
 
 def pytest_addoption(parser):                                   # custom CLI option
-    parser.addoption("--env", default="stage", choices=["dev", "stage"], help="target environment")
+    parser.addoption("--env", default="stage", choices=["dev", "stage", "prod"], help="target environment")
 
 @pytest.fixture(scope="session")
 def env(pytestconfig):
@@ -418,10 +422,12 @@ Other useful hooks: `pytest_generate_tests` (dynamic parametrization from a file
 **Retry only transient failures, with backoff and jitter** (`tenacity` is the standard library for it):
 
 ```python
+import requests
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
 
-@retry(retry=retry_if_exception_type((ConnectionError, TimeoutError)),    # never retry AssertionError or 4xx
-       stop=stop_after_attempt(4), wait=wait_exponential_jitter(initial=0.2, max=5), reraise=True)
+# for httpx, use httpx.TransportError; never retry AssertionError or 4xx
+@retry(retry=retry_if_exception_type((requests.ConnectionError, requests.Timeout)),
+       stop=stop_after_attempt(2), wait=wait_exponential_jitter(initial=0.2, max=5), reraise=True)
 def call_service(): ...
 ```
 
@@ -460,7 +466,7 @@ Use `time.monotonic()` (not `time.time()`) for durations: it never goes backward
 | **Typing** | `mypy --strict` on the framework package; `Protocol` for swappable clients; `pydantic` models for API contracts and config. Validate at the boundary. |
 | **Config** | `pydantic-settings`: defaults → env file → environment variables → CLI option. Fail fast on bad config. Secrets from the CI secret store, masked in logs and reports. |
 | **Test data** | Factories and builders (`dataclass` + `replace`, `factory_boy`, Faker with a logged seed). Create through the **API**, clean up by owner tag, unique data per test and per xdist worker. |
-| **Parallelism** | `pytest-xdist` inside a job, `pytest-split` or a CI matrix across jobs; tests independent; `pytest-randomly` in CI to catch order dependence. |
+| **Parallelism** | `pytest-xdist` inside a job, `pytest-split` or a CI matrix across jobs; tests independent; `pytest-randomly` in CI to catch order dependence (with `pytest-split`, add `--splitting-algorithm least_duration`, or tests are skipped: [CI example](SDET_Python_Reference.md#102-ci)). |
 | **Reliability** | No fixed sleeps (`wait_until`, web-first assertions); retries only on transient errors; rerun results labelled **flaky** with an owner and expiry; `pytest-timeout` on every test. |
 | **Reporting** | JUnit XML for CI, Allure or HTML for people; screenshot/trace/log on failure through a hook; link a failure to the build, commit and owner; track flake rate and duration trend. |
 | **Governance** | `ruff`, `mypy` and tests of the framework itself are a **required CI gate**; a template repo or cookiecutter; `CODEOWNERS`; a contribution guide; semantic versioning and a deprecation policy for the shared package. |

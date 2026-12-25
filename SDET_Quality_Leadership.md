@@ -1,6 +1,6 @@
 # SDET Quality Leadership
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Lead SDET / Test Architect / Principal Test Engineer topics that are not tools: role scope, quality metrics, tool selection, maturity and roadmap, team models, people leadership, stakeholder communication, test debt and migrations, model answers to leadership interview questions, and planning (OKRs), budget, career ladders, vendor management and compliance evidence. Technical depth is in [SDET_Framework_Design.md](SDET_Framework_Design.md) and [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md).
 
@@ -49,7 +49,8 @@ Principal-level answers should show **multiplying others** (platform, standards,
 |---|---|---|
 | **Defect escape rate** | Defects found in production divided by all defects found in a period, per area | How much testing misses; the most important lagging measure |
 | **Change failure rate** | Share of deployments that cause a failure needing a fix or rollback | Release quality (a DORA metric) |
-| **Time to restore service** | Time from a production failure to recovery | How well detection and rollback work (a DORA metric) |
+| **Failed deployment recovery time** (formerly "time to restore service") | Time to recover from a deployment that fails and needs urgent intervention | How well detection and rollback work (a DORA metric) |
+| **Deployment rework rate** | Share of deployments that are unplanned and triggered by a production incident | How much delivery capacity goes into repair (a DORA metric) |
 | **Lead time for changes** and **deployment frequency** | Commit to production time, and how often you deploy | Whether quality practices slow or enable delivery (DORA metrics) |
 | **Time to feedback** | Time from commit to test result developers see | Developer productivity; track per stage |
 | **Flaky test rate** | Tests with differing results on the same code, divided by tests run (or share of runs failing then passing on rerun) | Trust in the suite |
@@ -61,7 +62,7 @@ Principal-level answers should show **multiplying others** (platform, standards,
 | **Test maintenance cost** | Time spent fixing tests versus writing new ones | Whether the suite is a net asset |
 | **Defect detection by level** | Where defects were first found (unit, API, UI, production) | Whether the pyramid is working |
 
-DORA publishes research on delivery performance and refines its measures over time, so check the current definitions before quoting benchmarks.
+DORA now lists **five** delivery metrics: change lead time, deployment frequency, failed deployment recovery time, change fail rate and deployment rework rate. It refines them over time, so check the current definitions before quoting benchmarks.
 
 ### 2.3 Metrics That Mislead
 
@@ -169,7 +170,7 @@ Use it to **choose the next one or two improvements**, not to score the organiza
 ### 4.2 Building a Roadmap
 
 1. **Assess** (4.1) and gather data: escape causes, pipeline time, flake rate, where engineers lose time.
-2. **Choose a few outcomes** with measures ("PR feedback under 15 minutes", "flake rate under 2%", "no payment escapes").
+2. **Choose a few outcomes** with measures ("PR feedback in 10 minutes, never over 15", "flake rate under 2%", "no payment escapes").
 3. **Sequence by value and dependency**: fix flaky tests and pipeline speed before adding more tests; add contract tests before removing E2E tests.
 4. **Show it as Now / Next / Later** with owners and the metric each item should move.
 5. **Review every quarter** and drop items that stopped being useful.
@@ -252,7 +253,7 @@ A new engineer should be able to run the full suite locally, write and merge a s
 
 ### 6.5 Handling Conflict and Resistance
 
-- **Developer pushback ("tests slow us down"):** show the data (time lost to escapes and reruns), make tests faster and more reliable first, and align on shared goals (change failure rate, time to restore).
+- **Developer pushback ("tests slow us down"):** show the data (time lost to escapes and reruns), make tests faster and more reliable first, and align on shared goals (change failure rate, recovery time).
 - **Disagreement on a technical choice:** write the options and criteria, test with evidence, decide who decides, and commit once decided.
 - **A senior person who ignores standards:** raise it privately first, explain the impact on others, and fix the process (automate the rule in a linter or pipeline) so it does not depend on personality.
 
@@ -331,9 +332,11 @@ Annual benefit = (manual hours saved per run x runs per year x hourly cost)
                + (escaped defects avoided x average cost of an escape)
                + (engineer-hours saved from faster, more reliable feedback)
 
-Annual cost    = build time + maintenance + infrastructure + licenses + training
+One-time cost  = build or migration time + initial training
+Recurring cost = maintenance + infrastructure + licenses + ongoing training   (per year)
 
-Payback period = one-time cost / (annual benefit - recurring cost)
+First-year net = annual benefit - one-time cost - recurring cost
+Payback, years = one-time cost / (annual benefit - recurring cost)
 ```
 
 - Use **your own data** (escape cost from past incidents, pipeline wait times) and show ranges, not false precision.
@@ -368,7 +371,7 @@ These are condensed answers showing structure. Adapt them with real examples fro
 ### 9.2 "Define a PR gate strategy for a team of 8: what runs on every PR, the maximum acceptable CI time, how do you enforce it?"
 *(Interview question 128.)*
 
-- **On every PR:** compile and lint, unit tests, component and contract tests, dependency and secret scans, and a small API and UI smoke subset, plus coverage on changed lines. Aim for **feedback in roughly 10 minutes** (the target is a guideline; set it with the team and measure it).
+- **On every PR:** compile and lint, unit tests, component and contract tests, dependency and secret scans, and a small API and UI smoke subset, plus coverage on changed lines. Aim for **feedback in 10 minutes, with a limit of 15**, and measure it.
 - **After merge:** the full API and integration suite and a wider UI subset. **Nightly:** full UI regression, cross-browser, performance and security scans (see [Framework Design 1.5](SDET_Framework_Design.md#15-shift-left-and-where-each-check-runs)).
 - **Enforcement:** required status checks on the protected branch, tags or groups (TestNG groups or Maven profiles) to choose the subset, a **time budget alert** when the PR stage exceeds the target, parallel execution and test sharding to stay inside it, and a **flaky-test quarantine** with an owner and deadline so a flaky test cannot block the team indefinitely.
 - **Governance:** quarantine entries expire; any test that fails then passes on retry is logged and counted; the budget is reviewed monthly with the team.
@@ -441,12 +444,12 @@ A worked example with **illustrative** numbers: manual regression is 120 hours p
 ### 9.11 "Define a maturity model for your automation practice and a 12-month roadmap to move up a level."
 *(Interview question 161.)*
 
-Five levels: **1 ad hoc** (scripts by individuals), **2 repeatable** (a shared framework, a nightly run), **3 standardized** (common patterns, pipeline gates, managed data and environments), **4 measured** (metrics drive decisions, flake and time budgets), **5 optimizing** (risk-based selection, contract tests, shift-right). See [4.1](#41-a-maturity-model-you-can-use).
+Five levels: **1 ad hoc** (scripts by individuals), **2 repeatable** (a shared framework, a nightly run), **3 defined** (common patterns, layered suites in CI, reproducible environments), **4 measured** (metrics drive decisions, flake and time budgets, contract tests, ephemeral environments, risk-based selection, canary checks), **5 optimizing** (self-service, and quality steered by SLOs and error budgets). See [4.1](#41-a-maturity-model-you-can-use).
 
 A 12-month plan from level 2 to level 4, each quarter with an outcome and a measure:
 - **Q1 Stabilize:** quarantine and fix flaky tests, make the pull-request gate trusted. *Measure:* flake rate under 2 percent, red `main` repaired within an hour.
 - **Q2 Standardize:** shared framework and templates, test-data and environment approach, code-review standards for tests. *Measure:* adoption by teams, time to add a new test.
-- **Q3 Scale:** parallel and sharded runs, contract tests between services, ephemeral environments. *Measure:* PR feedback under 15 minutes, fewer integration escapes.
+- **Q3 Scale:** parallel and sharded runs, contract tests between services, ephemeral environments. *Measure:* PR feedback at the 10-minute target and never over 15, fewer integration escapes.
 - **Q4 Optimize:** a metrics dashboard, risk-based test selection, production checks. *Measure:* escape rate and change failure rate trending down.
 
 Review each quarter with data, and be ready to drop a goal that is not paying back. See [4.2](#42-building-a-roadmap).
@@ -548,7 +551,7 @@ An objective says where you want to go. Key results prove you got there with num
 
 | Objective | Weak key result (activity) | Strong key result (outcome) |
 |---|---|---|
-| Teams ship with confidence | Add 500 automated tests | Change failure rate from 18% to 10%; PR gate feedback under 15 minutes |
+| Teams ship with confidence | Add 500 automated tests | Change failure rate from 18% to 10%; PR gate feedback in 10 minutes, never over 15 |
 | Trustworthy automation | Fix 50 flaky tests | Flake rate under 2%; quarantine older than 14 days is zero |
 | Cheaper, faster releases | Migrate to new tool | Regression cycle from 3 days to 4 hours; release without a manual sign-off for low-risk changes |
 | Fewer production escapes | Increase coverage to 85% | Customer-reported defects per release down 30% in the top three components |
@@ -609,11 +612,11 @@ In regulated domains (payments, health, banking, public sector) testing is also 
 
 | Regulation / standard | What testing must show | Where the evidence comes from |
 |---|---|---|
-| **PCI DSS** | Card data is not stored or logged; segmentation works; vulnerability scans pass | DAST and SAST reports, log-scrubbing tests, network tests |
+| **PCI DSS** | Security codes (CVV), PINs and full track data are never stored after authorization; card numbers are stored only if needed, unreadable, and never in clear text in logs; segmentation works; vulnerability scans pass | DAST and SAST reports, log-scrubbing tests, network tests |
 | **SOX / change control** | Changes are tested, reviewed and approved before release; **segregation of duties** | Pipeline records: who approved, which tests passed, which commit |
 | **HIPAA / GDPR** | Access control, audit trail, consent, deletion and export work; no real personal data in test environments | Authorization tests, data-subject-request tests, synthetic data checks |
 | **ISO 27001 / SOC 2** | Controls operate consistently over time | Retained pipeline logs, scan history, access reviews |
-| **Accessibility law** (ADA, EN 301 549) | The product meets WCAG | Accessibility reports and manual audit notes |
+| **Accessibility law** (European Accessibility Act, ADA) | The product meets the required WCAG level (EN 301 549 is the European standard that builds on WCAG) | Accessibility reports and manual audit notes |
 
 **Design rules:**
 1. **Traceability:** link requirement or risk → test → result → release. Test names or tags carry the requirement ID.

@@ -235,7 +235,7 @@
 
 ## 1.11 JavaScript — Easy
 
-> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting) · [Python 1 Fundamentals](Python_Reference.md#1-fundamentals-that-cause-real-test-bugs) · [TypeScript 1 Type System](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code)
+> **Study from:** [JavaScript 1 Variables, Scope and Hoisting](JavaScript_Reference.md#1-variables-scope-and-hoisting) · [JavaScript 2 Types, Equality and Truthiness](JavaScript_Reference.md#2-types-equality-and-truthiness) · [Python 1 Fundamentals](Python_Reference.md#1-fundamentals-that-cause-real-test-bugs) · [TypeScript 1 Type System](TypeScript_Reference.md#1-the-type-system-you-use-in-test-code)
 
 77. Difference between var, let, and const?
 78. What is hoisting?
@@ -356,7 +356,7 @@
 
 ## 1.18 Testing Fundamentals — Easy
 
-> **Study from:** [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy)
+> **Study from:** [Fundamentals 4 Levels and Types](SDET_Testing_Fundamentals.md#4-levels-and-types-of-testing) · [Fundamentals 8 Defects](SDET_Testing_Fundamentals.md#8-defects-reports-life-cycle-severity-and-priority) · [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy)
 
 143. What is the test pyramid, and why is it shaped that way?
 144. What is the difference between smoke, sanity and regression testing?

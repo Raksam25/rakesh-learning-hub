@@ -206,6 +206,7 @@ fs.writeFileSync(path.join(root, 'public', 'hello.txt'), 'original');
 // ---------- helpers ----------
 const SECRET = crypto.randomBytes(32);
 const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET ?? 'test-only';
+const LOCK_MS = Number(process.env.LOCK_MS ?? 15 * 60_000);   // a login lock ends by itself
 const b64 = data => Buffer.from(data).toString('base64url');
 const hmac = (key, text) => crypto.createHmac('sha256', key).update(text).digest();
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -249,10 +250,11 @@ const html = (title, body, nonce) => ({ type: 'text/html; charset=utf-8', nonce,
 const routes = {
   'POST /api/login': ['public', c => {
     const { user: name, password } = c.json(), user = Object.hasOwn(users, name) ? users[name] : null;
-    if ((failures.get(name) ?? 0) >= 5 && !bad('brute_force')) refuse(429, 'Too many attempts, try later');
+    const last = failures.get(name), tries = last && Date.now() < last.until ? last.count : 0;
+    if (tries >= 5 && !bad('brute_force')) refuse(429, 'Too many attempts, try later');
     if (!user && bad('enumeration')) refuse(401, 'No such user');
     const ok = same(hash(String(password)), user?.hash ?? hash('nobody'));
-    if (!user || !ok) { failures.set(name, (failures.get(name) ?? 0) + 1); refuse(401, 'Wrong user name or password'); }
+    if (!user || !ok) { failures.set(name, { count: tries + 1, until: Date.now() + LOCK_MS }); refuse(401, 'Wrong user name or password'); }
     failures.delete(name);
     const token = sign(user);
     return { body: { token }, headers: { 'set-cookie': `sid=${token}; Path=/; SameSite=Lax${bad('cookie') ? '' : '; HttpOnly; Secure'}` } };
@@ -624,7 +626,7 @@ CORS does not stop requests from being sent, and it does nothing against tools o
 | **Password change** | Needs the current password; other sessions end |
 | **Session** | A new session id after login (against session fixation); ends after inactivity and after a maximum time |
 | **MFA** | The second step cannot be skipped by calling the next page; codes work once and expire; code guessing is limited; recovery codes are single use; removing MFA needs a new sign-in |
-| **Account lock** | Attackers must not be able to lock out customers forever; prefer slowing down over locking |
+| **Account lock** | Attackers must not be able to lock out customers forever; prefer slowing down over locking. The practice app's lock ends after 15 minutes, but an attacker can start it again, so real services also limit by device or address |
 | **Timing** | Known and unknown users take about the same time (the app checks a dummy password for this reason) |
 
 ```java
@@ -963,7 +965,7 @@ A proxy such as **Burp Suite** or **ZAP** sits between your browser and the app.
 1. Start it: `VULN=all node app/server.mjs`. Open the browser that comes with Burp or ZAP, so your normal browser is not changed.
 2. Sign in from Repeater or Requester with `POST /api/login` and `{"user":"ann","password":"ann-pw"}`. Copy the token.
 3. Send `GET /api/orders/1` with `Authorization: Bearer <token>`. Change `1` to `2`. **You read Bob's order.**
-4. Send `PATCH /api/me` with `{"role":"admin"}`, sign in again, and call `/api/admin/users`.
+4. Restart with `VULN=mass_assignment` and sign in. `/api/admin/users` gives `403`. Send `PATCH /api/me` with `{"role":"admin"}`, sign in again, and call it again: now `200`. (With `VULN=all` anybody can call it, so the step would prove nothing.) Then go back to `VULN=all` and sign in again.
 5. Send `GET /api/search?q='` and read the error. Then try `%25'+OR+hidden=1+--` (`%25` is an encoded `%`, `+` a space).
 6. Save a note that contains `<img src=x onerror=alert(1)>` and open `/notes`.
 7. Decode the token (three parts, base64url). Change a claim and send it.
@@ -1126,9 +1128,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1      # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020    # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce    # v7.2.0
         with: { node-version: 22 }
       - run: npm ci && npx playwright install --with-deps chromium
       - run: npx playwright test
@@ -1137,27 +1139,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1      # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }                 # whole history, for the secret scan
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact /repo
       - if: ${{ !cancelled() }}
         run: npm audit --audit-level=high
-      - if: ${{ !cancelled() }}
-        run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.189.0 semgrep scan --metrics=off --error --config p/owasp-top-ten /src
+      - if: ${{ !cancelled() && github.event_name == 'pull_request' }}       # only findings that this pull request adds
+        env: { BASE: "${{ github.event.pull_request.base.sha }}" }
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src
+          semgrep/semgrep:1.189.0 semgrep scan --metrics=off --error --baseline-commit "$BASE"
+          --config p/default --config p/javascript --config p/nodejs .
   active-scan:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1      # v7.0.1
         with: { persist-credentials: false }
       - run: chmod 777 security && ./scan.sh
       - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with: { name: zap-report, path: security/zap-report.json, retention-days: 14 }
 ```
 
-**Your pipeline is a target as well.** In March 2026, attackers moved nearly all version tags of the popular `trivy-action`, a security scanner, to harmful code that stole secrets from builds. Projects that used a tag such as `@v0.33.0` ran it. Projects that had pinned a safe **commit hash** did not.
+**Why `--baseline-commit`:** these rules report 3 old hints on the practice app ([section 13.1](#131-real-results-on-the-practice-app)). Without a baseline, every pull request would fail because of them.
+
+**Your pipeline is a target as well.** In March 2026, attackers moved nearly all version tags of the popular `trivy-action`, a security scanner, to harmful code that stole secrets from builds. Projects that used a tag such as `@0.33.0` ran it. (The tags that start with `v`, such as `v0.33.0`, are clean replacements made afterwards.) Projects that had pinned a safe **commit hash** did not.
 
 - Pin actions to a full commit hash, and let a bot such as Dependabot propose updates.
 - Give each job the smallest `permissions`, and no secrets that it does not need.

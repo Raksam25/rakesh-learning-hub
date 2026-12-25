@@ -55,7 +55,7 @@ WebDriver driver = new ChromeDriver(options);   // Selenium Manager resolves the
 
 | Pair | Difference |
 |---|---|
-| `driver.get(url)` vs `driver.navigate().to(url)` | Same effect; `get` waits for the page load. `navigate()` adds `back()`, `forward()`, `refresh()` and keeps history, so use it when you need those. |
+| `driver.get(url)` vs `driver.navigate().to(url)` | Same effect: both wait for the page load (as set by the page load strategy). `navigate()` also gives `back()`, `forward()`, `refresh()`, so use it when you need those. |
 | `driver.close()` vs `driver.quit()` | `close()` closes the **current window** only. `quit()` closes **all windows and ends the session**, killing the driver process. Always call `quit()` in teardown, or the driver processes leak. |
 | `findElement` vs `findElements` | `findElement` returns the first match or throws `NoSuchElementException`. `findElements` returns a list that is **empty, never an exception**, which is the right tool for "is it absent?" checks. |
 
@@ -151,14 +151,14 @@ a.dragAndDrop(source, target).perform();
 a.keyDown(Keys.CONTROL).click(item).keyUp(Keys.CONTROL).perform();   // multi-select
 ```
 
-**Drag a price slider to a value** (work out the pixel offset from the track width):
+**Drag a price slider to a value** (custom widget: work out the pixel offset from the handle's current value and the track width):
 
 ```java
 int min = 0, max = 1000, target = 400;
-int trackWidth = track.getSize().getWidth();
-int offset = (int) (trackWidth * ((double) (target - min) / (max - min))) - trackWidth / 2; // from handle centre
+int current = Integer.parseInt(handle.getDomAttribute("aria-valuenow"));   // where the handle is now
+int offset = (int) Math.round(track.getSize().getWidth() * (double) (target - current) / (max - min));
 new Actions(driver).clickAndHold(handle).moveByOffset(offset, 0).release().perform();
-// Prefer a deterministic route if the widget allows it: focus the handle and send Keys.ARROW_RIGHT n times.
+// Prefer the keyboard if the widget allows it, and always for a native <input type="range">: focus it and send Keys.ARROW_RIGHT n times.
 ```
 
 **Alerts, frames and windows**
@@ -236,24 +236,20 @@ SearchContext shadow = host.getShadowRoot();
 shadow.findElement(By.cssSelector("button.save")).click();   // CSS selectors only inside a shadow root
 ```
 
-A **closed** shadow root cannot be reached from WebDriver. Options are to ask developers for a test hook, or to use a `JavascriptExecutor` against a reference the page exposes. XPath does not work inside a shadow root, so use CSS.
+A **closed** shadow root is hidden from page JavaScript (`element.shadowRoot` is `null`), but WebDriver's `getShadowRoot()` can still return it: this works in Chrome, so check the other browsers you support. If one refuses, ask developers for a test hook. XPath does not work inside a shadow root, so use CSS.
 
 ### 1.7 Flaky Tests
 
 **Stale element** means the element was found but the DOM was re-rendered before you used it. Re-find it instead of holding the reference, with a bounded retry:
 
 ```java
-public void clickWithRetry(By locator, int maxAttempts) {
-    StaleElementReferenceException last = null;
-    for (int i = 1; i <= maxAttempts; i++) {
-        try {
-            wait.until(ExpectedConditions.elementToBeClickable(locator)).click();
-            return;
-        } catch (StaleElementReferenceException e) {
-            last = e;   // re-locate on the next loop
-        }
+public void clickWithOneRetry(By locator) {
+    try {
+        wait.until(ExpectedConditions.elementToBeClickable(locator)).click();
+    } catch (StaleElementReferenceException e) {
+        log.warn("Retrying click once, element went stale: {}", locator);
+        wait.until(ExpectedConditions.elementToBeClickable(locator)).click();   // re-locates
     }
-    throw new RuntimeException("Element " + locator + " stayed stale after " + maxAttempts + " attempts", last);
 }
 ```
 
@@ -262,7 +258,7 @@ public void clickWithRetry(By locator, int maxAttempts) {
 2. Replace every `Thread.sleep` with a condition-based wait.
 3. Check whether the failure is sync (element not ready), data (shared or dirty data), isolation (shared static driver under parallel runs) or environment (slow backend).
 4. Stabilise locators (static attributes, no index-based XPath).
-5. Only then add a **bounded retry** (`IRetryAnalyzer`, max 1–2) and report retried tests visibly. A retry that hides a real bug is worse than a red test.
+5. Only then add a **bounded retry** (`IRetryAnalyzer`, at most 1) and report retried tests visibly. A retry that hides a real bug is worse than a red test.
 
 ```java
 public class RetryOnce implements IRetryAnalyzer {
@@ -552,11 +548,11 @@ This is how you test error handling that is hard to trigger for real, and how yo
 ### 2.10 Parallelism, CI and Debugging
 
 - **Parallelism:** files run in parallel by default; `fullyParallel: true` also parallelises tests within a file. `workers` sets the count (fewer on CI). **Sharding** splits a suite across machines: `npx playwright test --shard=1/4`.
-- **Retries:** `retries: 2` on CI. A test that fails then passes is marked **flaky** in the report, which is more honest than hiding it.
+- **Retries:** `retries: 1` on CI, and no more. A test that fails then passes is marked **flaky** in the report, which is more honest than hiding it.
 - **Trace viewer:** `trace: 'on-first-retry'` records DOM snapshots, actions, network and console for a failing run; open with `npx playwright show-trace trace.zip` or from the HTML report. This replaces much of the log-and-screenshot guesswork.
 - **Other debugging:** `npx playwright codegen <url>` records a test, `--ui` (UI mode) gives a watch/time-travel view, `PWDEBUG=1` / `--debug` opens the inspector, `page.pause()` stops mid-test.
 - **Reporting:** built-in `list`, `html` (open with `npx playwright show-report`), `junit`, `json`, or Allure through a plugin.
-- **CI:** use the official image (for example `mcr.microsoft.com/playwright:v1.49.0-jammy`) or `npx playwright install --with-deps`; set `forbidOnly: true` and run headless. See [section 7](#7-cicd-integration).
+- **CI:** use the official image (for example `mcr.microsoft.com/playwright:v1.66.1-noble`, matching your `@playwright/test` version) or `npx playwright install --with-deps`; set `forbidOnly: true` and run headless. See [section 7](#7-cicd-integration).
 
 ### 2.11 Worked Example: Selenium/TestNG Framework Ported to Playwright
 
@@ -726,7 +722,7 @@ await page.route('**/api/orders', route => route.fulfill({ status: 503, json: { 
 | | Selenium | Playwright |
 |---|---|---|
 | iframe | `driver.switchTo().frame(...)`, then `defaultContent()` to return; easy to leave the driver in the wrong frame | `page.frameLocator('#pay').getByLabel(...)`: scoped locator, nothing to switch back |
-| Shadow DOM | `getShadowRoot()` (Selenium 4) then search inside; closed roots are not reachable | CSS and role locators **pierce open shadow roots** automatically |
+| Shadow DOM | `getShadowRoot()` (Selenium 4) then search inside; also returns closed roots in Chrome | CSS and role locators **pierce open shadow roots** automatically |
 | Multiple windows | Switch by window handle | Each tab is its own `Page` object, held in variables |
 
 ### 2.16 Scaling Execution and Fixing Flaky Tests
@@ -739,7 +735,7 @@ await page.route('**/api/orders', route => route.fulfill({ status: 503, json: { 
 | **Project** | A named configuration variant: browser, device, environment, or the setup project | `chromium`, `firefox`, `mobile-safari`; every project runs all its matching tests |
 | **Shard** | A slice of the whole run on a **different machine** | `--shard=2/4` on four CI agents |
 
-Isolation rules: no shared mutable state between tests; unique data per test (an id from `testInfo.workerIndex` or a UUID); `test.describe.configure({ mode: 'serial' })` only as a last resort, because it removes parallelism and one failure skips the rest.
+Isolation rules: no shared mutable state between tests; unique data per test (a UUID or `testInfo.testId`; `workerIndex` is unique per worker, not per test); `test.describe.configure({ mode: 'serial' })` only as a last resort, because it removes parallelism and one failure skips the rest.
 
 **One report from many shards:** have each shard write the **blob** reporter (`--reporter=blob`), upload the blob artifacts, then in a final job run `npx playwright merge-reports --reporter html ./all-blob-reports`.
 
@@ -829,7 +825,7 @@ Running a browser on your own machine does not scale or cover enough. Remote exe
 | **Local browser** | Writing and debugging tests | Not parallel, not consistent |
 | **Selenium Grid (self-hosted)** | Full control, private network, no per-minute fees | You run and maintain the infrastructure |
 | **Docker / Kubernetes browsers** | Elastic, reproducible, CI-friendly | Linux browsers only (no Safari), needs ops skill |
-| **Cloud grid (BrowserStack, Sauce Labs, LambdaTest)** | Wide browser/OS/device coverage without infrastructure | Cost, latency, and a tunnel for non-public apps |
+| **Cloud grid (BrowserStack, Sauce Labs, TestMu AI)** | Wide browser/OS/device coverage without infrastructure | Cost, latency, and a tunnel for non-public apps |
 
 ### 3.2 Selenium Grid 4
 
@@ -862,7 +858,8 @@ services:
       - SE_EVENT_BUS_HOST=selenium-hub
       - SE_EVENT_BUS_PUBLISH_PORT=4442
       - SE_EVENT_BUS_SUBSCRIBE_PORT=4443
-      - SE_NODE_MAX_SESSIONS=4          # concurrent browsers on this node
+      - SE_NODE_MAX_SESSIONS=4          # concurrent browsers on this node (default 1)
+      - SE_NODE_OVERRIDE_MAX_SESSIONS=true   # needed to go above the node's limit
 
   firefox:
     image: selenium/node-firefox:<version>
@@ -929,7 +926,7 @@ public final class DriverFactory {
         return d;
     }
     public static WebDriver get()  { return DRIVER.get(); }
-    public static void quit()      { WebDriver d = DRIVER.get(); if (d != null) { d.quit(); DRIVER.remove(); } }
+    public static void quit()      { WebDriver d = DRIVER.get(); if (d != null) { try { d.quit(); } finally { DRIVER.remove(); } } }
 }
 ```
 
@@ -937,7 +934,7 @@ The browser and the local-vs-remote choice come from configuration (`-Dbrowser=f
 
 ### 3.4 Cloud Providers
 
-BrowserStack, Sauce Labs and LambdaTest host browsers and **real or virtual devices** that you reach with the same `RemoteWebDriver` pattern, plus a dashboard with video, logs and screenshots per session.
+BrowserStack, Sauce Labs and TestMu AI (called LambdaTest until January 2026) host browsers and **real or virtual devices** that you reach with the same `RemoteWebDriver` pattern, plus a dashboard with video, logs and screenshots per session.
 
 ```java
 ChromeOptions options = new ChromeOptions();
@@ -953,7 +950,7 @@ WebDriver driver = new RemoteWebDriver(new URL("https://" + user + ":" + key + "
 ```
 
 - **Credentials** come from the CI secret store, never from source control.
-- **Testing a non-public app** (a staging site, localhost): use the provider's **secure tunnel** (BrowserStack Local, Sauce Connect, LambdaTest Tunnel) so the cloud browser can reach it.
+- **Testing a non-public app** (a staging site, localhost): use the provider's **secure tunnel** (BrowserStack Local, Sauce Connect, the TestMu AI tunnel) so the cloud browser can reach it.
 - **Report pass or fail to the provider** (a status call or `executeScript`) so its dashboard matches your results, and name each session and build for traceability.
 - **Choosing:** weigh coverage (real devices, Safari, old versions), concurrency limits and cost, speed, debugging tools (video, network logs, console), tunnel support, and data-residency or security requirements. For purely internal apps, a self-hosted Grid is often cheaper.
 - **Cost control:** run the full matrix nightly, and a single fast browser on each commit.
@@ -995,7 +992,7 @@ driver.findElement(AppiumBy.accessibilityId("login_button")).click();
 
 - **Locators:** prefer the **accessibility id** (stable and cross-platform), then the platform id (`resource-id` on Android), then platform selectors (Android UiSelector, iOS predicate/class chain); avoid long XPath, which is slow and fragile on mobile.
 - **Gestures:** tap, swipe, scroll, long press and pinch use the W3C Actions API or the driver's gesture commands; keyboards, permissions and system dialogs are part of the test design.
-- **Emulators/simulators vs real devices:** emulators are cheap, fast to start and good for most regression; **real devices** are needed for performance, sensors, push notifications, manufacturer quirks and final confidence. A device cloud (BrowserStack, Sauce Labs, LambdaTest, AWS Device Farm) provides real devices without owning a lab.
+- **Emulators/simulators vs real devices:** emulators are cheap, fast to start and good for most regression; **real devices** are needed for performance, sensors, push notifications, manufacturer quirks and final confidence. A device cloud (BrowserStack, Sauce Labs, TestMu AI, AWS Device Farm) provides real devices without owning a lab.
 - **Mobile-specific cases:** orientation changes, interruptions (calls, notifications, low battery), network changes (offline, slow 3G), app backgrounding and resume, permissions, deep links and different screen sizes.
 - **Setup:** install the Appium server and the needed drivers (`appium driver install uiautomator2`), the Android SDK (and Xcode for iOS, which needs macOS), and check with `appium driver doctor uiautomator2` (which replaces the old `appium-doctor` package).
 
@@ -1056,7 +1053,7 @@ On Android the web view must be debuggable and the matching chromedriver version
 
 | Situation | Approach |
 |---|---|
-| **Runtime permission pop-ups** | Prefer **pre-granting** before the test: `autoGrantPermissions` (Android); `adb shell pm grant <package> <permission>` (the server must allow the `adb_shell` feature); `xcrun simctl privacy booted grant <service> <bundle-id>` for an iOS simulator. If the dialog **is** the behaviour under test, click it with an accessibility or UiSelector locator, or use `autoAcceptAlerts` / `switchTo().alert()` on iOS. |
+| **Runtime permission pop-ups** | Prefer **pre-granting** before the test: `autoGrantPermissions` (Android); `adb shell pm grant <package> <permission>` (through Appium, start the server with `--allow-insecure=uiautomator2:adb_shell`); `xcrun simctl privacy booted grant <service> <bundle-id>` for an iOS simulator. If the dialog **is** the behaviour under test, click it with an accessibility or UiSelector locator, or use `autoAcceptAlerts` / `switchTo().alert()` on iOS. |
 | **Biometrics (fingerprint, Face ID)** | Simulators and emulators can simulate them (iOS simulator: `mobile: enrollBiometric` then `mobile: sendBiometricMatch`; Android emulator: `mobile: fingerprint` or `adb emu finger touch`). **Real devices generally cannot be automated for biometrics**, so use a test build or a test-mode flag that bypasses or mocks the prompt, or a cloud provider's biometric injection where offered. |
 | **Push notifications** | Trigger them from the backend (the push service's sandbox or a test endpoint), then open the notification shade (Android) or the system app (iOS) and tap, or **open the same deep link the notification carries**. Test the payload handling and the routing separately from the delivery, because delivery to real devices is outside your control. |
 | **Deep links** | `mobile: deepLink` (both platforms) opens a screen directly, which is also the fastest way to reach a state. |
@@ -1074,8 +1071,8 @@ On Android the web view must be debuggable and the matching chromedriver version
 |---|---|
 | `--session-timeout` | Seconds an idle session is kept before the Grid removes it |
 | `--session-request-timeout` | Seconds a new-session request waits in the queue before failing |
-| `--max-sessions` / `SE_NODE_MAX_SESSIONS` | Concurrent browsers on a node |
-| `--drain-after-session-count` | Node restarts after serving this many sessions, which clears accumulated problems |
+| `--max-sessions` / `SE_NODE_MAX_SESSIONS` | Concurrent browsers on a node (the Docker images also need `SE_NODE_OVERRIDE_MAX_SESSIONS=true`) |
+| `--drain-after-session-count` | Node drains and shuts down after this many sessions; Kubernetes or a container restart policy then starts a fresh one |
 
 **Why sessions leak or time out**
 - The test crashed or was killed before `quit()` ran: no `finally`, `@AfterMethod` without `alwaysRun = true`, a CI job cancelled mid-run.
@@ -1102,7 +1099,7 @@ public void tearDown() {
 
 **Self-hosted grid or cloud provider**
 
-| Criterion | Self-hosted (Grid, device lab) | Cloud (BrowserStack, Sauce Labs, LambdaTest) |
+| Criterion | Self-hosted (Grid, device lab) | Cloud (BrowserStack, Sauce Labs, TestMu AI) |
 |---|---|---|
 | **Coverage** | Only what you own; no Safari on macOS without Mac hardware; a small device set | Hundreds of browser and OS combinations and real devices |
 | **Cost shape** | Hardware and engineering time; cheap per run at high volume | Subscription by parallel sessions or minutes; cost grows with the matrix |
@@ -1907,8 +1904,8 @@ FROM users
 GROUP BY email
 HAVING COUNT(*) > 1;
 
--- Delete duplicates, keep the lowest id
-DELETE FROM users WHERE id NOT IN (
+-- Delete duplicates, keep the lowest id (GROUP BY puts all NULL emails in one group, so skip them)
+DELETE FROM users WHERE email IS NOT NULL AND id NOT IN (
   SELECT MIN(id) FROM (SELECT id, email FROM users) x GROUP BY email   -- derived table needed in MySQL
 );
 ```
@@ -2280,12 +2277,17 @@ src/test/
 ```gherkin
 @e2e
 Scenario: Customer checks out and the order is stored
-  Given a registered customer with a funded cart            # API: create user and cart (fast setup)
-  When they complete checkout using card "visa_valid"       # UI: the journey being tested
-  Then the order confirmation page shows an order number    # UI assertion
-  And the orders API reports the order as "PAID"             # API assertion
-  And the database has one order with status "PAID" and the correct total   # DB assertion
+  # API: create user and cart (fast setup)
+  Given a registered customer with a funded cart
+  # UI: the journey being tested
+  When they complete checkout using card "visa_valid"
+  Then the order confirmation page shows an order number
+  # API assertion, then DB assertion
+  And the orders API reports the order as "PAID"
+  And the database has one order with status "PAID" and the correct total
 ```
+
+Gherkin comments must be on their own line: a `#` after a step becomes part of the step text.
 
 Set up state through the API (quick and stable), drive only the **behaviour under test** through the UI, and verify through the API and the database, using the context to carry the order id between steps.
 
@@ -2330,7 +2332,7 @@ Principles:
 ### 7.2 Running UI Tests in CI
 
 - **Headless:** no display on a CI agent, so run headless (`--headless=new` for Chrome in Selenium; Playwright is headless by default). Set a fixed window size (`--window-size=1920,1080`) because headless defaults differ and cause layout-dependent failures.
-- **Browsers and drivers:** Selenium Manager (4.6+) downloads the driver, but a **container image with the browser pre-installed** is faster and more repeatable: `selenium/standalone-chrome`, or for Playwright `mcr.microsoft.com/playwright:<version>-jammy`, or `npx playwright install --with-deps`.
+- **Browsers and drivers:** Selenium Manager (4.6+) downloads the driver, but a **container image with the browser pre-installed** is faster and more repeatable: `selenium/standalone-chrome`, or for Playwright `mcr.microsoft.com/playwright:v1.66.1-noble`, or `npx playwright install --with-deps`.
 - **Docker agents:** the pipeline runs inside a container so every run starts clean; Linux-container problems to know: shared memory (`--shm-size=2g` or `--disable-dev-shm-usage` for Chrome crashes), running as root (`--no-sandbox` may be needed for Chrome), missing fonts, and time zone or locale defaults.
 - **Selenium Grid in CI:** start the hub and nodes as services (`docker compose up -d selenium-hub chrome firefox`), point `RemoteWebDriver` at `http://selenium-hub:4444`, and wait for readiness before running (poll `/status`).
 - **Downloads and files in headless:** set the browser's download directory and assert on the file system (see [1.5](#15-element-interactions)); never rely on an OS dialog.
@@ -2357,8 +2359,8 @@ jobs:
       matrix:
         browser: [chrome, firefox]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17', cache: maven }
       - name: Run tests
         run: mvn -B test -Dbrowser=${{ matrix.browser }} -Dheadless=true -Denv="$TEST_ENV" -Dgroups="$TEST_GROUPS"
@@ -2369,7 +2371,7 @@ jobs:
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
       - name: Upload report
         if: always()                                   # also when tests failed
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: report-${{ matrix.browser }}
           path: |
@@ -2391,7 +2393,7 @@ pipeline {
     parameters {
         choice(name: 'ENV',     choices: ['qa', 'staging'], description: 'Environment')
         choice(name: 'BROWSER', choices: ['chrome', 'firefox'])
-        string(name: 'GROUPS',  defaultValue: 'regression', description: 'TestNG groups')
+        string(name: 'TEST_GROUPS', defaultValue: 'regression', description: 'TestNG groups')   // not GROUPS: bash reserves it
     }
     options { timestamps(); timeout(time: 45, unit: 'MINUTES') }
     triggers { cron('H 2 * * *') }                       // nightly
@@ -2401,7 +2403,7 @@ pipeline {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'app-login',
                         usernameVariable: 'APP_USER', passwordVariable: 'APP_PASSWORD')]) {
-                    sh 'mvn -B test -Dbrowser="$BROWSER" -Dheadless=true -Denv="$ENV" -Dgroups="$GROUPS"'   // parameters are also env variables
+                    sh 'mvn -B test -Dbrowser="$BROWSER" -Dheadless=true -Denv="$ENV" -Dgroups="$TEST_GROUPS"'   // parameters are also env variables
                 }
             }
         }
@@ -2446,7 +2448,7 @@ A **thread count the system under test cannot handle** causes timeouts that look
 
 - **Reports** to publish: JUnit XML (universal, powers trend graphs), Allure or Extent (rich HTML with attachments), Cucumber HTML, Playwright HTML. Always archive screenshots, traces and logs for failures.
 - **Quality gates:** fail the pipeline on test failures; on a **minimum pass rate** for non-blocking suites; on **new failures vs a baseline**; on coverage drops; and, for performance, on **p95 and error-rate thresholds** (see [8.6](#86-jmeter-in-cicd-and-with-functional-tests)). Make the gate rule explicit so a red build means something.
-- **Flaky tests:** a test that passes and fails on the same code. Handle them deliberately: allow a **bounded retry** (TestNG `IRetryAnalyzer`, Surefire `rerunFailingTestsCount`, Playwright `retries`) but **report retried tests as flaky**, tag and **quarantine** repeat offenders into a non-blocking suite, and fix or delete them on a schedule. Never let retries hide a real bug (see [1.7](#17-flaky-tests)).
+- **Flaky tests:** a test that passes and fails on the same code. Handle them deliberately: allow **at most one retry** (TestNG `IRetryAnalyzer`, Surefire `rerunFailingTestsCount`, Playwright `retries`) but **report retried tests as flaky**, tag and **quarantine** repeat offenders into a non-blocking suite, and fix or delete them on a schedule. Never let retries hide a real bug (see [1.7](#17-flaky-tests)).
 - **Notifications:** Slack or email on failure with a link to the report, the failing test names, and the commit author. Alert on trends (rising flake rate, slowing suite), not only on single failures.
 - **Metrics worth tracking:** pass rate, flake rate, suite duration, time to feedback, and mean time to fix a red build.
 
@@ -2520,7 +2522,7 @@ services:
       interval: 5s
       retries: 20
   chrome:
-    image: selenium/standalone-chrome:4.25.0     # pin the version
+    image: selenium/standalone-chrome:4.55.0-20261212     # pin the version
     shm_size: 2gb
   tests:
     build: .
@@ -2559,7 +2561,7 @@ Run it with `docker compose up --build --exit-code-from tests`, and clean up wit
 | **Where it is defined** | Ops wiki | YAML beside the code | In the test, versioned and reviewed with it |
 | **Best for** | Manual exploration | The whole stack and end-to-end tests | The dependencies of one service in integration tests |
 
-**Basic use with Spring Boot 3.1 or later** (`@ServiceConnection` wires the connection details automatically; before 3.1 use `@DynamicPropertySource` as in [Framework Design 3](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)):
+**Basic use with Spring Boot 3.1 or later** (`@ServiceConnection` wires the connection details automatically; before 3.1 use `@DynamicPropertySource` as in [Framework Design 3](SDET_Framework_Design.md#3-containerized-testing-with-testcontainers)). The class is `org.testcontainers.postgresql.PostgreSQLContainer` from Testcontainers 2.x (`testcontainers-postgresql`):
 
 ```java
 @SpringBootTest
@@ -2568,7 +2570,7 @@ class OrderRepositoryIT {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:15-alpine");
 
     @Test
     void savedOrderCanBeReadBack() { /* uses a real PostgreSQL */ }
@@ -2584,7 +2586,7 @@ class OrderRepositoryIT {
 
 ```java
 abstract class PostgresIT {
-    static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:15-alpine");
+    static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:15-alpine");
     static { PG.start(); }                                    // once per JVM
 
     @DynamicPropertySource
@@ -2646,7 +2648,7 @@ These answer the CI/CD & Docker groups in [SDET_Interview_Questions.md](SDET_Int
 
 | Trigger | Stages | Target time |
 |---|---|---|
-| **Every PR** | Build, lint, unit and component tests, contract tests, dependency and secret scan, API smoke, a small UI smoke (3 to 5 critical journeys), changed-line coverage | About 10 to 15 minutes |
+| **Every PR** | Build, lint, unit and component tests, contract tests, dependency and secret scan, API smoke, a small UI smoke (3 to 5 critical journeys), changed-line coverage | Target 10 minutes, hard limit 15 |
 | **Merge to main** | Full API and integration suite, a core UI subset in parallel shards, deploy to the test environment and a health check | 20 to 30 minutes |
 | **Nightly** | Full UI regression across browsers, accessibility checks, a performance baseline, security scan (DAST), flaky-test report | Hours are acceptable |
 | **Release candidate** | Everything above on the release build, plus a production-like smoke after deploy | As needed |
@@ -2799,6 +2801,7 @@ jmeter -n -t plan.jmx -l results.jtl -Jusers=200 -Jramp=120 -Jhost=qa.example.co
 **Load shapes:** *gradual ramp* = a long ramp-up with the standard Thread Group; *spike* = a very short ramp-up, or the **Ultimate Thread Group** / **Throughput Shaping Timer** plugins to script exact steps, spikes and holds; *step* = the **Stepping Thread Group** plugin.
 
 **Distributed testing (controller and agents; formerly master and slave).** One JMeter instance is **not** enough for very high load because the load generator itself becomes the bottleneck.
+- **Pass properties with `-G`, not `-J`:** `-Jusers=200` sets the property only on the controller; `-Gusers=200` sends it to every agent.
 - Start `jmeter-server` on each agent machine, then run the controller with `jmeter -n -t plan.jmx -R agent1,agent2 -l results.jtl` (or list them in `remote_hosts`).
 - **Each agent runs the full thread count**, so 100 threads on 4 agents is 400 users in total.
 - Use the same JMeter and Java versions everywhere, put CSV data files on every agent (or split them), open the RMI ports and manage the keystore (SSL is on by default), and keep the agents on the same fast network as the system under test.
@@ -3060,8 +3063,8 @@ Run the golden dataset for steps 2 to 6 across many prompts and gate on the **pa
 ```java
 @Testcontainers
 class OrderConsumerTest {
-    @Container static KafkaContainer kafka =
-        new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.0"));
+    @Container static ConfluentKafkaContainer kafka =         // org.testcontainers.kafka, Testcontainers 2.x
+        new ConfluentKafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.0"));
 
     @Test void duplicateOrderReducesStockOnce() {            // SKU-1 starts at 10
         send("order-42");
@@ -3086,7 +3089,7 @@ class OrderConsumerTest {
 3. **Retries with backoff:** a transient downstream failure is retried; a permanent failure is not retried forever.
 4. **Ordering within a key:** events for one order are processed in order.
 5. **Schema evolution:** an old consumer reads a new producer's message (added optional field), and the reverse. Use backward and forward compatibility modes in Schema Registry (Avro or Protobuf).
-6. **Consumer lag and rebalance:** a consumer restart mid-batch does not lose or duplicate work (offset commit after processing).
+6. **Consumer lag and rebalance:** a consumer restart mid-batch loses nothing (offset commit after processing); redelivered messages are absorbed by idempotency.
 7. **Outbox pattern:** the database row and the event are produced together, so a crash cannot leave one without the other.
 
 Do not just wait for the stock to reach the expected value: it passes through that value before the duplicate is consumed. Wait for a later message, then assert.
@@ -3155,7 +3158,7 @@ Check: connection, **authentication on connect** (an unauthenticated socket is r
 Unit-test the handler without a broker. Then run a component test with a Testcontainers broker and a real or containerised database: publish a message, poll for the database change with a timeout, and assert idempotency by sending a duplicate. Add a poison-message case that must reach the dead-letter topic. Add a schema-compatibility check in CI so the producer team cannot break the consumer.
 
 **The same message was processed twice in production. How do you prevent it and test for it?**
-Delivery is at-least-once, so the consumer must be idempotent: store a processed-message ID or use a natural idempotency key and make the write conditional. The test publishes the same message twice and asserts the effect happened once. For a concurrent duplicate, publish both at the same time.
+Delivery is at-least-once, so the consumer must be idempotent: store a processed-message ID or use a natural idempotency key and make the write conditional. The test publishes the same message twice and asserts the effect happened once. For a concurrent duplicate, call the handler from two threads at once, or publish to two partitions: with the same key both land in one partition and are consumed one after the other.
 
 **How do you make an asynchronous end-to-end test stable?**
 Poll for the final state with a bounded timeout and a short interval, use unique keys per test, never share a consumer group, and assert on the business outcome instead of intermediate messages. Keep the number of these tests small and push most coverage down to component and contract tests.
