@@ -4,9 +4,9 @@
 
 > **Scope.** A topic-grouped bank of Java and DSA practice problems: basics, loops
 > and digit manipulation through arrays, strings, recursion, sorting, searching,
-> trees, graphs and dynamic programming, then OOP, collections and concurrency.
-> JVM, exceptions, design-pattern and Spring Boot questions plus brain teasers
-> live in [Java_Concept_Questions.md](Java_Concept_Questions.md).
+> trees, graphs and dynamic programming. JVM, exceptions, design patterns, Spring
+> Boot, OOP, collections and concurrency questions plus brain teasers live in
+> [Java_Concept_Questions.md](Java_Concept_Questions.md).
 >
 > **Source and attribution.** These are problems I worked through while studying
 > on Scaler Academy's "Introduction to Programming", "Intermediate DSA in Java"
@@ -44,9 +44,7 @@
 - [19. Backtracking](#19-backtracking)
 - [20. Graphs](#20-graphs)
 - [21. Combinatorics / Math (Advanced)](#21-combinatorics--math-advanced)
-- [22. OOP Fundamentals](#22-oop-fundamentals)
-- [23. Collections Framework & Generics](#23-collections-framework--generics)
-- [24. Multithreading & Concurrency](#24-multithreading--concurrency)
+- [22. Solution Templates](#22-solution-templates)
 
 ---
 
@@ -78,8 +76,6 @@
 - **Q:** Reverse the digits of a given integer N, returning 0 if the reversal overflows a 32-bit signed integer.
   - **Example:** Input: `N = 1200` → Output: `21`
   - Key pointer: check for overflow *before* multiplying (`rev > Integer.MAX_VALUE/10`), since the multiplication itself can overflow.
-- **Q:** Given an array of N integers, print the maximum and minimum elements.
-  - **Example:** Input: `N = 5, A = [3, -1, 8, 0, 8]` → Output: `max = 8, min = -1`
 - **Q:** Given a string, count the number of uppercase letters in it.
   - **Example:** Input: `"HeLLo World"` → Output: `4`
 - **Q:** Take a decimal number N as input and print only its integral part (e.g., 28.45 → 28, -658.985 → -658).
@@ -165,9 +161,6 @@
 - **Q:** A has 20 mangoes and B leftover slices (1 mango → 3 slices, 2 slices → 1 milkshake); find max milkshakes, accounting for slices carried over.
   - **Example:** Input: `A = 1, B = 1` → Output: `2`
   - Key pointer: greedy "trade-in" problem, same pattern as classic "bottle-cap exchange" puzzles.
-- **Q:** How many times must you divide N by 2 (integer division) to reach 1?
-  - **Example:** Input: `N = 9` → Output: `3` (9 → 4 → 2 → 1)
-  - Key pointer: floor(log2(N)).
 - **Q:** What is the sum formula for the first n natural numbers?
   - **Example:** Input: `n = 4` → Output: `10`
   - Key pointer: n*(n+1)/2.
@@ -242,32 +235,18 @@
 - Always check what each loop variable actually does across the *whole* run (not just locally) — shared/non-reset counters are a common trap.
 - Standard Java collection costs: `ArrayList` get O(1), add-at-end amortized O(1); `HashMap`/`HashSet` get/put O(1) average; `TreeMap`/`TreeSet` O(log n); `Collections.sort()` O(n log n).
 
-- **Q:** Complexity of a loop incrementing `i+=2` from 1 to n? → O(n) (constant step size doesn't change the class).
-  - **Example:** Input: `n = 10` → Output: `5 iterations (i = 1, 3, 5, 7, 9)`
 - **Q:** Complexity of two sequential (non-nested) loops, O(N) and O(M)? → O(N+M), sequential loops add, not multiply.
   - **Example:** Input: `N = 3, M = 4` → Output: `7 steps (3 + 4)`
-- **Q:** Complexity of a loop bounded by a fixed constant (e.g. 100), independent of n? → O(1).
-  - **Example:** Input: `n = 1000` → Output: `100 iterations (independent of n)`
 - **Q:** Complexity of a nested loop with inner bound depending linearly on outer index (triangular pattern)? → O(n²).
   - **Example:** Input: `n = 3` → Output: `6 inner iterations (1 + 2 + 3)`
-- **Q:** Complexity of nested loop where outer multiplies `i*=2` up to n, inner runs n times? → O(n log n).
-  - **Example:** Input: `n = 8` → Output: `32 total steps (4 outer × 8 inner)`
-- **Q:** Complexity of nested loop where outer doubles `i` up to a *constant* bound, inner runs n times? → O(n), since the outer loop is O(1) regardless of n.
-  - **Example:** Input: `n = 8` → Output: `40 total steps (5 outer × 8 inner)`
 - **Q:** Complexity of a while loop halving a variable each iteration until 0? → O(log n).
   - **Example:** Input: `n = 16` → Output: `5 iterations (16, 8, 4, 2, 1)`
 - **Q:** Complexity of a for-loop whose counter multiplies by 2 each iteration (termination condition)? → O(log n) — common trap of assuming O(n).
   - **Example:** Input: `n = 16` → Output: `4 iterations (i = 1, 2, 4, 8)`
-- **Q:** What complexity class is O((3/2)^n)? → exponential (any base >1 raised to n is exponential).
-  - **Example:** Input: `n = 10` → Output: `(3/2)^10 ≈ 57.7`
-- **Q:** Complexity of a loop running while `i*i*i <= n`? → O(n^(1/3)) — cube-root analog of the sqrt pattern.
-  - **Example:** Input: `n = 27` → Output: `3 iterations (i = 1, 2, 3)`
 - **Q:** Complexity of three sequential (non-nested) O(N²) blocks run back to back? → still O(N²), sequential same-order blocks sum, not multiply.
   - **Example:** Input: `N = 3` → Output: `27 steps (3 × 9)`
 - **Q:** Complexity of a loop where `i` runs from 0 to 2^N - 1 and an inner while loop runs `i` times? → O(4^N) — the inner loop depends on `i`, which grows to 2^N.
   - **Example:** Input: `N = 2` → Output: `6 inner steps (0 + 1 + 2 + 3)`
-- **Q:** Complexity of `while(n>0){ n++; n-=2; }`? → O(n) (net change per iteration is -1); don't be misled into "infinite loop."
-  - **Example:** Input: `n = 5` → Output: `5 iterations`
 - **Q:** What is the time complexity of this snippet?
   ```java
   int j = 0;
@@ -275,10 +254,6 @@
   ```
   - **Example:** Input: `n = 3` → Output: `3 prints (j goes from 0 to 3)`
   - Key pointer: `j` is never reset in the outer loop, so despite looking nested, `j` only ever grows to `n` total — overall O(n), not O(n²).
-- **Q:** Time complexity of inserting n elements into an `ArrayList` then calling `Collections.sort()`? → O(n log n), sorting dominates.
-  - **Example:** Input: `n = 1000` → Output: `about 10^4 operations (n log n)`
-- **Q:** Time complexity of inserting n elements into a `HashSet` in a loop? → O(n) average-case (O(1) per insert via hashing).
-  - **Example:** Input: `n = 5 inserts` → Output: `O(1) average each, O(5) total`
 - **Q:** Time complexity of the iterative Euclidean GCD algorithm (using `%`/swap), n≥m? → Θ(log n).
   - **Example:** Input: `a = 48, b = 18` → Output: `3 steps (48 % 18 = 12, 18 % 12 = 6, 12 % 6 = 0)`
 
@@ -644,8 +619,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `[1, 2, 3, 4]` → Output: `10`
 - **Q:** Given a `final` (read-only) array A and integer B, return a new array where each element is `A[i]+B` without modifying A.
   - **Example:** Input: `A = [1, 2, 3]`, `B = 10` → Output: `[11, 12, 13]` (A stays `[1, 2, 3]`)
-- **Q:** Print array elements in reverse order.
-  - **Example:** Input: `[1, 2, 3]` → Output: `3 2 1` (printed)
 - **Q:** Print only the negative elements, preserving relative order.
   - **Example:** Input: `[3, -1, 4, -5, -2]` → Output: `-1 -5 -2` (printed)
 - **Q:** Find the absolute difference between the count of even and odd elements.
@@ -661,8 +634,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Rotate an array B times to the right (e.g. `[1,2,3,4]` rotated by 2 → `[3,4,1,2]`).
   - Key pointer: use `B %= n` first; reverse the whole array, then reverse the two parts.
   - **Example:** Input: `A = [1, 2, 3, 4, 5]`, `B = 2` → Output: `[4, 5, 1, 2, 3]`
-- **Q:** Time complexity of inserting/deleting at the beginning of an array? → O(N), all elements shift.
-  - **Example:** Input: insert `0` at index 0 into `[1, 2, 3]` → Output: `[0, 1, 2, 3]` (all 3 existing elements shift right, O(N))
 - **Q:** Find the sum of an array's max and min elements.
   - **Example:** Input: `[4, -2, 7, 1]` → Output: `5` (7 + (-2))
 - **Q:** Count occurrences of value B in an array (linear search).
@@ -693,13 +664,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `A = [1, 4, 6, 9]`, `B = 10` → Output: `true` (1 + 9)
 - **Q:** Reverse array A within inclusive range [B,C] (two-pointer swap).
   - **Example:** Input: `A = [1, 2, 3, 4, 5]`, `B = 2`, `C = 4` (1-based) → Output: `[1, 4, 3, 2, 5]`
-- **Q:** Given array A, insert value Y at position X — and the mirror: remove element at position X.
-  - **Example:** Insert `Y = 9` at `X = 2` into `[1, 2, 3]` → Output: `[1, 9, 2, 3]`; remove position `X = 2` from `[1, 9, 2, 3]` → Output: `[1, 2, 3]`
-- **Q:** Given an array where every element appears twice except one, find the unique element.
-  - Key pointer: XOR all elements — duplicates cancel, leaving the unique value (more efficient than nested-loop counting).
-  - **Example:** Input: `[4, 1, 2, 1, 2]` → Output: `4`
-- **Q:** Given array A and value B, count (unordered) index pairs (i,j) with A[i]+A[j]==B.
-  - **Example:** Input: `A = [1, 2, 3, 4, 5]`, `B = 5` → Output: `2` (1+4, 2+3)
 - **Q:** Does any pair of *consecutive* elements in an array repeat? (Non-adjacent duplicates don't count.)
   - **Example:** Input: `[1, 2, 2, 3]` → Output: `true`
 - **Q:** Given array A, return B[i] = cube of A[i].
@@ -721,9 +685,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given array A and integer B, find minimum swaps to bring all elements ≤B together (swaps between any two elements).
   - Key pointer: sliding window of size k=count(≤B); the answer is the minimum number of "bad" elements (>B) in any window of that size.
   - **Example:** Input: `A = [1, 5, 2, 6, 3]`, `B = 3` → Output: `1` (swap 5 with 3)
-- **Q:** Given a permutation of [0..N-1], find the minimum swaps to sort it ascending.
-  - Key pointer: cycle decomposition — min swaps for a cycle of length k is (k-1).
-  - **Example:** Input: `[3, 1, 2, 0]` → Output: `1` (one 2-cycle: positions 0 and 3)
 - **Q:** Given array A (permutation-like with B left-rotation counts), for each count return A rotated that many times, as rows of a result matrix.
   - **Example:** Input: `A = [1, 2, 3]`, `B = [0, 1, 2]` (left rotations) → Output: rows `[1, 2, 3]`, `[2, 3, 1]`, `[3, 1, 2]`
 - **Q:** Given a non-negative integer array, arrange elements (as strings) to form the largest concatenated number.
@@ -802,9 +763,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Range Sum Query. Given an integer array A of length N (1 <= N, M <= 10^5, 1 <= A[i] <= 10^9, 0 <= L <= R < N) and a 2D array B of M rows, each row [L, R] (0-indexed), return for each query the sum A[L] + A[L+1] + ... + A[R].
   - Key pointer: build a prefix-sum array pre[i+1] = pre[i] + A[i] once, then answer each query in O(1) as pre[R+1] - pre[L]; use long for sums.
   - **Example:** Input: `A = [1,2,3,4,5]`, `B = [[0,3],[1,2]]` → Output: `[10, 5]`; `A = [2,2,2]`, `B = [[0,0],[1,2]]` → Output: `[2, 4]`
-- **Q:** Given an N×M integer matrix A, return a 1D array where element j is the sum of column j (column-wise sums).
-  - Key pointer: accumulate `res[j] += A[i][j]` over all rows i, one pass over the matrix.
-  - **Example:** Input: `[[1,2,3,4],[5,6,7,8],[9,2,3,4]]` → Output: `[15, 10, 13, 16]`
 - **Q:** Given an N×N matrix A, return its anti-diagonals as a (2N-1)×N matrix: row d holds all elements with i + j = d, placed in column position i (remaining cells filled with 0).
   - Key pointer: for each cell (i,j) write `res[i+j][pos] = A[i][j]`, where `pos = i - max(0, d - n + 1)` for d = i + j.
   - **Example:** Input: `[[1,2,3],[4,5,6],[7,8,9]]` → Output: `[[1,0,0],[2,4,0],[3,5,7],[6,8,0],[9,0,0]]`
@@ -864,8 +822,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** State the prefix sum recurrence for array A of N integers.
   - Key pointer: `prefSum[i] = prefSum[i-1] + A[i]`.
   - **Example:** Input: `A = [2, 3, 5]` → Output: `prefSum = [2, 5, 10]`
-- **Q:** Time complexity of building a prefix sum array? → O(N).
-  - **Example:** Input: `A = [2, 3, 5]` → Output: `prefSum = [2, 5, 10]`, built in 3 steps, so O(N)
 - **Q:** Given a prefix sum array, recover the sum of range [L,R] of the original array.
   - Key pointer: `sum(L..R) = prefSum[R] - prefSum[L-1]`.
   - **Example:** Input: `prefSum = [2, 5, 10, 14]`, `L = 2`, `R = 3` (1-based) → Output: `8` (3 + 5)
@@ -911,10 +867,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `A = [1, 5, 2, 9]`, `B = 2` → Output: `11` (take 2 and 9 from the back)
 - **Q:** How many total subarrays does an array of size N have? → N*(N+1)/2.
   - **Example:** Input: `N = 4` → Output: `10`
-- **Q:** Complexity of printing sum of every subarray by recomputing from scratch? → O(N²) time, O(1) space.
-  - **Example:** Input: `A = [1, 2, 3]` → Output (sums): `1, 3, 6, 2, 5, 3`
-- **Q:** Same, but using a precomputed prefix-sum array? → still O(N²) time (iterating all subarrays), O(N) space.
-  - **Example:** Input: `A = [1, 2, 3]` → Output (sums): `1, 3, 6, 2, 5, 3`
 - **Q:** Return the subarray from index B to C (inclusive).
   - **Example:** Input: `A = [10, 20, 30, 40, 50]`, `B = 1`, `C = 3` (0-based) → Output: `[20, 30, 40]`
 - **Q:** Find max sum of a contiguous subarray not exceeding cap B.
@@ -969,8 +921,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Container With Most Water — find two lines + x-axis forming max-area container.
   - Key pointer: two pointers from both ends, always move the shorter line inward.
   - **Example:** Input: `[1, 8, 6, 2, 5, 4, 8, 3, 7]` → Output: `49` (heights 8 and 7, width 7)
-- **Q:** Given a histogram array (rainwater trapping) — see Arrays section above (duplicate problem, two-pointer solution).
-  - **Example:** Input: `[0, 1, 0, 2]` → Output: `1`
 
 ---
 - **Q:** Given an array A of N integers and integer B (B ≤ N), find the index of the first element of the subarray of length B that has the least average. Return the 0-based index.
@@ -1034,8 +984,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Find the length of the longest subarray summing to zero.
   - Key pointer: store the *first* occurrence of each prefix sum to maximize subarray length.
   - **Example:** Input: `[1, 2, -2, 4, -4]` → Output: `4` (subarray `[2, -2, 4, -4]`)
-- **Q:** Check in O(n) (via HashSet) if any pair sums to a target A.
-  - **Example:** Input: array `[2, 7, 11, 15]`, target `9` → Output: `true` (2 + 7)
 - **Q:** Given array A and window size B, efficiently return count of distinct numbers in every sliding window of size B.
   - Key pointer: maintain a frequency HashMap over the window.
   - **Example:** Input: `A = [1, 2, 1, 3, 4, 2, 3]`, `B = 4` → Output: `[3, 4, 4, 3]`
@@ -1058,8 +1006,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `A = [1, 2, 3, 4]`, `B = 5` → Output: `1` (1 ^ 4 = 5)
 - **Q:** Given array A and query array B, return the frequency of each query element within A.
   - **Example:** Input: `A = [1, 2, 2, 3]`, query `B = [2, 3, 5]` → Output: `[2, 1, 0]`
-- **Q:** Find the first element to repeat (earliest index whose count exceeds 1); -1 if none.
-  - **Example:** Input: `[1, 2, 3, 2, 1]` → Output: `3` (index of the second 2, the first repeat found)
 - **Q:** Given a conversation transcript and a banned-words list, find most frequent non-banned word (ties → lexicographically smallest).
   - **Example:** Input: text `"bob hit a ball the hit BALL flew far after it was hit"`, banned `["hit"]` → Output: `ball` (appears 2 times, case-insensitive)
 - **Q:** Determine whether any non-empty subarray sums to exactly 0.
@@ -1185,8 +1131,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - Use `>>>` (unsigned right shift) when working with the sign bit (e.g. reversing bits of an unsigned 32-bit int).
 - `Integer.bitCount(n)`, `Integer.toBinaryString(n)`, `Integer.numberOfTrailingZeros(n)` are built-in helpers.
 
-- **Q:** Add two binary numbers given as strings.
-  - **Example:** Input: `a = "11", b = "1"` → Output: `"100"`
 - **Q:** Convert binary ↔ decimal.
   - **Example:** Input: `"1011"` (binary) → Output: `11`
 - **Q:** Given a and b, compute bitwise OR, XOR, AND.
@@ -1232,9 +1176,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Alex's score starts at 0; each turn either double it or +1; min "+1" moves to reach exactly score A.
   - Key pointer: equals the popcount of A (the number of set bits).
   - **Example:** Input: `A = 5` → Output: `2` (0 →+1→ 1 →×2→ 2 →×2→ 4 →+1→ 5)
-- **Q:** Boomer's food stash doubles daily starting at 1 unit; given net total received, find number of "well-behaved" days.
-  - Key pointer: popcount of the total.
-  - **Example:** Input: `total = 5` → Output: `2` (5 = 1 + 4, two set bits)
 - **Q:** A "magic number" is a power of 5 or sum of unique powers of 5; find the A-th magic number.
   - Key pointer: map A's binary representation directly to which powers of 5 to sum.
   - **Example:** Input: `A = 3` → Output: `6` (sequence is 1, 5, 6, 25, ...; 6 = 5⁰ + 5¹)
@@ -1304,8 +1245,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `x = 2`, `y = 3` → Output: `9` recursive steps (3 calls to `bar`, each doing 3 steps)
 - **Q:** Recursively print characters of a string in reverse.
   - **Example:** Input: `"abc"` → Output: `cba`
-- **Q:** Implement `pow(A,B) % C` via fast exponentiation, non-negative result guaranteed.
-  - **Example:** Input: `A = 2`, `B = 10`, `C = 7` → Output: `2` (1024 mod 7)
 - **Q:** What is a "magic number"? Recursively reduce a number to its digit sum repeatedly to check if it becomes 1.
   - Key pointer: equivalent to checking if digital root equals 1; digital root = `1 + (n-1)%9`.
   - **Example:** Input: `n = 91` → Output: `true` (9+1 = 10 → 1+0 = 1)
@@ -1332,11 +1271,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given `helper(n,k){ if(n==1) return 0; return (helper(n-1,k)+k)%n; }` and `function(n,k) = helper(n,k)+1`, what does `function(5,2)` print?
   - Key pointer: this is the Josephus recurrence — trace bottom-up carefully (common off-by-one trap).
   - **Example:** Input: `n = 5`, `k = 2` → Output: `3` (helper: 0, 0, 2, 0, 2 for n = 1..5)
-- **Q:** Given an integer array, compute sum over all subarrays of (bitwise OR of elements in it), mod 1e9+7.
-  - Key pointer: per bit position track last occurrence index to count subarrays containing that bit — avoid O(N·32) brute force confusion with a direct O(N) formula per bit.
-  - **Example:** Input: `A = [1, 2]` → Output: `6`
-- **Q:** Return all subsets (power set) of a set of distinct integers, each subset sorted, overall list lexicographically sorted.
-  - **Example:** Input: `{1, 2}` → Output: `[], [1], [1, 2], [2]`
 - **Q:** Given array A, find all non-empty subsequences; sum (max−min) over all, mod 1e9+7.
   - Key pointer: sort first — each element's contribution as max/min can be computed combinatorially.
   - **Example:** Input: `A = [1, 2, 3]` → Output: `6` (pairs give 1 + 2 + 1 = 4, the full triple gives 2)
@@ -1374,9 +1308,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Given `int foo(int x) { if (x <= 2) return x; return foo(x-1) + foo(x-2) + foo(x-3); }` (main prints `foo(5)`), what value is printed?
   - Key pointer: foo(0)=0, foo(1)=1, foo(2)=2, then compute bottom-up: foo(3)=3, foo(4)=6, foo(5)=11.
   - **Example:** Input: `foo(5)` → Output: `11` (MCQ options: 11, 15, 12, 10, None of these)
-- **Q:** Given `int bar(x,y){ if(y==0) return 0; return x + bar(x,y-1); }` and `int foo(x,y){ if(y==0) return 1; return bar(x, foo(x,y-1)); }`, what does `foo(3,5)` return?
-  - Key pointer: bar(x,y) = x*y and foo(x,y) = x*foo(x,y-1) with foo(x,0)=1, so foo(x,y) = x^y.
-  - **Example:** Input: `foo(3,5)` → Output: `243`
 
 ## 11. Binary Search
 
@@ -1426,8 +1357,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `B = [1, 3, 5, 7]`, `C = 4` → Output: `5`
 - **Q:** Given a sorted array and target, return its index, or the index where it should be inserted.
   - **Example:** Input: `A = [1, 3, 5, 6]`, `target = 2` → Output: `1`
-- **Q:** Given array A and integer B, find the max K such that no subarray of size K has sum > B. (binary search on K)
-  - **Example:** Input: `A = [1, 2, 3]`, `B = 3` → Output: `1` (size-2 sums are 3 and 5, and 5 > 3)
 - **Q:** Candy distribution over M minutes to children in a chosen segment [L,R]; answer Q queries of "how many children have ≥C candies".
   - Key pointer: difference array for candy accumulation, sort, binary search per query.
   - **Example:** Input: `N = 3` children, `M = 2` minutes, each minute the segment `[1, 2]` gets 1 candy each, query `C = 2` → Output: `2` (candies `[2, 2, 0]`)
@@ -1500,10 +1429,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
   - **Example:** Input: `[4, 2, 3, 6]` → Output: `[2, 3, 4, 6]` (divisor counts 2, 2, 3, 4)
 - **Q:** Sort an array by the tens-digit value of each element, ties → larger value first.
   - **Example:** Input: `[21, 15, 27, 12]` → Output: `[15, 12, 27, 21]`
-- **Q:** Sort 0/1/2 array in-place without library sort (Dutch National Flag / Sort Colors).
-  - **Example:** Input: `[2, 0, 1, 2, 0]` → Output: `[0, 0, 1, 2, 2]`
-- **Q:** Form the largest possible number by concatenating array elements (string comparator trick).
-  - **Example:** Input: `[3, 30, 34, 5, 9]` → Output: `"9534330"`
 - **Q:** Given array A and integer B (length) and C (sum), determine if a contiguous subarray of exactly length B with sum C exists.
   - **Example:** Input: `A = [1, 2, 3, 4]`, `B = 2`, `C = 5` → Output: `Yes` (subarray `[2, 3]`)
 
@@ -1880,8 +1805,6 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** N children with weights, pair ≤2 per ride under weight cap B, minimize rides.
   - Key pointer: sort, two-pointer pairing lightest with heaviest that still fits.
   - **Example:** Input: `weights=[3,5,3,4], B=7` → Output: `3` (rides: [5], [3,4], [3])
-- **Q:** Weighted Job Scheduling variant — same as above; and general Activity Selection — see above.
-  - **Example:** Input: `[(1,3,50),(2,5,20),(4,6,100)]` (weighted) → Output: `150`; unweighted Activity Selection on `[(1,3),(2,5),(4,6)]` → Output: `2`
 - **Q:** Minimum cost to remove all elements, where cost per removal = sum of elements currently present.
   - Key pointer: sort, always remove the current largest first.
   - **Example:** Input: `[3,1,2]` → Output: `10` (remove 3 costs 6, remove 2 costs 3, remove 1 costs 1)
@@ -2255,406 +2178,398 @@ Each entry below gives the constraints and a sample input/output. Rows are separ
 - **Q:** Count the ways to seat N distinct people around a round table when rotations count as the same arrangement, and when rotations and reflections both do (N ≥ 3).
   - Key pointer: `(N - 1)!` for rotations only; divide that by 2 when reflections are also identical.
   - **Example:** Input: `N = 4` → Output: `6` and `3`; `N = 5` → Output: `24` and `12`
----
-
-## 22. OOP Fundamentals
-
-**Reference:**
-- Four pillars: Encapsulation (bundle data+behavior, restrict access), Abstraction (expose essentials, hide implementation), Inheritance (`extends` for code reuse/"is-a"), Polymorphism (overloading = compile-time, overriding = runtime).
-- Access modifiers (most to least restrictive): `private` (class only) → default/package-private (same package) → `protected` (package + subclasses) → `public` (everywhere).
-- Encapsulation is achieved with `private` fields plus public getters/setters; setters can validate before changing state, and the internal representation can change without breaking clients.
-- Abstraction is achieved with abstract classes and interfaces; abstract methods define WHAT (contract), concrete methods share HOW; it works at the class/type level, while encapsulation works at the object/instance level.
-- Inheritance types: single (A extends B), multi-level (A extends B extends C), hierarchical (B and C both extend A); a child gets parent fields/methods and can add its own.
-- Java does not allow multiple inheritance through classes (diamond problem), but a class can implement multiple interfaces; conflicting defaults must be resolved by overriding (e.g. `B.super.show()`).
-- Overloading: same method name with a different parameter type, count or order; resolved at compile time; no `@Override` needed.
-- Overriding: subclass method with an identical signature; resolved at runtime via dynamic dispatch; return type must be same or covariant, access cannot be more restrictive, `@Override` recommended; `static` and `private` methods cannot be overridden.
-- Instance methods dispatch by the object's runtime type, while fields and static members resolve by the declared reference type — the classic exam trap.
-- Static members belong to the class (one copy per class), are accessed as `ClassName.member`, need no object, live from class load to unload, and are shared, so they are not thread-safe by default; use for utilities, counters, constants.
-- Instance members belong to each object (one copy per object on the heap), are accessed as `objectRef.member`, live from creation to GC, and hold object-specific state.
-- `this` refers to the current instance: `this()` calls a same-class constructor and must be the first line; `this.field` disambiguates a field from a parameter.
-- `super` refers to the parent: `super()` calls the parent constructor and must be the first line; `super.field` reaches a hidden parent field; `super.method()` calls the overridden parent method.
-- `final` on a variable means no reassignment after init; on a method, no overriding; on a class, no subclassing (e.g. `String`); on a parameter, no reassignment inside the method.
-- Abstract classes and interfaces cannot be `final`; an immutable class is a `final` class with `final` fields set in the constructor and no setters.
-- Interface fields are implicitly `public static final` constants; interface methods are implicitly `public` (abstract by default, or `default`/`static` with a body since Java 8); no instance fields, no constructors.
-- `String` is immutable: any modification creates a new object; reasons include security, String Pool sharing, thread safety, and safe `hashCode` caching.
-- String Pool: literals reuse the same pool object, `new String("Java")` creates a heap object outside the pool; `==` compares references, `equals()` compares content.
-- `StringBuilder` is mutable, fast and not thread-safe; `StringBuffer` is mutable and synchronized (thread-safe); use either instead of repeated `+` to avoid intermediate objects.
-- Wrapper classes box primitives into objects (collections need objects); autoboxing compiles to `Integer.valueOf()`, unboxing to `intValue()`; unboxing `null` throws `NullPointerException`.
-- Integer cache covers -128 to 127, so `==` is true there and false outside; always compare wrapper values with `equals()`.
-- Upcasting (child reference to parent type) is implicit and always safe, but only parent methods are visible; it enables runtime polymorphism.
-- Downcasting (parent reference to child type) needs an explicit cast and can throw `ClassCastException`; guard it with `instanceof` or the Java 16+ pattern `instanceof Dog dog`.
-- IS-A (`extends`/`implements`) models inheritance, HAS-A (a field holding another object) models composition; prefer composition for flexibility, since changes to a parent can break children (fragile base class problem).
-- Enums are special classes with a fixed set of named constants, each an instance of the enum type; they can have fields, constructors, methods and per-constant method bodies; `values()`, `valueOf(String)`, `ordinal()` (0-based) and `name()` are built in.
-- Static nested classes need no outer instance and see only outer static members; inner (non-static) classes see all outer members including private ones and need `outer.new Inner()`.
-- Local classes live inside a method and can use only effectively-final locals; anonymous classes (`new Interface() { }`) are one-time-use, typically the pre-lambda pattern.
-- `Object.equals()` defaults to reference equality (`==`); override it for logical equality, and then always override `hashCode()` so that equal objects have equal hashes (otherwise `HashMap`/`HashSet` break); use `Objects.hash`.
-- `toString()` defaults to `ClassName@hexHashCode`; always override it for a meaningful representation.
-- `clone()` makes a shallow copy and requires implementing `Cloneable`; `finalize()` is deprecated since Java 9 and unreliable, so use try-finally or `AutoCloseable` instead.
-- Java has NO operator overloading and NO multiple inheritance of classes (only of interfaces).
-- Java is always pass-by-value — for object references, the reference's value (the pointer) is copied, so reassigning a parameter inside a method never affects the caller's variable, but mutating the object it points to does.
-
-- **Q:** What is the main purpose of encapsulation in OOP?
-  - Key pointer: hide implementation and restrict access to internal state — not primarily about reuse/polymorphism.
-  - **Example:** Input: `Account a = new Account(); a.balance = -50;` (where `balance` is `private`, changed only through a validated `deposit()` method) → Output: `compile error: balance has private access`; only `deposit()` can change the balance, so invalid values are rejected.
-- **Q:** What does `protected` visibility mean in Java?
-  - Key pointer: accessible in the same package, plus from subclasses even in a different package.
-  - **Example:** Input: `class Base { protected int x; }` in package p1; `class Child extends Base` in package p2 uses `this.x`; a plain class in p2 does `new Base().x` → Output: `Child` compiles and reads `x`; the plain class fails to compile.
-- **Q:** What access modifier restricts visibility to only the same class? → `private`.
-  - **Example:** Input: `class A { private int x; }` and `class B { void f(A a) { a.x = 5; } }` → Output: `compile error: x has private access in A`.
-- **Q:** What is the primary purpose of inheritance in Java? → code reusability and "is-a" relationships.
-  - **Example:** Input: `class Animal { void eat() {} }` and `class Dog extends Animal {}`; `new Dog().eat()` → Output: `eat()` is reused from Animal without rewriting it, and `new Dog() instanceof Animal` is `true`.
-- **Q:** What is the correct Java syntax to inherit from a class? → `class SubClass extends SuperClass`.
-  - **Example:** Input: `class Dog extends Animal { }` → Output: `compiles`; `Dog` inherits all accessible members of `Animal`.
-- **Q:** Which keyword prevents a method from being overridden? → `final`. Which keyword prevents a class from being extended? → `final` (on the class).
-  - **Example:** Input: `final class Util {}` and `class Sub extends Util {}` → Output: `compile error: cannot inherit from final Util`; a `final` method in a parent likewise makes an overriding method in a subclass fail to compile.
-- **Q:** What modifiers are implicitly assumed for all interface variables? → `public static final`.
-  - **Example:** Input: `interface Shape { int SIDES = 4; }` then `Shape.SIDES = 5;` → Output: `compile error: cannot assign a value to final variable SIDES`.
-- **Q:** Can a Java interface have a static method? → yes, since Java 8 (must have a body, not inherited by implementers).
-  - **Example:** Input: `interface MathUtil { static int twice(int x) { return 2 * x; } }` and call `MathUtil.twice(4)` → Output: `8`; calling it as `twice(4)` inside an implementing class fails, because it must be qualified with `MathUtil`.
-- **Q:** Which type of polymorphism does method overloading achieve — compile-time or runtime? → compile-time; overriding achieves runtime polymorphism.
-  - **Example:** Input: `int add(int a, int b)` and `double add(double a, double b)`; call `add(1, 2)` → Output: the `int` version is picked at compile time and returns `3`.
-- **Q:** What is a shallow copy of an object? → only references to nested objects are duplicated, not the objects themselves.
-  - **Example:** Input: `Person p2 = p1.clone();` where both share one `Address addr` object, then `p1.addr.city = "Pune";` → Output: `p2.addr.city` is also `"Pune"`, since both point to the same `Address`.
-- **Q:** Why is a deep copy generally preferred for nested/complex data to avoid shared-state bugs?
-  - **Example:** Input: same as the shallow copy case, but `p2` gets its own new `Address` copy, then `p1.addr.city = "Pune";` → Output: `p2.addr.city` is still the original city, so the two objects no longer share state.
-- **Q:** When `Student s2 = s1;`, what does s2 reference, and what happens if you mutate via s2?
-  - Key pointer: reference aliasing — mutating via either variable affects the same underlying object.
-  - **Example:** Input: `Student s1 = new Student("Ann"); Student s2 = s1; s2.name = "Bob";` → Output: `s1.name` is `"Bob"`; `s1` and `s2` refer to the same object.
-- **Q:** If you swap only primitive *field values* between two distinct objects (not reassigning references), does this change which object each variable points to? → No, objects remain distinct; only their field values are exchanged.
-  - **Example:** Input: `a = Student(name=Ann, age=20)`, `b = Student(name=Bob, age=22)`; swap their `age` values → Output: `a.age` is `22`, `b.age` is `20`; `a == b` is still `false`.
-- **Q:** Does a Java `swap(Student s1, Student s2)` method that reassigns local references inside it affect the caller's variables? → No — Java is pass-by-value for references; only local copies are swapped.
-  - **Example:** Input: `Student s1 = new Student("Ann"); Student s2 = new Student("Bob"); swap(s1, s2);` → Output: `s1` still refers to Ann and `s2` still refers to Bob.
-- **Q:** Design a `Point`/`Rectangle` pair: Rectangle has topLeft, height, width; implement getArea(), getPerimeter(), getBottomRight().
-  - **Example:** Input: `Rectangle r = new Rectangle(topLeft=(0,10), height=4, width=5);` → Output: `getArea()` = `20`, `getPerimeter()` = `18`, `getBottomRight()` = `(5,6)`.
-- **Q:** Design a `Point` (protected x,y, display() method) and a `ThreedPoint extends Point` (adds private z, overrides display()) — what concepts does this combine?
-  - Key pointer: inheritance + method overriding + access-modifier visibility rules (protected accessible from subclass, private not).
-  - **Example:** Input: `ThreedPoint p = new ThreedPoint(1, 2, 3); p.display();` → Output: the overridden `display()` runs and prints all three coordinates (for example `1 2 3`); `z` is private, so only `ThreedPoint` code can read it directly.
-- **Q:** Which of these is unsupported in Java: overriding, overloading, operator overloading, method hiding? → operator overloading (unlike C++).
-  - **Example:** Input: `Money total = a + b;` where `a` and `b` are `Money` objects → Output: `compile error: bad operand types for binary operator '+'`; you must write `a.add(b)` instead.
-- **Q:** Can static methods be overloaded? Can they be overridden? → overloaded yes; "overridden" is really method hiding, not true runtime polymorphism.
-  - **Example:** Input: `class P { static void f(int x) {} static void f(String s) {} }` and `class C extends P { static void f(int x) {} }`; `P p = new C(); p.f(1);` → Output: both `f` overloads compile in `P`; `p.f(1)` calls `P`'s static `f`, not `C`'s (hiding, not overriding).
-- **Q:** When is an overloaded call resolved vs. an overridden call? → overload resolution is compile-time (static binding); override resolution is runtime (dynamic binding).
-  - **Example:** Input: `void m(Object o) {}` and `void m(String s) {}`; `Object o = "hi"; m(o);` → Output: `m(Object)` is called, chosen from the declared type `Object` at compile time.
-- **Q:** Given parent `P` and child `C extends P` that shadows a field `d`, overrides instance method `fun()`, and redeclares static `sfun()` — if `P obj = new C();`, what's resolved by declared type vs runtime type?
-  - Key pointer: fields and static methods resolve by *declared* type; instance methods resolve by *runtime* type — the classic "fields/static don't dynamically dispatch" gotcha.
-  - **Example:** Input: `P obj = new C(); obj.d; obj.fun(); obj.sfun();` where `P.d = "parent"`, `C.d = "child"`, `C.fun()` prints `C.fun`, and `P.sfun()` prints `P.sfun` → Output: `obj.d` gives `"parent"` (field, declared type); `obj.fun()` prints `C.fun` (instance method, runtime type); `obj.sfun()` prints `P.sfun` (static, declared type).
-- **Q:** True/false: an abstract class must have at least one abstract method; a class with an abstract method must be declared abstract.
-  - Key pointer: first is false (abstract classes can have zero abstract methods), second is true.
-  - **Example:** Input: `abstract class Shape { void hi() {} }` (no abstract methods) → Output: `compiles`; and `class Circle { abstract double area(); }` → Output: `compile error: Circle must be declared abstract`.
-- **Q:** True/false: interface data members are implicitly final; implicitly static; interfaces can't have instance data members; interfaces can't have constructors.
-  - Key pointer: all four statements are true.
-  - **Example:** Input: `interface I { int X = 1; }` then `I.X = 2;` → Output: `compile error: X is final`; and `interface I { int y; }` → Output: `compile error: = expected`, since interface fields must be initialized and are static.
-- **Q:** What is the role of `finalize()` in Java? → invoked by GC before reclaiming an object for cleanup (unreliable/deprecated in modern Java).
-  - **Example:** Input: `class Res { protected void finalize() { System.out.println("cleanup"); } }`; `new Res();` is left unreachable → Output: `cleanup` may print at some later GC run, or never; timing is not guaranteed.
-- **Q:** Given `B obj = new A();` (B extends A), does this compile? → No — can't assign a superclass instance to a subclass reference without an explicit (unsafe) cast.
-  - **Example:** Input: `class A {} class B extends A {}` then `B obj = new A();` → Output: `compile error: incompatible types: A cannot be converted to B`.
-- **Q:** Which of `fun(String,String)`, `fun(int,int,int)`, `void fun(int,int)`, `fun(int... arr)` CANNOT overload `static int fun(int,int)`? → `void fun(int,int)` — changing only return type isn't a valid overload.
-  - **Example:** Input: `static int fun(int a, int b) {...}` plus `void fun(int a, int b) {...}` in the same class → Output: `compile error: method fun(int,int) is already defined`; the other three signatures compile fine.
-- **Q:** Which component of the JVM handles automatic memory cleanup? → Garbage Collector.
-  - **Example:** Input: `Object o = new Object(); o = null;` → Output: the object becomes unreachable and is reclaimed later by the Garbage Collector; the exact timing is not controlled by the program.
-- **Q:** What type of polymorphism does overriding `makeSound()` from `Animal` in `Dog extends Animal` demonstrate? → runtime (dynamic) polymorphism.
-  - **Example:** Input: `Animal a = new Dog(); a.makeSound();` where `Dog` overrides `makeSound()` to print `Woof` → Output: `Woof`, chosen at runtime from the actual object type.
-- **Q:** Difference between abstraction and encapsulation? → abstraction hides implementation/exposes essentials; encapsulation bundles data+methods with access control.
-  - **Example:** Input: `interface Payment { void pay(int amt); }` implemented by `CardPayment` with a `private String token` → Output: callers use `Payment p; p.pay(100)` without seeing card-processing details (abstraction), while `token` stays private inside `CardPayment` (encapsulation).
-- **Q:** Given `fun(Person p1dash, Person p2dash)` swapping parameter references, called as `fun(p1,p2)` — are the caller's p1/p2 affected? → No, pass-by-value for references.
-  - **Example:** Input: `fun(p1, p2)` where `fun` does `Person t = p1dash; p1dash = p2dash; p2dash = t;` → Output: the caller's `p1` still refers to the original first person and `p2` to the second.
 
 ---
-- **Q:** Construct a class `Circle` with a `float radius` set through a constructor and methods `perimeter()` (returns 2 * 3.14 * radius) and `area()` (returns 3.14 * radius * radius). Input: first an integer T (number of test cases), then one radius per line. For each case print the perimeter, then the area, each on its own line.
-  - Key pointer: store only the radius; compute both values from it with pi = 3.14 as specified.
-  - **Example:** Input: T = 2, radii 1 and 2 → Output: 6.28, 3.14, 12.56, 12.56
-- **Q:** Construct a class `ComplexNumber` with float fields `real` and `imaginary` (set by a constructor) and methods `add(ComplexNumber)`, `subtract(ComplexNumber)`, `multiply(ComplexNumber)` and `divide(ComplexNumber)`, each returning a new `ComplexNumber` holding the result.
-  - Key pointer: (a+bi)(c+di) = (ac−bd) + (ad+bc)i; division multiplies numerator and denominator by the conjugate of the divisor and divides by c² + d².
-  - **Example:** Input: a = ComplexNumber(10, 5), b = ComplexNumber(2, 3); `a.add(b)` → Output: real = 12, imaginary = 8
-- **Q:** Construct a class `Fraction` with `numerator` and `denominator` fields (denominator is never 0) and methods `add(Fraction)`, `subtract(Fraction)` and `multiply(Fraction)`, each returning a new Fraction in simplest form p/q with gcd(p, q) = 1.
-  - Key pointer: combine with the usual rules (a/b + c/d = (ad+bc)/bd, a/b − c/d = (ad−bc)/bd, a/b × c/d = ac/bd), then divide numerator and denominator by their gcd.
-  - **Example:** Input: x = 2/3, y = 4/5 → Output: `x.add(y)` = 22/15, `x.subtract(y)` = -2/15, `x.multiply(y)` = 8/15
-- **Q:** Construct a class `Matrix` that stores a 2D integer array with its number of rows and columns. Implement `input(Scanner sc)` (reads rows × columns integers row by row, using the passed Scanner), `add(Matrix)` and `subtract(Matrix)` (element-wise, same dimensions), `transpose()` (returns a new matrix with rows and columns swapped) and `print()` (each row on its own line, values space-separated).
-  - Key pointer: transpose builds a cols × rows matrix with `t[j][i] = a[i][j]`; add and subtract loop over every cell.
-  - **Example:** Input: a = [[1, 2], [3, 4]], b = [[5, 6], [7, 8]] → Output: `a.add(b)` prints `6 8` then `10 12`; `a.transpose()` prints `1 3` then `2 4`
-- **Q:** In which programming paradigm is the concept of "objects" central to the design and implementation of software? Options: Functional programming, Object-oriented programming, Logic programming.
-  - Key pointer: Object-oriented programming organizes software around objects that bundle state and behaviour; functional programming centres on functions and logic programming on facts and rules.
-  - **Example:** Input: choices {Functional programming, Object-oriented programming, Logic programming} → Output: Object-oriented programming.
-- **Q:** Consider an `AlarmClock` class with fields `int hour`, `int minute`, `boolean alarmSet`. The constructor `AlarmClock(int hour, int minute)` sets hour and minute and `alarmSet = false`; `setAlarm(int hour, int minute)` sets hour, minute and `alarmSet = true`; `disableAlarm()` sets `alarmSet = false`; `String ring()` returns "Wake up! It's time!" if `alarmSet` is true, otherwise "No alarm set.". Which statement is correct? (a) The class has a default constructor that initializes the time to midnight with the alarm not set. (b) `ring()` returns "Wake up! It's time!" only if the current time matches the alarm time. (c) `disableAlarm()` sets the alarm time to midnight and disables the alarm. (d) `setAlarm()` can be used to set a new alarm time.
-  - Key pointer: Only (d) is correct; the class has no no-argument constructor, `ring()` checks the `alarmSet` flag rather than the clock time, and `disableAlarm()` only clears the flag without touching the time.
-  - **Example:** Input: `AlarmClock a = new AlarmClock(7, 30); a.setAlarm(6, 0); a.ring();` → Output: "Wake up! It's time!" (setAlarm re-arms the alarm with the new time); `new AlarmClock();` → Output: compile error (no no-argument constructor).
-- **Q:** Consider the statements: (1) Static methods can use non-static data members. (2) Non-static methods can use static data members. Which of the following is correct? Options: Both 1 and 2 are true; Only 1 is true; Only 2 is true; Both are false.
-  - Key pointer: Only 2 is true; an instance method can read static members because they belong to the class, but a static method has no `this` and cannot access instance fields.
-  - **Example:** Input: `class A { int a; static int s; static void f() { System.out.println(a); } void g() { System.out.println(s); } }` → Output: `f()` is a compile error ("non-static variable a cannot be referenced from a static context") while `g()` compiles.
 
-## 23. Collections Framework & Generics
+## 22. Solution Templates
 
-**Reference:**
-- Hierarchy: `Collection` → `List` (`ArrayList`, `LinkedList`, `Vector`/`Stack`), `Set` (`HashSet`, `LinkedHashSet`, `TreeSet`), `Queue`/`Deque` (`PriorityQueue`, `ArrayDeque`; `LinkedList` is both a List and a Deque). `Map` is a SEPARATE hierarchy (`HashMap`, `LinkedHashMap`, `TreeMap`, `Hashtable`, `ConcurrentHashMap`), not a `Collection`.
-- Thread-safe by default: `Vector`, `Stack`, `Hashtable`, `StringBuffer`. NOT thread-safe: `ArrayList`, `LinkedList`, `HashMap`, `StringBuilder`.
-- String is immutable: its internal char array never changes; every "modification" (e.g. `s.concat(...)`) creates a NEW String object. Reasons: security (DB URLs, file paths, class loading), safe sharing in the String Pool, thread safety without synchronization, and a cached `hashCode`.
-- String Pool: `"Java"` literals share one pool object; `new String("Java")` creates a heap object outside the pool. `==` compares references, `equals()` compares content, and `intern()` returns the pool reference.
-- Building strings in loops: `+` creates intermediate objects, so use `StringBuilder` (`sb.append(...).append(...)`, then `toString()`). Reverse with `new StringBuilder(s).reverse().toString()`.
-- `StringBuilder` vs `StringBuffer`: both mutable and both use the heap; `StringBuilder` is faster (no sync), `StringBuffer` is synchronized and suits multi-threaded building. Plain `String` is best for fixed text and keys; for passwords prefer `char[]`, which can be cleared.
-- Common `String` methods: `substring(start,end)` is `[start,end)`; `strip()` is Unicode-aware (Java 11) vs `trim()`; `isBlank()` (Java 11) is true for empty or whitespace-only; `split(regex)`; `formatted()` (`"Hi %s".formatted("John")`).
-- Generics give compile-time type safety, and type parameters are erased at runtime (replaced by `Object` or the bound) — `Box<String>` and `Box<Integer>` are both just `Box` at runtime, so you cannot write `new T()`, `instanceof Box<String>`, or `T.class`.
-- Bounded generic method example: `<T extends Comparable<T>> T max(T a, T b)`.
-- Wildcards: `? extends T` is upper-bounded and read-only (producer), `? super T` is lower-bounded and write-only (consumer), and `?` is unbounded (read as `Object`). PECS: Producer Extends, Consumer Super.
-- `Comparable<T>`: `compareTo(T o)`, implemented by the class itself, gives ONE natural ordering; used by `Collections.sort`, `TreeSet`, `TreeMap`.
-- `Comparator<T>`: `compare(T o1, T o2)`, implemented as a separate class or lambda, supports MANY orderings; used by `Collections.sort`, `List.sort`, `Stream.sorted`. Chain with `Comparator.comparing(Employee::getSalary).reversed()` and `.thenComparing(...)` for multi-field sorts.
-- Core contracts: `List` is ordered, allows duplicates, index-based; `Set` has no duplicates and no index; `Queue` is FIFO; `Deque` is double-ended (stack and queue).
-- `ArrayList` is a dynamic `Object[]` array: `get(i)` O(1), add at end O(1) amortized, add/remove in middle O(n). `LinkedList` is a doubly-linked list: `get(i)` O(n), add/remove at head/tail O(1), more memory per node.
-- `HashMap` uses an array of buckets: index = `hash & (capacity - 1)` where `hash = h ^ (h >>> 16)`; resizes when `size > capacity × loadFactor` (default 0.75); a bucket with >8 entries (table size ≥64) treeifies into a red-black tree for O(log n) lookup.
-- `HashMap` vs `Hashtable` vs `ConcurrentHashMap`: `HashMap` allows one null key and null values and is not thread-safe; `Hashtable` is legacy, fully synchronized, disallows nulls; `ConcurrentHashMap` locks per bucket (Java 8+), disallows nulls, preferred for concurrency.
-- Set implementations: `HashSet` O(1) avg, no order (backed by `HashMap`); `LinkedHashSet` O(1) avg, insertion order; `TreeSet` O(log n), sorted order.
-- `TreeSet`/`TreeMap` require elements to be `Comparable` (or a `Comparator` supplied) — backed by a Red-Black Tree, O(log n) ops, keeps sorted order; useful methods: `ceiling()`, `floor()`, `higher()`, `lower()`. Null is not allowed (`compareTo` throws NPE).
-- For custom objects in a `HashSet`/`HashMap` key or `PriorityQueue`: override `equals()`+`hashCode()` consistently (HashSet/Map), or implement `Comparable`/supply a `Comparator` (PriorityQueue/TreeSet) — equal objects must produce the same hash.
-- `PriorityQueue` is a min-heap by default: add/poll O(log n), `peek()` O(1) for the min. `ArrayDeque` is O(1) amortized at both ends and faster than `LinkedList` for stack/queue use.
-- Fail-fast iterators (`ArrayList`, `HashMap`, `HashSet`) throw `ConcurrentModificationException` when the collection changes during iteration (via the `modCount` counter). `CopyOnWriteArrayList` iterates over a snapshot and `ConcurrentHashMap` iterators are weakly consistent; neither throws. Safe removal: `iterator.remove()` or `list.removeIf(...)`.
-- Exception hierarchy: `Throwable` → `Error` (JVM-level, e.g. `OutOfMemoryError`, `StackOverflowError`; don't catch) and `Exception` → `RuntimeException` (unchecked: NPE, ArrayIndexOutOfBounds, ClassCast, IllegalArgument, Arithmetic) or checked (`IOException`, `SQLException`; compiler requires handling).
-- `throw` throws an exception instance inside a method body; `throws` declares checked exceptions a method may throw in its signature. try-with-resources (Java 7+) auto-closes any `AutoCloseable`; multi-catch uses `catch (IOException | SQLException e)`.
-- Exception chaining: `throw new ServiceException("msg", e)` preserves the original cause via `getCause()`. Custom exceptions extend `Exception` (checked) or `RuntimeException` (unchecked).
-- `finally` always runs, even after a `return`, except on `System.exit()`, a killed thread, or a JVM crash — a `return` inside `finally` overrides the try block's return value.
-- Lambda syntax: `(params) -> expression` or `(params) -> { statements; }` — replaces an anonymous class when the interface has exactly ONE abstract method (a "functional interface").
-- Core functional interface signatures: `Predicate<T>` `boolean test(T t)`, `Function<T,R>` `R apply(T t)`, `Consumer<T>` `void accept(T t)`, `Supplier<T>` `T get()`, `BiFunction<T,U,R>` `R apply(T t, U u)`, `Runnable` `void run()`, `Callable<V>` `V call() throws Exception` (returns a value and may throw, unlike `Runnable`).
-- Method references, 4 types: static `Class::staticMethod` (`Math::abs`), bound instance `instance::method` (`System.out::println`), unbound instance `Class::instanceMethod` (`String::toLowerCase`), constructor `Class::new`.
-- Streams are lazy pipelines: source → intermediate ops → terminal op; intermediate ops run only when a terminal op is invoked. Intermediate: `filter`, `map`, `flatMap`, `distinct`, `sorted`, `limit`, `skip`. Terminal: `collect`, `forEach`, `reduce`, `count`, `findFirst`/`findAny` (return `Optional`), `anyMatch`/`allMatch`/`noneMatch` (short-circuit).
-- Common collectors: `groupingBy` (with `counting()`/`averagingDouble()` downstream), `partitioningBy` (true/false map), `joining(", ")`, `toMap(keyFn, valueFn)`. `parallelStream()` runs on the ForkJoinPool common pool — good for large CPU-bound work, unsafe with shared mutable state.
-- `Optional<T>`: `Optional.of(v)` throws NPE on null, `ofNullable(v)` accepts null, `Optional.empty()` is empty. Consume with `isPresent()`/`ifPresent()`; fallback with `orElse(v)` (eager) vs `orElseGet(supplier)` (lazy); transform with `map`/`filter`/`flatMap`.
-- **`var` (Java 10, local variable type inference):** compiler infers the static type from the initializer, so `var list = new ArrayList<String>();` is `ArrayList<String>` and `var` is still fully static typing (`var x = 10; x = "hi";` does not compile). Works for locals, enhanced-for variables (`for (var e : map.entrySet())`), and try-with-resources variables; lambda parameters may use `var` from Java 11.
-- **`var` restrictions:** requires an initializer (`var x;` is an error); cannot infer from a bare `null` (`var x = null;` is an error); no array initializer (`var a = {1, 2};` is an error); only for local variables, never fields, method parameters, or method return types; `var` is a reserved type name, not a keyword, so it can still be used as a variable or class name.
-- **Text blocks (`"""`, Java 15 standard):** multi-line string literal; the opening `"""` must be followed by a line terminator, and the closing `"""` on its own line adds a trailing `\n`. Replaces messy escaping: `"{\n  \"name\": \"Java\"\n}"` becomes `"""` + raw JSON/HTML lines + `"""`.
-- **Text block indentation rules:** the compiler strips incidental leading whitespace common to all lines (the closing `"""` position counts as a line for this), and strips trailing spaces on each line. Use `\s` for an intentional trailing space and `\` at end-of-line to join lines without a newline.
-- **Records (Java 16 standard):** `record Point(int x, int y) {}` is a shallow-immutable data carrier; the compiler generates a canonical constructor, `private final` fields, accessors named `x()` / `y()` (not `getX()`), and `equals`, `hashCode`, `toString` (e.g. `Point[x=3, y=4]`). Records implicitly extend `java.lang.Record`, so they cannot extend a class, but they can implement interfaces and be `final` (implicitly); they may have static members and extra non-field methods but no extra instance fields.
-- **Compact constructor (record validation):** `record Range(int min, int max) { Range { if (min > max) throw new IllegalArgumentException("min > max"); } }` has no parameter list; the body runs before the implicit field assignments, so you validate or normalize the parameters (reassigning `min = ...` is allowed) and must not write `this.min = ...`, which is a compile error.
-- **Custom members on records:** you can override any generated method (`toString`, `equals`, accessors) and add static factories or instance methods; explicit canonical constructor (full parameter list) is the alternative to the compact form when you need full control.
-- **Sealed classes (Java 17 standard):** `sealed class Shape permits Circle, Rectangle, Triangle {}` closes the hierarchy so only listed types may extend or implement `Shape`; `permits` may be omitted when the permitted subclasses are in the same compilation unit (file).
-- **Permitted subclass modifiers:** every permitted subclass must be `final` (no further extension), `sealed` (itself restricted by its own `permits`), or `non-sealed` (open again for extension); `records` are implicitly final and may also be permitted subclasses.
-- **Sealed + switch (Java 21):** because the hierarchy is closed, a pattern `switch` over `Shape` covering `Circle`, `Rectangle`, `Triangle` is exhaustive without `default`; adding a new permitted subtype turns every such switch into a compile error, which is the point of sealing.
-- **Pattern matching for switch (Java 21 standard):** `case Type name ->` binds the matched value; `case Integer i when i > 0 -> ...` is a guarded pattern (the `when` clause must be true for the case to match); `case null ->` handles `null` explicitly (without it, switching on `null` throws `NullPointerException`); `case null, default ->` combines both.
-- **Switch ordering and dominance:** cases are checked top to bottom and a case dominated by an earlier unguarded pattern is a compile error, so guarded `case Integer i when i > 0` must come before the general `case Integer i`; a `default` is required for a switch on non-sealed types such as `Object` (or other open types) unless every case is covered.
-- **Record deconstruction patterns (Java 21):** `case Point(int x, int y) -> x + y;` destructures a record directly in a `switch` or `instanceof`; these nest, so `case Line(Point(var a, var b), Point p)` works and can be guarded with `when`.
+Patterns that solve many of the problems above. Learn the shape, then adapt it. The code assumes `java.util.*`, `java.util.function.*` and `java.util.stream.*`.
 
-- **Q:** Which collections do NOT implement `List`: `Vector`, `Stack`, `ArrayList`, `PriorityQueue`? → `PriorityQueue` (implements `Queue`, not `List`).
-  - **Example:** Input: `PriorityQueue<Integer> pq = new PriorityQueue<>(); List<Integer> l = pq;` → Output: `compile error: incompatible types: PriorityQueue cannot be converted to List`.
-- **Q:** To use custom objects in a `PriorityQueue`, what interface must the class implement? → `Comparable` (or supply a `Comparator`).
-  - **Example:** Input: `class Task implements Comparable<Task>` (with `compareTo` by priority) added to a `PriorityQueue<Task>` → Output: tasks are polled in priority order; without `Comparable` or a `Comparator`, the first `add` throws `ClassCastException`.
-- **Q:** Of `ArrayList`, `HashMap`, `Hashtable`, `LinkedList` — which is thread-safe by default? → `Hashtable`.
-  - **Example:** Input: two threads calling `put()` on a `Hashtable` vs. a `HashMap` without extra locking → Output: `Hashtable` is safe (its methods are synchronized); `HashMap` may corrupt or lose entries.
-- **Q:** What is the "load factor" in a `HashSet`/`HashMap`? → average elements per bucket; resize triggers when actual load exceeds loadFactor × capacity.
-  - **Example:** Input: `new HashMap<>(16, 0.75f)` then insert 13 entries → Output: the table resizes from 16 to 32 buckets on the 13th insert, because 16 × 0.75 = 12.
-- **Q:** Given a `TreeSet<Integer>`, implement `getJustLarger`/`getJustSmaller`.
-  - Key pointer: `ceiling()`/`higher()` for larger, `floor()`/`lower()` for smaller.
-  - **Example:** Input: `TreeSet<Integer> ts = {10, 20, 30}`; `getJustLarger(20)` and `getJustSmaller(20)` → Output: strictly greater/less (`higher(20)`/`lower(20)`) gives `30` and `10`; "equal to or just larger/smaller" (`ceiling(20)`/`floor(20)`) gives `20` and `20`. Read the spec carefully — the two pairs differ whenever the queried value is present in the set.
-- **Q:** Compare `Vector`, `ArrayList`, `LinkedList`: thread-safety and memory layout.
-  - Key pointer: Vector is synchronized (thread-safe), ArrayList is not; both are contiguous-memory, LinkedList is node-based.
-  - **Example:** Input: two threads calling `add()` concurrently on a `Vector` vs. an `ArrayList` → Output: `Vector` keeps every element (its methods are synchronized); `ArrayList` can lose elements or throw.
-- **Q:** What backs a `HashSet` vs a `TreeSet`? → HashSet: hash table (internally a HashMap); TreeSet: Red-Black Tree.
-  - **Example:** Input: `Set<String> hs = new HashSet<>(); hs.add("b"); hs.add("a");` vs `Set<String> ts = new TreeSet<>(); ts.add("b"); ts.add("a");` → Output: `hs` has no guaranteed order (hash-based), while `ts` iterates as `[a, b]` (sorted).
-- **Q:** Which of `HashSet`, `ArrayDeque`, `TreeSet`, `Stack` requires elements to implement `Comparable`? → `TreeSet`.
-  - **Example:** Input: `TreeSet<Person> ts = new TreeSet<>(); ts.add(new Person("A"));` where `Person` does not implement `Comparable` → Output: `ClassCastException` at runtime; the same `Person` works fine in a `HashSet`.
-- **Q:** When overriding `equals()`/`hashCode()` for a class to work correctly in a `HashSet`, what must each check/ensure?
-  - Key pointer: `equals()` checks reference/null/class/fields; `hashCode()` must be consistent with `equals()` — violating the contract breaks HashSet/HashMap lookups.
-  - **Example:** Input: `class P { String n; }` (no overrides); `set.add(new P("a")); set.contains(new P("a"))` → Output: `false`; after overriding `equals()` and `hashCode()` on `n`, the same check returns `true`.
-- **Q:** Implement `Iterable<Integer>`/`Iterator<Integer>` on a linked-list `Node` class to support the enhanced for-loop.
-  - **Example:** Input: a list `1 -> 2 -> 3` built from `Node` objects, looped with `for (int v : head)` → Output: prints `1`, `2`, `3` on separate lines.
-- **Q:** What is the root interface of the Java Collection Framework? → `Collection` (note: `Map` is a separate hierarchy).
-  - **Example:** Input: `Map<String,Integer> m = new HashMap<>(); Collection<Integer> c = m;` → Output: `compile error: HashMap cannot be converted to Collection`; `Map` is not a `Collection`.
-- **Q:** Given `Comparator<String> cmp = (s1,s2) -> s2.compareTo(s1); Collections.sort(list, cmp);` — what order results? → descending (reverses natural order).
-  - **Example:** Input: `list = [b, a, c]` sorted with `cmp` → Output: `[c, b, a]`.
-- **Q:** What does `Collections.synchronizedMap()` do when wrapping a `HashMap`? → returns a thread-safe wrapper synchronizing access (not immutability or speed).
-  - **Example:** Input: `Map<String,Integer> sm = Collections.synchronizedMap(new HashMap<>()); sm.put("a", 1);` → Output: `sm.get("a")` returns `1`; the map stays writable, just with synchronized access.
-- **Q:** Given `Runnable r = () -> System.out.println(x);` capturing local `int x`, what gets printed when the thread runs? → the captured (effectively-final) value of x.
-  - **Example:** Input: `int x = 5; Runnable r = () -> System.out.println(x); new Thread(r).start();` → Output: `5`.
-- **Q:** What is the significance of `?` in Java generics? → an unknown type for flexible parameters (e.g. `List<?>`), not nullability.
-  - **Example:** Input: `List<?> list = List.of("a", 1); Object first = list.get(0);` → Output: compiles; `list.get(0)` is read as an `Object`, but `list.add("x")` fails to compile.
-- **Q:** What does `collect()` do in Java Streams? → terminal operation reducing a stream into a result/collection.
-  - **Example:** Input: `Stream.of("a", "bb").map(String::length).collect(Collectors.toList())` → Output: `[1, 2]`.
-- **Q:** What is a parallel stream? → elements processed concurrently via multiple threads (ForkJoinPool), not an order-reversing/dedup operation.
-  - **Example:** Input: `List.of(1, 2, 3, 4).parallelStream().map(x -> x * 2).collect(Collectors.toList())` → Output: `[2, 4, 6, 8]`, same as the sequential result because `collect` keeps encounter order.
-- **Q:** What does `var` infer for `var x = 10; x = "hi";`, and does it compile?
-  - Key pointer: `var` is compile-time type inference, not dynamic typing; `x` is `int` for its whole life.
-  - **Example:** Input: `var x = 10; x = "hi";` → Output: compile error (incompatible types: String cannot be converted to int).
-- **Q:** Which of these declarations with `var` compile: `var a;`, `var b = null;`, `var c = new ArrayList<String>();`?
-  - Key pointer: `var` needs an initializer whose type can be inferred; `null` has no type; the `ArrayList` initializer gives `ArrayList<String>`.
-  - **Example:** Input: `var a; var b = null; var c = new ArrayList<String>();` → Output: compile errors for `a` (cannot infer type, no initializer) and `b` (cannot infer type, initializer is null); `c` is fine and has type `ArrayList<String>`.
-- **Q:** What string does this text block produce?
-  - Key pointer: the closing `"""` is on its own line, so there is a trailing newline; trailing spaces on each line are stripped; common leading indentation is removed.
-  - **Example:** Input: `String s = """\n        line1  \n        line2\n        """;` → Output: `"line1\nline2\n"` (trailing spaces removed, final newline present).
-- **Q:** What does `String s = """\n    a\n    b""";` evaluate to, and why is there no trailing newline?
-  - Key pointer: the closing delimiter sits at the end of the last content line, so no line terminator is added after `b`.
-  - **Example:** Input: `String s = """\n    a\n    b""";` → Output: `"a\nb"` (no trailing `\n`).
-- **Q:** What does this code print: `record P(int x, int y) {}` then `System.out.println(new P(3,4).equals(new P(3,4)) + " " + new P(3,4));`?
-  - Key pointer: records get value-based `equals` and a generated `toString` in the form `Name[field=value, ...]`.
-  - **Example:** Input: `new P(3,4).equals(new P(3,4))` and `new P(3,4)` printed → Output: `true P[x=3, y=4]`.
-- **Q:** What happens when `new Range(5, 1)` runs for `record Range(int min, int max) { Range { if (min > max) throw new IllegalArgumentException("min > max"); } }`?
-  - Key pointer: the compact constructor runs before the implicit field assignment, so the validation throws before the object exists.
-  - **Example:** Input: `new Range(5, 1)` → Output: `IllegalArgumentException` with message `min > max`; no `Range` object is created.
-- **Q:** Does `record P(int x, int y) { P { this.x = 0; } }` compile?
-  - Key pointer: in a compact constructor you assign to the parameters (`x = 0;`), never to the fields via `this.`; fields are assigned automatically at the end.
-  - **Example:** Input: `record P(int x, int y) { P { this.x = 0; } }` → Output: compile error (cannot assign a value to final variable x); with `P { x = 0; }` it compiles.
-- **Q:** Does this compile: `sealed interface Shape permits Circle, Square {}`, `record Circle(double r) implements Shape {}`, `final class Square implements Shape {}`, `class Tri implements Shape {}` (all in one file)?
-  - Key pointer: a `permits` clause is a closed list; any type not listed cannot implement the sealed interface.
-  - **Example:** Input: the four declarations above → Output: compile error on `Tri` (class is not allowed to extend sealed class/implement sealed interface Shape; it is not in the permits list).
-- **Q:** Does `sealed class A permits B {}` with `class B extends A {}` compile?
-  - Key pointer: each permitted subclass must be declared `final`, `sealed`, or `non-sealed`; a plain `class` is rejected.
-  - **Example:** Input: `sealed class A permits B {} class B extends A {}` → Output: compile error (permitted direct subclass B must be final, sealed, or non-sealed); with `final class B extends A {}` it compiles.
-- **Q:** Does this method compile without a `default`: `static double area(Shape s) { return switch (s) { case Circle c -> Math.PI * c.r * c.r; case Square q -> q.side * q.side; }; }` with `Shape` sealed over exactly `Circle` and `Square`?
-  - Key pointer: exhaustiveness is checked from the closed sealed hierarchy, so a `default` is unnecessary.
-  - **Example:** Input: the method above with `Shape` permitting only `Circle` and `Square` → Output: compiles; if `Triangle` is later added to `permits` without a new case, it becomes a compile error at the switch.
-- **Q:** Does this switch compile: `static String f(Object o) { return switch (o) { case Integer i when i > 0 -> "pos"; case Integer i -> "non-pos"; case String s -> "str"; }; }`?
-  - Key pointer: `Object` is not sealed, so a switch expression over it must be exhaustive by a `default` (or an unguarded total pattern).
-  - **Example:** Input: the method above → Output: compile error (the switch expression does not cover all possible input values); adding `default -> "other";` makes it compile.
-- **Q:** What do `f(-3)` and `f(null)` return for `static String f(Object o) { return switch (o) { case Integer i when i > 0 -> "pos"; case Integer i -> "nonpos"; case null -> "null"; default -> "other"; }; }`?
-  - Key pointer: guards are tested in order, `case null` is the only way to handle `null` in a pattern switch, and `-3` falls through to the unguarded `Integer` case.
-  - **Example:** Input: `f(-3)` and `f(null)` → Output: `"nonpos"` and `"null"`.
-- **Q:** Does this switch compile: `switch (o) { case Integer i -> "int"; case Integer i when i > 0 -> "pos"; default -> "other"; }`?
-  - Key pointer: an unguarded pattern dominates a later guarded pattern of the same type, which is a compile-time error; the guarded case must come first.
-  - **Example:** Input: the switch above → Output: compile error (this case label is dominated by a preceding case label); reordering the two cases makes it compile.
+### Two pointers
 
----
-- **Q:** What is printed by this code? `int sum = 0; List<Integer> numbers = Arrays.asList(1, 2, 3, 4, 5); numbers.forEach(n -> sum += n); System.out.println(sum);` Options: 15; 5; 0; Compile Error.
-  - Key pointer: A lambda may only read local variables that are final or effectively final; `sum += n` assigns to `sum`, so the code does not compile.
-  - **Example:** Input: the code above → Output: compile error ("local variables referenced from a lambda expression must be final or effectively final"); a fix is `numbers.stream().mapToInt(Integer::intValue).sum()`.
-- **Q:** (Coding) A class `Car` has `int speed`, `int power`, a constructor `Car(int speed, int power)`, and `toString()` returning `[S=<speed>, P=<power>]`. Make `Car` implement `Comparable` so that a car with lower speed is considered smaller, so that a `PriorityQueue<Car>` polls the slowest car first.
-  - Key pointer: Declare `Car implements Comparable<Car>` and implement `compareTo(Car o)` as `Integer.compare(this.speed, o.speed)`; the min-heap then orders cars by speed.
-  - **Example:** Input: `PriorityQueue<Car> pq = new PriorityQueue<>(); pq.add(new Car(120, 300)); pq.add(new Car(80, 200)); pq.poll();` → Output: `[S=80, P=200]`.
+**Use for:** sorted input, pairs or in-place filtering.
 
-## 24. Multithreading & Concurrency
+```java
+// Sorted array: find two values that add up to target. O(n)
+static int[] pairWithSum(int[] a, int target) {
+    int lo = 0, hi = a.length - 1;
+    while (lo < hi) {
+        int sum = a[lo] + a[hi];
+        if (sum == target) return new int[] {lo, hi};
+        if (sum < target) lo++; else hi--;
+    }
+    return null;
+}
+```
 
-**Reference:**
-- Create a thread: implement `Runnable` (preferred) or extend `Thread`, then call `.start()` (never call `.run()` directly — `start()` spawns a new thread running `run()`, while `run()` executes synchronously on the current thread).
-- Thread creation options: extend `Thread` and override `run()`; pass a `Runnable` to `new Thread(task)`; or use `Callable` (its `call()` returns a value and may throw checked exceptions, unlike `Runnable.run()`) wrapped in `FutureTask`.
-- `ExecutorService`: `submit()` returns a `Future`; `future.get()` blocks until the result is ready and throws checked exceptions; `future.get(5, TimeUnit.SECONDS)` adds a timeout. `Runnable.run()` returns nothing and can't throw checked exceptions, `Callable.call()` can do both.
-- Thread lifecycle: `NEW` (after `new Thread()`) → `RUNNABLE` (after `start()`) → `BLOCKED` (trying to enter a `synchronized` block/method held by another thread; returns to RUNNABLE once acquired) → `WAITING` (indefinitely, after `wait()`/`join()` with no timeout; leaves on notify or join completion) or `TIMED_WAITING` (after `sleep(ms)`/`wait(ms)`/`join(ms)`) → `TERMINATED` (after `run()` returns/throws; cannot restart).
-- Synchronization uses monitor locks so only one thread at a time executes a critical section. `synchronized` on an instance method locks on `this`; on a static method locks on the `Class` object (so static and instance synchronized methods don't block each other); on a block, locks on the specified monitor object. Prefer synchronizing the smallest necessary block.
-- `count++` is NOT atomic: it's a read-modify-write of three operations, so unsynchronized threads can read the same value and cause a lost update.
-- `volatile` guarantees visibility: reads go directly to main memory and writes flush immediately (happens-before), e.g. `private volatile boolean running`. It does NOT guarantee atomicity — `volatile int count; count++;` is still unsafe; use `AtomicInteger.incrementAndGet()` (lock-free, CAS-based) instead. `volatile` = visibility only; `synchronized` = visibility + atomicity via mutual exclusion.
-- `wait()`/`notify()`/`notifyAll()` are defined on `Object`, must be called from within a `synchronized` block on that object (else `IllegalMonitorStateException`); `wait()` releases the monitor and suspends the thread, `notify()` wakes one waiting thread, `notifyAll()` wakes all. Always guard `wait()` with a `while` loop (not `if`) to handle spurious wakeups.
-- Thread pools reuse threads, avoiding per-task thread-creation cost; `shutdown()` lets ongoing tasks finish, `shutdownNow()` attempts to interrupt them.
-- `Executors.newFixedThreadPool(n)`: fixed thread count, bounded concurrency, good for steady CPU/resource-bound work. `newCachedThreadPool()`: grows/shrinks as needed, suited to many short-lived async tasks. `newSingleThreadExecutor()`: serial execution on one thread. `newScheduledThreadPool(n)`: a `ScheduledExecutorService` for delayed/periodic tasks.
-- `CompletableFuture.supplyAsync(...)` runs a computation asynchronously (default: common `ForkJoinPool`) without blocking the caller. Chain with `thenApply` (transform), `thenAccept` (consume), `exceptionally` (handle errors). Compose with `allOf(f1,f2)` (wait for all), `thenCombine(other, (a,b)->...)` (merge two independent results), `thenCompose` (chain a dependent async step).
-- `CountDownLatch(n)`: threads `await()` until `countDown()` has been called `n` times; single use only. `CyclicBarrier(n, action)`: `n` threads each `await()` and all block until everyone arrives, then proceed together; reusable.
-- `Semaphore(n)` limits concurrent access to `n` permits; `acquire()` blocks when none are free, `release()` belongs in `finally` (connection pools, rate limiting). Mutex vs semaphore: a mutex grants exclusive ownership to one thread that must unlock it; a semaphore counts permits and any thread may release one.
-- `ConcurrentHashMap` uses fine-grained (per-bucket) locking, preferred over `Hashtable` which synchronizes the whole table; `putIfAbsent()` and `compute()` give atomic check-then-act semantics a separate get+put can't. `CopyOnWriteArrayList` copies its backing array on every write — suits read-heavy, rarely-modified lists; iterators never throw `ConcurrentModificationException`.
-- `ReentrantLock` requires explicit `lock()`/`unlock()` (unlock in `finally`); `tryLock(timeout, unit)` lets a thread back off instead of waiting forever. `ReadWriteLock` allows many concurrent readers OR a single exclusive writer.
-- Deadlock: threads wait indefinitely for locks held by each other (e.g. Thread1 takes lockA then lockB while Thread2 takes lockB then lockA). Needs all four of: mutual exclusion, hold-and-wait, no preemption, circular wait — breaking any one prevents it. Prevention: consistent lock ordering, avoid nested locks, `tryLock()` with timeout, prefer high-level utilities (`ConcurrentHashMap`, `BlockingQueue`).
-- Classic coordination problems (producer-consumer, dining philosophers, H2O, FizzBuzz-style multi-thread ordering) are typically solved with `Semaphore`s or `ReentrantLock`+`Condition`.
+### Sliding window, fixed size
 
-- **Q:** Difference in responsibility between `Executor`/`ExecutorService` and the waiting queue in a thread pool?
-  - Key pointer: Executor assigns tasks to threads; the waiting queue holds tasks with no available thread yet.
-  - **Example:** Input: pool of 2 threads, 3 tasks submitted → Output: tasks 1 and 2 run on the two threads (assigned by the executor); task 3 waits in the queue until a thread frees up.
-- **Q:** What does `ExecutorService.submit()` return, and how do you get the result?
-  - Key pointer: returns a `Future`; call `.get()` to block and retrieve the value.
-  - **Example:** Input: `Future<Integer> f = ex.submit(() -> 6 * 7); f.get();` → Output: `42` (`get()` blocks until the task finishes).
-- **Q:** Difference between `Runnable` and `Callable`? → `run()` can't return a value/throw checked exceptions; `call()` can (via `Future`).
-  - **Example:** Input: `Callable<Integer> c = () -> 42; ex.submit(c).get();` → Output: `42`; with `Runnable r = () -> 42;` → Output: `compile error`, since `Runnable.run()` returns void.
-- **Q:** Can `synchronized` apply to both instance and static methods? → yes; static locks on the Class object, instance locks on `this`.
-  - **Example:** Input: `synchronized void inc()` called on `a` and `b`, and `synchronized static void sinc()` called on `a` and `b` from two threads → Output: `a.inc()` and `b.inc()` can run in parallel (different locks); `a.sinc()` and `b.sinc()` cannot (they share the Class lock).
-- **Q:** Difference between `Hashtable` and `ConcurrentHashMap`? → Hashtable locks the whole map; ConcurrentHashMap allows concurrent access to different segments.
-  - **Example:** Input: thread A calls `put("x", 1)` while thread B calls `get("y")` on the same map → Output: `Hashtable` makes B wait for A's whole-table lock; `ConcurrentHashMap` usually lets both proceed at once.
-- **Q:** What algorithm do Atomic types (e.g. `AtomicInteger`) use for lock-free thread safety? → Compare-And-Swap (CAS).
-  - **Example:** Input: `AtomicInteger c = new AtomicInteger(5); c.compareAndSet(5, 6); c.compareAndSet(5, 7);` → Output: first call returns `true` and `c` becomes `6`; second returns `false` and `c` stays `6`.
-- **Q:** Class with `synchronized static fun1()`, `synchronized fun2()`, non-synchronized `fun3()` — for two objects obj1/obj2, which calls can't run concurrently?
-  - Key pointer: `obj1.fun1()` and `obj2.fun1()` can't run concurrently (static lock is shared); instance-synchronized calls lock per-object.
-  - **Example:** Input: thread 1 runs `obj1.fun1()` while thread 2 runs `obj2.fun1()` → Output: they cannot run concurrently (shared Class lock); `obj1.fun2()` and `obj2.fun2()` can run concurrently, and `fun3()` is never blocked.
-- **Q:** Are `Hashtable`/`HashMap` and `StringBuilder`/`StringBuffer` thread-safe by default? → Hashtable and StringBuffer are; HashMap and StringBuilder are not.
-  - **Example:** Input: two threads appending to a shared `StringBuffer` vs. a shared `StringBuilder` → Output: `StringBuffer` appends are synchronized and safe; `StringBuilder` may lose appends.
-- **Q:** What is a mutex used for, and how does it differ from a semaphore?
-  - Key pointer: mutex allows exactly 1 thread into the critical section; a semaphore can allow multiple, based on permit count.
-  - **Example:** Input: `Semaphore s = new Semaphore(3);` vs. `Semaphore m = new Semaphore(1);` → Output: up to 3 threads can hold permits from `s` at once, while `m` lets only one thread into the critical section (acts as a mutex).
-- **Q:** Which Semaphore method blocks — `acquire()` or `release()`? → `acquire()` (when count is 0); `release()` never blocks.
-  - **Example:** Input: `Semaphore s = new Semaphore(0); s.acquire();` in one thread → Output: the thread blocks until another thread calls `s.release()`; `release()` itself never blocks.
-- **Q:** If a Semaphore's permit value is 0, what happens on `acquire()`? → the thread blocks until a permit is available.
-  - **Example:** Input: `Semaphore s = new Semaphore(0);` thread A calls `s.acquire()`, then thread B calls `s.release()` → Output: A stays blocked until B's `release()`, then proceeds.
-- **Q:** In a correctly implemented producer-consumer with two semaphores, how should critical sections start/end?
-  - Key pointer: producer acquires its own semaphore, releases the consumer's (and vice versa) — hands off control.
-  - **Example:** Input: buffer size 2, `empty = Semaphore(2)`, `full = Semaphore(0)`; producer makes 3 items → Output: the producer blocks after 2 items until the consumer takes one; all 3 items are consumed in order.
-- **Q:** (Coding) Design `first()`/`second()`/`third()` methods called by 3 threads so `second()` only runs after `first()`, `third()` only after `second()`.
-  - Key pointer: two semaphores initialized to 0; each method releases the next method's semaphore after running.
-  - **Example:** Input: threads call `third()`, `second()`, `first()` in that order → Output: printed order is `first`, `second`, `third`.
-- **Q:** (Coding) Design `foo()`/`bar()` methods on two threads so output is always "foobar" repeated n times.
-  - Key pointer: two semaphores, one init to 1 ("foo's turn"), one to 0.
-  - **Example:** Input: `n = 2` → Output: `foobarfoobar`.
-- **Q:** (Coding) Design the H2O barrier problem (2 hydrogen + 1 oxygen threads pass in complete groups).
-  - Key pointer: counting semaphore for hydrogen (permits=2) plus a mechanism pairing exactly 2 H with 1 O.
-  - **Example:** Input: arrival order H, O, H → Output: the O waits until the second H arrives, then one H2O is released as a complete group.
-- **Q:** (Coding) Design `ZeroEvenOdd` — three threads cooperatively print "0102030405...".
-  - Key pointer: needs a 3-way handoff since zero() must run before every even/odd call.
-  - **Example:** Input: `n = 3` → Output: `010203`.
-- **Q:** What is a thread pool, and what is `join()` used for?
-  - Key pointer: `join()` makes the calling thread wait until the target thread finishes.
-  - **Example:** Input: `Thread t = new Thread(task); t.start(); t.join(); System.out.println("after");` → Output: `after` prints only once `task` has finished.
-- **Q:** Difference between concurrency and parallelism?
-  - Key pointer: concurrency = interleaved progress (possibly one core); parallelism = simultaneous execution on multiple cores.
-  - **Example:** Input: two threads on a 1-core CPU vs. a 2-core CPU → Output: on 1 core they interleave (concurrent, not parallel); on 2 cores they run simultaneously (parallel).
-- **Q:** What role does the Banker's Algorithm play in deadlock prevention?
-  - Key pointer: allocates resources only if the result is a "safe sequence," avoiding unsafe states.
-  - **Example:** Input: 10 units total, A holds 5 (max 8), B holds 2 (max 4), 3 free → Output: request granted, because the safe sequence `<B, A>` exists (B finishes and releases 4, then A can finish).
-- **Q:** Why use a `while` loop (not `if`) around `wait()` in producer-consumer code? → guards against spurious wakeups.
-  - **Example:** Input: `if (queue.isEmpty()) wait();` vs. `while (queue.isEmpty()) wait();` after a spurious wakeup on an empty queue → Output: the `if` version takes an item from an empty queue; the `while` version re-checks, waits again.
-- **Q:** Which class defines `wait()`/`notify()`/`notifyAll()`? → `Object` (any object can be a monitor).
-  - **Example:** Input: `Object lock = new Object(); synchronized (lock) { lock.wait(); }` → Output: compiles and blocks until `lock.notify()`; `wait()` is inherited from `Object`.
-- **Q:** What ordering/visibility guarantee does `volatile` provide? → guarantees visibility of the latest value across threads, NOT a general reordering barrier, and does NOT fix race conditions in compound operations.
-  - **Example:** Input: `volatile boolean stop;` set to `true` by thread A, and thread B loops `while (!stop) {}` → Output: B sees the update and exits; but `volatile int c` with `c++` from two threads can still lose updates.
-- **Q:** What does "concurrent" mean for `ConcurrentHashMap`? → multiple threads can access/modify simultaneously, thread-safely, with better throughput than full synchronization.
-  - **Example:** Input: 10 threads each calling `chm.merge("k", 1, Integer::sum)` 1000 times → Output: `10000`, with no lost updates.
-- **Q:** What advantage does `ReentrantLock` have over `synchronized`? → finer control (tryLock, timed/interruptible lock, fairness policy).
-  - **Example:** Input: `lock.tryLock(1, TimeUnit.SECONDS)` while another thread holds the lock → Output: returns `false` after 1 second instead of blocking forever; `synchronized` has no such option.
-- **Q:** Why are `synchronized` blocks more efficient than synchronizing an entire method? → lock only the critical section.
-  - **Example:** Input: a method doing 100 ms of I/O and then one shared-counter update → Output: wrapping only the update lets other threads run the I/O in parallel.
-- **Q:** What does `ConcurrentHashMap.compute(key, fn)` do? → atomically computes and stores a new value, handling the absent-key case itself.
-  - **Example:** Input: `chm.compute("a", (k, v) -> v == null ? 1 : v + 1)` called twice on an empty map → Output: `a` maps to `1` after the first call and `2` after the second.
-- **Q:** Which method inserts into a `ConcurrentHashMap` only if the key is absent? → `putIfAbsent()`, not `put()`.
-  - **Example:** Input: `chm.putIfAbsent("a", 1); chm.putIfAbsent("a", 2);` → Output: the map holds `a=1`; the second call does not overwrite.
-- **Q:** Advantage of `Executors.newCachedThreadPool()`? → dynamically creates/reuses threads, good for short bursty tasks.
-  - **Example:** Input: 3 short tasks submitted in quick succession → Output: up to 3 threads are created as needed, and idle threads are reused for later tasks.
-- **Q:** What does `Future.get()` do? → blocks until the task completes, then returns the result (or throws).
-  - **Example:** Input: `Future<String> f = ex.submit(() -> { Thread.sleep(1000); return "done"; }); f.get();` → Output: the caller blocks about 1 second, then gets `"done"`.
-- **Q:** List the `Thread.State` values. → NEW, RUNNABLE, BLOCKED, WAITING, TIMED_WAITING, TERMINATED.
-  - **Example:** Input: `Thread t = new Thread(r); t.getState();` before `start()`, and again after `r` finishes → Output: `NEW`, then `TERMINATED`.
-- **Q:** What does the BLOCKED state mean specifically? → waiting to acquire a lock held by another thread (vs WAITING, which waits for a signal).
-  - **Example:** Input: thread A sleeps inside a `synchronized` block; thread B tries to enter the same block → Output: B is `BLOCKED` (waiting for the lock); a thread inside `wait()` would be `WAITING`.
-- **Q:** Which `ExecutorService` method schedules a task after a delay? → `schedule()` on a `ScheduledExecutorService`.
-  - **Example:** Input: `ses.schedule(task, 5, TimeUnit.SECONDS);` → Output: `task` runs once, about 5 seconds after scheduling.
-- **Q:** If a thread pool of size 10 gets 100 submitted jobs, what happens to the other 90? → they're queued, not dropped or auto-scaled.
-  - **Example:** Input: fixed pool of 10 threads, 100 jobs submitted → Output: 10 jobs run at once; the other 90 wait in the queue and none are dropped.
-- **Q:** True/false: a `Future` is returned only once a job has started; `Future.get()` blocks until the job finishes.
-  - Key pointer: first is false (Future returns immediately on submit, even before execution starts); second is true.
-  - **Example:** Input: `Future<?> f = ex.submit(task);` immediately after submitting → Output: `f` is returned at once, possibly before `task` starts; `f.get()` then blocks until `task` completes.
-- **Q:** What is the output of a `Thread` subclass printing `getId()+" Value "+i` from two started threads t1/t2?
-  - Key pointer: interleaving order is non-deterministic across threads (each thread's own output stays sequential).
-  - **Example:** Input: thread 13 and thread 14 each print values 1 to 3 → Output: one run may print `13 Value 1, 14 Value 1, 13 Value 2, ...` and another `13 Value 1, 13 Value 2, 14 Value 1, ...`; each thread's own lines stay in order.
-- **Q:** Can two threads of the same process access each other's stack data? Global/heap data?
-  - Key pointer: threads share heap/global data but each has a private stack.
-  - **Example:** Input: thread A has a local `int n` in `run()` and puts `int[] shared` in a static field that thread B reads → Output: B cannot read A's local `n`, but can read and modify `shared` through the heap reference.
-- **Q:** Does multithreading require multiple CPU cores? → No — it can time-slice on one core (concurrent, not necessarily parallel).
-  - **Example:** Input: 4 threads on a single-core CPU → Output: all 4 make progress via time-slicing; no multiple cores are required.
-- **Q:** What interface/method defines code a thread will run? → `Runnable`'s `run()` method (started via `.start()`, not called directly).
-  - **Example:** Input: `class Task implements Runnable { public void run() { System.out.println("hi"); } }` with `new Thread(new Task()).start();` → Output: `hi` prints on the new thread; `new Task().run();` would print on the calling thread instead.
-- **Q:** What is the correct way to get the current thread's name? → `Thread.currentThread().getName()`.
-  - **Example:** Input: `System.out.println(Thread.currentThread().getName());` in `main` → Output: `main`.
+**Use for:** "every subarray of length k".
 
----
-- **Q:** Thread-creation exercise: (1) a class `Client` whose main method prints `I am the main class`; (2) `Client` creates a new thread that invokes code in a class `Adder`, which prints `I am the Adder class`; (3) `Client` creates another new thread that invokes code in a class `Subtractor`, which prints `I am the Subtractor class`.
-  - Key pointer: each worker class provides the code to run in `run()`; the client must call `start()` on a new thread object (not `run()`), so the worker code executes on its own thread.
-  - **Example:** Input: running `Client.main` → Output: `I am the main class` on the main thread, plus `I am the Adder class` and `I am the Subtractor class` printed from the two new threads (these two lines may appear in either order).
-- **Q:** Create a public class `Counter` with: a single private `int count` field; a single public constructor taking an integer that sets `count`; and three public methods, each declared `synchronized`: `void incValue(int offset)` (increments count by offset), `int getValue()` (returns count), and `void decValue(int offset)` (decrements count by offset).
-  - Key pointer: all three methods must synchronize on the same object monitor, so each read-modify-write of `count` is atomic across threads; `getValue()` is synchronized too so readers see a consistent value.
-  - **Example:** Input: `Counter c = new Counter(5); c.incValue(3); c.decValue(2);` → Output: `c.getValue()` returns `6` (illustrative; the exercise specifies the class contract rather than sample I/O).
-- **Q:** In the context of multithreading, what is a thread pool? Options: A collection of threads waiting for execution; A mechanism to synchronize access to shared resources; A set of threads that share the same priority; A group of threads that are reused to perform tasks.
-  - Key pointer: A thread pool keeps a bounded set of worker threads that are reused across many tasks instead of creating a new thread per task.
-  - **Example:** Input: `ExecutorService pool = Executors.newFixedThreadPool(2);` then 5 tasks are submitted → Output: the same 2 worker threads run all 5 tasks; no new thread is created per task.
-- **Q:** What is the main purpose of the Java Executor framework? Options: To define and execute parallel streams; To manage and control the lifecycle of threads; To handle exceptions in multithreaded programs; To create and manage thread pools for concurrent execution.
-  - Key pointer: The Executor framework (`Executor`, `ExecutorService`, `Executors`) separates task submission from thread management by creating and managing thread pools that run submitted tasks concurrently.
-  - **Example:** Input: `ExecutorService ex = Executors.newFixedThreadPool(4); ex.submit(task);` → Output: `task` runs on one of the 4 pooled threads, and the caller never creates a `Thread` directly.
-- **Q:** Thread A acquires a semaphore created with an initial count of 1, and then Thread B tries to acquire the same semaphore. What happens? Options: Thread B is blocked until Thread A releases the semaphore; Thread B immediately acquires it and invalidates A's acquisition; Both threads can hold it simultaneously; An exception is thrown.
-  - Key pointer: After A's `acquire()` the permit count is 0, so B's `acquire()` blocks until A calls `release()`.
-  - **Example:** Input: `Semaphore s = new Semaphore(1);` thread A runs `s.acquire()`, then thread B runs `s.acquire()` → Output: B waits, and proceeds only after A runs `s.release()`.
-- **Q:** A `SharedBuffer` has a `LinkedList<Integer> buffer`, an `int capacity`, a `synchronized produce(int item)` that loops `while (buffer.size() == capacity) wait();` then adds the item and calls `notify()`, and a `synchronized int consume()` that loops `while (buffer.isEmpty()) wait();` then removes the head, calls `notify()` and returns it. In `main`, `SharedBuffer sharedBuffer = new SharedBuffer(5);` runs `new Thread(() -> { for (int i = 1; i <= 10; i++) sharedBuffer.produce(i); }).start();`. What does this line do?
-  - Key pointer: It starts a producer thread that calls `produce(1)` through `produce(10)` concurrently with the main thread; the first five calls store items immediately, and the sixth call blocks in `wait()` until a consumer removes an item.
-  - **Example:** Input: capacity 5 and no consumer running → Output: items 1 to 5 are stored, the producer sits in `wait()` at `produce(6)`, and items 7 to 10 are not added until a `consume()` call frees a slot.
-- **Q:** Consider the statements about a Semaphore: (1) If the semaphore value is greater than 0, `acquire()` reduces the number of permits by 1 and lets the thread enter the critical section. (2) If the semaphore value is 0, `acquire()` blocks the thread. Which is correct? Options: Only 1 is true; Only 2 is true; Both 1 and 2 are true; Both 1 and 2 are false.
-  - Key pointer: Both statements describe standard semaphore behaviour: `acquire()` decrements a positive permit count and blocks when the count is zero.
-  - **Example:** Input: `Semaphore s = new Semaphore(2); s.acquire(); s.acquire();` → Output: the count goes 2 → 1 → 0; a third `s.acquire()` blocks until another thread calls `release()`.
-- **Q:** Consider the statements: (1) The release method of a Semaphore increases the number of threads allowed in the critical section by 1. (2) If the semaphore value is 0, the release method blocks the thread. Which is correct? Options: Only 1 is true; Only 2 is true; Both 1 and 2 are true; Both 1 and 2 are false.
-  - Key pointer: Only 1 is true; `release()` adds a permit, and it never blocks the calling thread.
-  - **Example:** Input: `Semaphore s = new Semaphore(0); s.release();` → Output: returns immediately and the permit count becomes 1, so one waiting `acquire()` can now proceed.
-- **Q:** Consider the statements about Semaphores: (1) Semaphores can allow multiple threads in the critical section simultaneously. (2) The acquire method of a semaphore blocks if the value of the semaphore is 0. Which is correct? Options: Only 1 is correct; Only 2 is correct; Both 1 and 2 are false; Both 1 and 2 are true.
-  - Key pointer: Both are true; a semaphore with n permits lets up to n threads hold permits at once, and `acquire()` blocks when no permits remain.
-  - **Example:** Input: `Semaphore s = new Semaphore(2);` with three threads calling `s.acquire()` → Output: two threads enter together; the third blocks until one of them calls `s.release()`.
+```java
+// Largest sum of k consecutive elements (1 <= k <= n). O(n)
+static long maxWindowSum(int[] a, int k) {
+    long window = 0, best = Long.MIN_VALUE;
+    for (int i = 0; i < a.length; i++) {
+        window += a[i];                        // add the new element
+        if (i >= k) window -= a[i - k];        // drop the one that left
+        if (i >= k - 1) best = Math.max(best, window);
+    }
+    return best;
+}
+```
+
+### Sliding window, variable size
+
+**Use for:** "longest or shortest substring that ...".
+
+```java
+// Longest substring with no repeated character. O(n)
+static int longestUnique(String s) {
+    Map<Character, Integer> count = new HashMap<>();
+    int left = 0, best = 0;
+    for (int right = 0; right < s.length(); right++) {
+        char c = s.charAt(right);
+        count.merge(c, 1, Integer::sum);                  // grow
+        while (count.get(c) > 1) {                        // shrink until the window is valid
+            count.merge(s.charAt(left++), -1, Integer::sum);
+        }
+        best = Math.max(best, right - left + 1);
+    }
+    return best;
+}
+```
+
+### Prefix sum with a hash map
+
+**Use for:** "count subarrays with sum k".
+
+```java
+// Number of subarrays whose sum is k; works with negative numbers. O(n)
+static int countSubarrays(int[] a, long k) {
+    Map<Long, Integer> seen = new HashMap<>();
+    seen.put(0L, 1);                                  // the empty prefix
+    long prefix = 0;
+    int total = 0;
+    for (int x : a) {
+        prefix += x;
+        total += seen.getOrDefault(prefix - k, 0);    // earlier prefixes that complete a sum of k
+        seen.merge(prefix, 1, Integer::sum);
+    }
+    return total;
+}
+```
+
+### Binary search: lower bound
+
+**Use for:** first position of a value in sorted data.
+
+```java
+// First index with a[i] >= target, or a.length if none. O(log n)
+static int lowerBound(int[] a, int target) {
+    int lo = 0, hi = a.length;                 // search the half-open range [lo, hi)
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] < target) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+}
+```
+
+### Binary search on the answer
+
+**Use for:** "minimum capacity / speed / days such that ...".
+
+```java
+// Smallest value in [lo, hi] for which ok is true; ok must go false...false true...true
+static long smallestTrue(long lo, long hi, LongPredicate ok) {
+    while (lo < hi) {
+        long mid = lo + (hi - lo) / 2;
+        if (ok.test(mid)) hi = mid; else lo = mid + 1;
+    }
+    return lo;
+}
+
+// Example: smallest ship capacity that moves all packages within the given days
+static long shipCapacity(int[] w, int days) {
+    long max = Arrays.stream(w).max().getAsInt(), sum = Arrays.stream(w).asLongStream().sum();
+    return smallestTrue(max, sum, cap -> {
+        long used = 1, load = 0;
+        for (int x : w) {
+            if (load + x > cap) { used++; load = 0; }
+            load += x;
+        }
+        return used <= days;
+    });
+}
+```
+
+### Monotonic stack
+
+**Use for:** "next greater or smaller element", histogram areas.
+
+```java
+// Next greater element to the right (-1 if none). Each index is pushed and popped once: O(n)
+static int[] nextGreater(int[] a) {
+    int[] result = new int[a.length];
+    Arrays.fill(result, -1);
+    Deque<Integer> stack = new ArrayDeque<>();          // indices still waiting for an answer
+    for (int i = 0; i < a.length; i++) {
+        while (!stack.isEmpty() && a[stack.peek()] < a[i]) result[stack.pop()] = a[i];
+        stack.push(i);
+    }
+    return result;
+}
+```
+
+### Heap for top K
+
+**Use for:** "k largest, smallest or most frequent".
+
+```java
+// K largest values: keep a min-heap of size k. O(n log k)
+static int[] kLargest(int[] a, int k) {
+    PriorityQueue<Integer> heap = new PriorityQueue<>();
+    for (int x : a) {
+        heap.offer(x);
+        if (heap.size() > k) heap.poll();        // drop the smallest
+    }
+    return heap.stream().mapToInt(Integer::intValue).sorted().toArray();
+}
+```
+
+### Linked list: reverse and middle
+
+**Use for:** most linked-list questions.
+
+```java
+class ListNode { int val; ListNode next; ListNode(int v) { val = v; } }
+
+static ListNode reverse(ListNode head) {
+    ListNode prev = null;
+    while (head != null) {
+        ListNode next = head.next;
+        head.next = prev;
+        prev = head;
+        head = next;
+    }
+    return prev;
+}
+
+static ListNode middle(ListNode head) {          // slow and fast pointers
+    ListNode slow = head, fast = head;
+    while (fast != null && fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    return slow;                                 // the second middle when the length is even
+}
+```
+
+### Tree DFS and BFS
+
+**Use for:** height and path questions (DFS), level questions (BFS).
+
+```java
+class TreeNode { int val; TreeNode left, right; TreeNode(int v) { val = v; } }
+
+static int height(TreeNode n) {                  // DFS: answer the children first
+    return n == null ? 0 : 1 + Math.max(height(n.left), height(n.right));
+}
+
+static List<List<Integer>> levels(TreeNode root) {       // BFS: one level per outer loop
+    List<List<Integer>> result = new ArrayList<>();
+    Deque<TreeNode> queue = new ArrayDeque<>();
+    if (root != null) queue.add(root);
+    while (!queue.isEmpty()) {
+        List<Integer> level = new ArrayList<>();
+        for (int i = queue.size(); i > 0; i--) {
+            TreeNode n = queue.poll();
+            level.add(n.val);
+            if (n.left != null) queue.add(n.left);
+            if (n.right != null) queue.add(n.right);
+        }
+        result.add(level);
+    }
+    return result;
+}
+```
+
+### Grid BFS
+
+**Use for:** fewest steps when every move costs the same.
+
+```java
+// Fewest steps from top-left to bottom-right through 0 cells, 4 directions; -1 if blocked
+static int shortestPath(int[][] grid) {
+    int rows = grid.length, cols = grid[0].length;
+    if (grid[0][0] != 0) return -1;
+    boolean[][] seen = new boolean[rows][cols];
+    Deque<int[]> queue = new ArrayDeque<>();
+    queue.add(new int[] {0, 0});
+    seen[0][0] = true;
+    int[][] moves = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int steps = 0; !queue.isEmpty(); steps++) {
+        for (int i = queue.size(); i > 0; i--) {
+            int[] cell = queue.poll();
+            if (cell[0] == rows - 1 && cell[1] == cols - 1) return steps;
+            for (int[] m : moves) {
+                int r = cell[0] + m[0], c = cell[1] + m[1];
+                if (r >= 0 && r < rows && c >= 0 && c < cols && !seen[r][c] && grid[r][c] == 0) {
+                    seen[r][c] = true;              // mark when adding, not when removing
+                    queue.add(new int[] {r, c});
+                }
+            }
+        }
+    }
+    return -1;
+}
+```
+
+### Topological sort
+
+**Use for:** prerequisites, build order, cycle detection in a directed graph.
+
+```java
+// Order for a directed graph (Kahn). A result shorter than n means there is a cycle
+static List<Integer> topologicalOrder(int n, int[][] edges) {       // edge {a, b}: a before b
+    List<List<Integer>> next = new ArrayList<>();
+    for (int i = 0; i < n; i++) next.add(new ArrayList<>());
+    int[] indegree = new int[n];
+    for (int[] e : edges) { next.get(e[0]).add(e[1]); indegree[e[1]]++; }
+
+    Deque<Integer> ready = new ArrayDeque<>();
+    for (int i = 0; i < n; i++) if (indegree[i] == 0) ready.add(i);
+
+    List<Integer> order = new ArrayList<>();
+    while (!ready.isEmpty()) {
+        int node = ready.poll();
+        order.add(node);
+        for (int m : next.get(node)) if (--indegree[m] == 0) ready.add(m);
+    }
+    return order;
+}
+```
+
+### Dijkstra
+
+**Use for:** shortest path with non-negative weights.
+
+```java
+// Shortest distances with non-negative weights. O((V + E) log V)
+static long[] dijkstra(List<List<int[]>> graph, int source) {     // graph.get(u) holds {v, weight}
+    long[] dist = new long[graph.size()];
+    Arrays.fill(dist, Long.MAX_VALUE);                            // MAX_VALUE means unreachable
+    dist[source] = 0;
+    PriorityQueue<long[]> heap = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
+    heap.add(new long[] {0, source});
+    while (!heap.isEmpty()) {
+        long[] top = heap.poll();
+        int u = (int) top[1];
+        if (top[0] > dist[u]) continue;                           // stale entry
+        for (int[] edge : graph.get(u)) {
+            long candidate = dist[u] + edge[1];
+            if (candidate < dist[edge[0]]) {
+                dist[edge[0]] = candidate;
+                heap.add(new long[] {candidate, edge[0]});
+            }
+        }
+    }
+    return dist;
+}
+```
+
+### Union-Find
+
+**Use for:** connectivity, cycle detection in an undirected graph, Kruskal.
+
+```java
+class UnionFind {                          // near O(1) per operation
+    private final int[] parent, size;
+    int groups;
+
+    UnionFind(int n) {
+        parent = IntStream.range(0, n).toArray();
+        size = new int[n];
+        Arrays.fill(size, 1);
+        groups = n;
+    }
+
+    int find(int x) {
+        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }   // path halving
+        return x;
+    }
+
+    boolean union(int a, int b) {                 // false if already connected (a cycle edge)
+        int x = find(a), y = find(b);
+        if (x == y) return false;
+        if (size[x] < size[y]) { int t = x; x = y; y = t; }
+        parent[y] = x;
+        size[x] += size[y];
+        groups--;
+        return true;
+    }
+}
+```
+
+### Backtracking
+
+**Use for:** generate all subsets, permutations or combinations.
+
+```java
+// All unique subsets, input may contain duplicates. Choose, recurse, un-choose
+static List<List<Integer>> subsets(int[] input) {
+    int[] a = input.clone();
+    Arrays.sort(a);
+    List<List<Integer>> result = new ArrayList<>();
+    backtrack(a, 0, new ArrayList<>(), result);
+    return result;
+}
+
+private static void backtrack(int[] a, int start, List<Integer> path, List<List<Integer>> result) {
+    result.add(new ArrayList<>(path));                 // store a copy
+    for (int i = start; i < a.length; i++) {
+        if (i > start && a[i] == a[i - 1]) continue;   // same value at the same depth
+        path.add(a[i]);
+        backtrack(a, i + 1, path, result);
+        path.remove(path.size() - 1);
+    }
+}
+```
+
+### Dynamic programming
+
+**Use for:** overlapping subproblems: "count ways", "best value".
+
+```java
+// 1D: fewest coins (each coin reusable), -1 if impossible
+static int coinChange(int[] coins, int amount) {
+    int[] dp = new int[amount + 1];
+    Arrays.fill(dp, amount + 1);                       // stands for "infinity"
+    dp[0] = 0;
+    for (int a = 1; a <= amount; a++)
+        for (int c : coins)
+            if (c <= a) dp[a] = Math.min(dp[a], dp[a - c] + 1);
+    return dp[amount] > amount ? -1 : dp[amount];
+}
+
+// 0/1 knapsack: loop capacity downwards so each item is used at most once
+static int knapsack(int[] weight, int[] value, int capacity) {
+    int[] dp = new int[capacity + 1];
+    for (int i = 0; i < weight.length; i++)
+        for (int c = capacity; c >= weight[i]; c--)
+            dp[c] = Math.max(dp[c], dp[c - weight[i]] + value[i]);
+    return dp[capacity];
+}
+
+// 2D: longest common subsequence
+static int lcs(String a, String b) {
+    int[][] dp = new int[a.length() + 1][b.length() + 1];
+    for (int i = 1; i <= a.length(); i++)
+        for (int j = 1; j <= b.length(); j++)
+            dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1)
+                    ? dp[i - 1][j - 1] + 1
+                    : Math.max(dp[i - 1][j], dp[i][j - 1]);
+    return dp[a.length()][b.length()];
+}
+```
