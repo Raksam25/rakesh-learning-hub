@@ -619,7 +619,7 @@ In regulated domains (payments, health, banking, public sector) testing is also 
 1. **Traceability:** link requirement or risk → test → result → release. Test names or tags carry the requirement ID.
 2. **Immutable evidence:** store test reports, scan results and approvals with the commit and build ID in a retained, tamper-evident location.
 3. **Gates that cannot be bypassed quietly:** protected branches, required checks, and a logged exception process.
-4. **No production data in tests** unless masked, and never in logs or screenshots (see [Non-Functional 2.8](SDET_NonFunctional_Testing.md#28-security-of-the-test-framework-itself)).
+4. **No production data in tests** unless masked, and never in logs or screenshots (see [Security Testing 20](SDET_Security_Testing.md#20-security-of-the-test-framework)).
 5. **Retention and access:** keep evidence for the required period and limit who can change it.
 
 ### 10.6 Interview Questions with Answers

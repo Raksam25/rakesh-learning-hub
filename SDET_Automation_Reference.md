@@ -1514,7 +1514,7 @@ A checklist for "how would you test this API?". Pick by risk; not every endpoint
 | **Contract** | Schema, content type, error shape | Matches the specification |
 | **Non-functional** | Response time, rate limit, payload too large | Within budget; `429`, `413` |
 
-Security goes further than the two rows above: see [Non-Functional 2.2](SDET_NonFunctional_Testing.md#22-what-to-test-owasp-top-10-and-api-security-top-10) (OWASP lists) and [2.3](SDET_NonFunctional_Testing.md#23-authorization-tests-in-your-api-suite) (authorization tests).
+Security goes further than the two rows above: see [Security Testing 2](SDET_Security_Testing.md#2-the-owasp-lists) (OWASP lists) and [5](SDET_Security_Testing.md#5-access-control) (authorization tests).
 
 ### 4.12 Shared Specs, Filters and File Upload
 
