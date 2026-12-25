@@ -919,7 +919,7 @@ var apiResponse  = apiClient.post("/checkout", payload, OrderDto.class);
 
 ## 10. Design Patterns for Test Automation
 
-> **Concept background:** [Design Patterns 1.1 Singleton Pattern](Java_Design_Patterns.md#11-singleton-pattern) · [Design Patterns 1.2 Factory Pattern](Java_Design_Patterns.md#12-factory-pattern) · [Design Patterns 1.3 Builder Pattern](Java_Design_Patterns.md#13-builder-pattern) · [Design Patterns 1.4 Strategy Pattern](Java_Design_Patterns.md#14-strategy-pattern)
+> **Concept background:** [Design Patterns 1.1 Singleton Pattern](Java_Design_Patterns.md#11-singleton-pattern) · [Design Patterns 1.2 Factory Pattern](Java_Design_Patterns.md#12-factory-pattern) · [Design Patterns 1.3 Builder Pattern](Java_Design_Patterns.md#13-builder-pattern) · [Design Patterns 1.4 Strategy Pattern](Java_Design_Patterns.md#14-strategy-pattern) · [Design Patterns 1.5 Observer Pattern](Java_Design_Patterns.md#15-observer-pattern) · [Design Patterns 1.6 Template Method Pattern](Java_Design_Patterns.md#16-template-method-pattern) · [Design Patterns 1.7 Decorator Pattern](Java_Design_Patterns.md#17-decorator-pattern) · [Design Patterns 1.16 Facade Pattern](Java_Design_Patterns.md#116-facade-pattern)
 
 ### 10.1 Singleton — DriverManager (Thread-Safe per Thread)
 **Problem:** Multiple instances of WebDriver per thread waste resources.
@@ -940,7 +940,11 @@ public class DriverManager {
 }
 ```
 
-**When to use:** Any shared resource per test thread (WebDriver, DB connection, API client, auth token).
+Strictly, this is one instance **per thread**, not a classic singleton.
+
+- **Use when:** each test thread needs its own WebDriver, API client or token, and passing it around is impractical.
+- **Avoid when:** a test framework can hand the object to the test instead (a fixture or dependency injection).
+- **Limitations:** a missed `unload()` leaks the browser, and pooled threads can see a stale value; work moved to another thread (parallel streams, `CompletableFuture`) does not see it.
 
 ---
 
@@ -984,6 +988,10 @@ boolean headless   = Boolean.parseBoolean(System.getProperty("headless", "false"
 WebDriver driver   = type.create(headless);
 ```
 
+- **Use when:** the browser or environment is chosen at run time.
+- **Avoid when:** the suite only ever runs one local browser.
+- **Limitations:** a mistyped name fails only at run time; every new browser edits the enum; `REMOTE` here ignores `headless`.
+
 ---
 
 ### 10.3 Builder — Test Data Objects
@@ -1006,7 +1014,7 @@ public class UserTestData {
     }
 
     public static class Builder {
-        private String email     = "test_" + System.currentTimeMillis() + "@example.com";
+        private String email     = "test_" + UUID.randomUUID() + "@example.com";   // unique across threads
         private String password  = "Test@123";
         private String role      = "USER";
         private String firstName = "Test";
@@ -1026,6 +1034,10 @@ public class UserTestData {
 UserTestData admin   = new UserTestData.Builder().admin().email("admin@test.com").build();
 UserTestData expired = new UserTestData.Builder().inactive().build();
 ```
+
+- **Use when:** tests need valid objects and care about only one or two fields.
+- **Avoid when:** the object has two or three fields; a `record` is enough.
+- **Limitations:** much boilerplate without Lombok; defaults can drift from what the application accepts; reusing one builder carries values into the next object.
 
 ---
 
@@ -1050,8 +1062,13 @@ public class SSOLoginStrategy implements AuthStrategy {
 }
 
 public class ApiTokenStrategy implements AuthStrategy {
+    private final AuthApiClient apiClient;
+
+    public ApiTokenStrategy(AuthApiClient apiClient) { this.apiClient = apiClient; }
+
     public void authenticate(WebDriver driver, String username, String password) {
         String token = apiClient.getToken(username, password);
+        // the browser must already be on the application's domain, or the cookie is rejected
         driver.manage().addCookie(new Cookie("auth_token", token));
         driver.navigate().refresh();
     }
@@ -1061,6 +1078,10 @@ public class ApiTokenStrategy implements AuthStrategy {
 AuthStrategy auth = AuthStrategyFactory.get(ConfigLoader.get("auth.type"));
 auth.authenticate(driver, testUser.getEmail(), testUser.getPassword());
 ```
+
+- **Use when:** the same test must run with different login methods, environments or data sources.
+- **Avoid when:** there is only one way to log in.
+- **Limitations:** all strategies share one signature, although some need less; the cookie shortcut skips the login UI, so keep separate tests for that; the cookie name and storage depend on the application.
 
 ---
 
@@ -1104,6 +1125,10 @@ public class TestListener implements ITestListener {
 // <listeners><listener class-name="com.framework.listeners.TestListener"/></listeners>
 ```
 
+- **Use when:** reporting, screenshots or notifications must happen for every test without test code.
+- **Avoid when:** the action is part of what one test checks; put it in the test.
+- **Limitations:** the flow is hidden and order between listeners is easy to get wrong; take the screenshot before teardown quits the driver; listener state must be thread-safe in parallel runs.
+
 ---
 
 ### 10.6 Template Method — BaseTest Lifecycle
@@ -1131,9 +1156,12 @@ public abstract class BaseTest {
 
     @AfterMethod(alwaysRun = true)
     public final void tearDown(ITestResult result) {
-        doAfterMethod(result);      // hook
-        DriverManager.unload();
-        ExtentTestManager.endTest(result);
+        try {
+            doAfterMethod(result);  // hook
+        } finally {                 // runs even if the hook throws, so no browser is left open
+            DriverManager.unload();
+            ExtentTestManager.endTest(result);
+        }
     }
 
     // Hook methods — subclasses override selectively
@@ -1145,43 +1173,43 @@ public abstract class BaseTest {
 }
 ```
 
+- **Use when:** every test class needs the same setup and teardown order.
+- **Avoid when:** tests need different combinations of resources; use fixtures or extensions instead.
+- **Limitations:** base classes grow into catch-alls; a class has only one parent; API tests should not inherit browser setup.
+
 ---
 
-### 10.7 Decorator — WebDriver Wrapper for Logging & Screenshots
-**Problem:** Add logging, screenshots, and retry behavior to WebDriver actions without modifying every test or page class.
+### 10.7 Decorator — Logging & Screenshots around WebDriver
+**Problem:** Add logging and screenshots to WebDriver actions without changing any test or page class.
+
+Selenium ships the decorator: `EventFiringDecorator` wraps the driver and calls your `WebDriverListener`. Do not hand-write a class that only `implements WebDriver`: code that casts it to `TakesScreenshot` or `JavascriptExecutor` then fails.
 
 ```java
-public class LoggingWebDriver implements WebDriver {
-    private final WebDriver wrapped;
+public class LoggingListener implements WebDriverListener {
+    private final WebDriver raw;    // the undecorated driver, so the screenshot is not intercepted again
 
-    public LoggingWebDriver(WebDriver driver) { this.wrapped = driver; }
+    public LoggingListener(WebDriver raw) { this.raw = raw; }
 
     @Override
-    public void get(String url) {
+    public void beforeGet(WebDriver driver, String url) {
         ExtentTestManager.getTest().info("Navigating to: " + url);
-        wrapped.get(url);
     }
 
     @Override
-    public WebElement findElement(By by) {
-        try {
-            return wrapped.findElement(by);
-        } catch (NoSuchElementException e) {
-            ScreenshotUtil.capture(wrapped, "element_not_found");
-            throw new ElementNotFoundException("No element for: " + by);
-        }
+    public void onError(Object target, Method method, Object[] args, InvocationTargetException e) {
+        ScreenshotUtil.capture(raw, "failed_" + method.getName());
     }
-
-    @Override  // delegate all other methods
-    public String getTitle()         { return wrapped.getTitle(); }
-    public String getCurrentUrl()    { return wrapped.getCurrentUrl(); }
-    // ... implement all WebDriver methods
 }
 
 // Usage
-WebDriver driver = new LoggingWebDriver(BrowserType.CHROME.create(false));
+WebDriver raw    = BrowserType.CHROME.create(false);
+WebDriver driver = new EventFiringDecorator<>(new LoggingListener(raw)).decorate(raw);
 DriverManager.setDriver(driver);
 ```
+
+- **Use when:** logging, timing or screenshots apply to every driver action.
+- **Avoid when:** only one page needs it; or for waits and retries, which belong in explicit waits where the intent is visible.
+- **Limitations:** `onError` also fires for exceptions that a wait catches and retries, so it can take many screenshots; logs get noisy; stack traces get deeper.
 
 ---
 
@@ -1211,6 +1239,42 @@ public class AddToCartTest extends BaseTest {
     }
 }
 ```
+
+- **Use when:** several tests use the same screens, so a UI change should be fixed in one place.
+- **Avoid when:** testing an API, or writing a throwaway script.
+- **Limitations:** page classes grow large (split into components); long chains break when a step can lead to two pages; assertions inside pages make them hard to reuse.
+
+---
+
+### 10.9 Facade — Multi-page Flows
+**Problem:** Many tests repeat the same steps across pages only to reach the point they want to check.
+
+```java
+public class CheckoutFlow {
+    private final WebDriver driver;
+
+    public CheckoutFlow(WebDriver driver) { this.driver = driver; }
+
+    // one call for the steps many tests share; page objects still do the work
+    public int addFirstMatchToCart(String user, String password, String product) {
+        return new LoginPage(driver)
+            .loginAs(user, password)
+            .goToProducts()
+            .searchFor(product)
+            .openFirstResult()
+            .addToCart()
+            .getCartItemCount();
+    }
+}
+
+// Test
+int count = new CheckoutFlow(DriverManager.getDriver())
+    .addFirstMatchToCart("user@test.com", "Pass@123", "iPhone 15");
+```
+
+- **Use when:** the same journey is setup for many tests.
+- **Avoid when:** the journey is the thing under test, or an API call can create the state faster.
+- **Limitations:** flows can grow into god classes with many flags; one broken step fails every test that uses the flow; the failing step is less obvious.
 
 ---
 
