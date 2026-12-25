@@ -1,6 +1,6 @@
 # SDET Domain: Healthcare
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Patient safety, HL7/FHIR, patient matching, privacy and audit, and regulated validation. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Insurance](SDET_Domain_Insurance.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -85,6 +85,17 @@ Billing: Encounter + codes (ICD-10/CPT) -> Claim -> Payer adjudication -> Remitt
 **Regulated validation**
 - A requirements-to-tests **traceability matrix**, with test evidence (inputs, outputs, who ran it, when, and approval) kept in a form an auditor can read.
 - Change control: a risk-based decision on how much to re-test after each change.
+- For software used in medical device **production or quality management** (not the device software itself), the FDA's Computer Software Assurance guidance (final September 2025, revised February 2026) allows the testing effort to follow process risk. Device software still follows IEC 62304 and its own guidance.
+
+**Imaging (DICOM)**
+- The study, series and image attach to the right patient and order (modality worklist to archive); a wrong-patient study can be corrected everywhere.
+- Orientation and left/right markers, measurements and pixel data survive transfer and compression; very large and partial transfers.
+- De-identification covers metadata **and** text burned into the image.
+
+**Telehealth and e-prescribing**
+- Patient identity check, consent, and the clinician's licence for the patient's location.
+- Poor networks: reconnect, audio-only fallback, and no loss of notes; who can join or record a session.
+- A prescription is sent once to the right pharmacy; cancel and change reach it.
 
 **Non-functional**
 - Availability and failover rehearsals, performance at clinic start-of-day peaks, and offline or downtime procedures.
@@ -211,6 +222,8 @@ sequenceDiagram
 | Safety and compliance | Audit, access control, validation evidence | Traceability from requirement to test (regulated validation) |
 | Production | Messages are flowing | Interface queue depth and result latency alerts |
 
+Not tested end to end: every mapping and reference range (covered by table tests) and vendor EHR or analyzer internals, which their suppliers validate. Record the risk decision, since auditors will ask.
+
 ### 8.5 A traced end-to-end test
 
 1. Create a synthetic patient with two similar names in the patient index (a near-duplicate).
@@ -319,3 +332,8 @@ sequenceDiagram
 ### Q5. How would you test clinical decision support, such as drug interaction alerts?
 
 **Answer:** The clinical team owns the rules, so I ask for them in a form I can turn into a decision table, with severity levels. I test positive and negative cases, age and weight dose limits, allergy and duplicate therapy, and the boundaries of each threshold. I also test **alert fatigue**: how many alerts fire for a normal prescription set, since an over-firing rule gets ignored. Rule changes need regression, because a small edit can silence an important alert. I would involve a clinician in reviewing the test cases and the results.
+
+### Practice prompts (answer aloud)
+
+1. Two patients' records were merged by mistake. How do you find the impact, and what should the tests have covered?
+2. Design the test approach for changing the unit in which a lab reports glucose.

@@ -1,6 +1,6 @@
 # SDET Domain: Government and Public Sector
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > Public services: eligibility rules that follow legislation, accessibility as a legal duty, citizen identity, legacy back-ends, deadline-driven peaks and strict audit. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Insurance](SDET_Domain_Insurance.md), [Healthcare](SDET_Domain_Healthcare.md), [Banking](SDET_Domain_Banking.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -146,7 +146,7 @@ for (const path of ['/', '/apply/step-1', '/apply/step-2', '/status']) {
   test(`no detectable WCAG A or AA violations on ${path}`, async ({ page }) => {
     await page.goto(path);
     const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations).toEqual([]);
   });
@@ -237,6 +237,8 @@ sequenceDiagram
 | Batch | Nightly run correctness | Run twice; assert no double payment; assert rejects are tracked |
 | Load | Deadline-day peak | Realistic mix with identity calls; queueing and saved drafts |
 | Production | Citizens are paid correctly | Reconciliation of cases, payment file and bank confirmations |
+
+Not tested end to end: every household combination (covered by rule tables) and other agencies' systems beyond the agreed interface.
 
 ### 8.5 A traced end-to-end test
 

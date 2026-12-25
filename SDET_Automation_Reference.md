@@ -207,7 +207,13 @@ Map<String,Object> prefs = Map.of("download.default_directory", downloadDir.toSt
 options.setExperimentalOption("prefs", prefs);
 // after clicking the download link:
 new FluentWait<>(downloadDir).withTimeout(Duration.ofSeconds(30)).pollingEvery(Duration.ofMillis(500))
-    .until(dir -> Files.list(dir).anyMatch(p -> p.toString().endsWith(".pdf")));  // ignore *.crdownload
+    .until(dir -> {
+        try (Stream<Path> files = Files.list(dir)) {       // close the stream; Files.list throws IOException
+            return files.anyMatch(p -> p.toString().endsWith(".pdf"));   // ignores *.crdownload
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    });
 // then assert file name and Files.size(path) > 0
 ```
 
@@ -539,7 +545,7 @@ This is how you test error handling that is hard to trigger for real, and how yo
 
 ### 2.9 Authentication, Contexts and State
 
-- **Reuse a login:** log in once in a **setup project**, save `storageState` (cookies and local storage) to a file, and have other projects start from it. This is faster than logging in per test (but not suitable if tests must log in themselves, as with this repo's credential-locking demo site).
+- **Reuse a login:** log in once in a **setup project**, save `storageState` (cookies and local storage) to a file, and have other projects start from it. This is faster than logging in per test (but not suitable if tests must log in themselves).
 - **Multiple users in one test:** `browser.newContext()` twice gives two isolated sessions, such as buyer and seller or two chat users.
 - **Emulation:** `devices['iPhone 14']`, `viewport`, `locale`, `timezoneId`, `geolocation`, `colorScheme` in `use` or per context.
 
@@ -791,7 +797,10 @@ Isolation rules: no shared mutable state between tests; unique data per test (an
 
 **Deciding not to migrate.** If there is no measured pain (flake rate low, run time acceptable), the Selenium suite is stable and maintained, the browsers you must cover are not supported, or the migration cost exceeds the payback from the business-case model in [Quality Leadership 8.3](SDET_Quality_Leadership.md#83-making-the-business-case), do not migrate. Write down the decision and the trigger that would reopen it, and spend the time fixing the existing suite.
 
----|---|
+**Where the question-bank topics are answered**
+
+| Topic | Section |
+|---|---|
 | Cypress vs Selenium JS execution | 2.2 |
 | Integrating an LLM with Selenium / Playwright | 2.12 (and the Selenium self-healing pattern in [1.8](#18-self-healing-locators)) |
 | Moving a Selenium suite to Playwright; framework design; parallelism; flaky tests; CI | 2.6, 2.10, 2.11 |
@@ -988,7 +997,7 @@ driver.findElement(AppiumBy.accessibilityId("login_button")).click();
 - **Gestures:** tap, swipe, scroll, long press and pinch use the W3C Actions API or the driver's gesture commands; keyboards, permissions and system dialogs are part of the test design.
 - **Emulators/simulators vs real devices:** emulators are cheap, fast to start and good for most regression; **real devices** are needed for performance, sensors, push notifications, manufacturer quirks and final confidence. A device cloud (BrowserStack, Sauce Labs, LambdaTest, AWS Device Farm) provides real devices without owning a lab.
 - **Mobile-specific cases:** orientation changes, interruptions (calls, notifications, low battery), network changes (offline, slow 3G), app backgrounding and resume, permissions, deep links and different screen sizes.
-- **Setup:** install the Appium server and the needed drivers (`appium driver install uiautomator2`), the Android SDK (and Xcode for iOS, which needs macOS), and check with `appium-doctor`.
+- **Setup:** install the Appium server and the needed drivers (`appium driver install uiautomator2`), the Android SDK (and Xcode for iOS, which needs macOS), and check with `appium driver doctor uiautomator2` (which replaces the old `appium-doctor` package).
 
 ### 3.7 Extending the Framework to Mobile, API and DB
 
@@ -1248,7 +1257,9 @@ given().queryParam("status", "active").queryParam("role", "admin")
 .body("order.items[0].price", greaterThan(0f))
 .body("order.items.price", everyItem(greaterThan(0f)))             // every element
 .body("users.findAll { it.status == 'active' }.size()", greaterThan(0))
-.body("users.status", everyItem(equalTo("active")))                // "only active admins returned"
+.body("users.status", everyItem(equalTo("active")))                // "only active admins returned":
+.body("users.role", everyItem(equalTo("admin")))                   // check BOTH filters
+.body("users", not(empty()))                                       // everyItem passes on an empty list
 .body("optionalField", anyOf(nullValue(), equalTo("x")))           // null-tolerant assertion
 ```
 
@@ -1290,7 +1301,7 @@ public final class TokenProvider {
                         .formParam("client_id", cfg("CLIENT_ID")).formParam("client_secret", cfg("CLIENT_SECRET"))
                         .post(cfg("TOKEN_URL")).then().statusCode(200).extract().response();
                     token = r.path("access_token");
-                    expiresAt = Instant.now().plusSeconds(r.path("expires_in"));
+                    expiresAt = Instant.now().plusSeconds(r.jsonPath().getLong("expires_in"));
                 }
             }
         }
@@ -1331,10 +1342,28 @@ public void createUser(String name, String email, String role) {
 
 Read from CSV, Excel (Apache POI), JSON or a database, and normalise them into one `DataProvider` shape. For 50 users, run them in parallel, collect failures instead of stopping at the first (use `SoftAssert` or log per row), and report which row and payload failed.
 
+The CSV reader above is deliberately simple: `split(",")` breaks on quoted commas, so use a CSV library for real data. **Excel** with Apache POI (`poi-ooxml`):
+
+```java
+@DataProvider(name = "usersFromExcel", parallel = true)
+public Object[][] usersFromExcel() throws IOException {
+    File file = new File("src/test/resources/users.xlsx");
+    try (Workbook book = WorkbookFactory.create(file, null, true)) {     // read-only
+        DataFormatter text = new DataFormatter();                        // cell as displayed, any type
+        return StreamSupport.stream(book.getSheetAt(0).spliterator(), false)
+            .skip(1)                                                     // header row
+            .map(row -> new Object[] { text.formatCellValue(row.getCell(0)),     // name
+                                       text.formatCellValue(row.getCell(1)),     // email
+                                       text.formatCellValue(row.getCell(2)) })   // role
+            .toArray(Object[][]::new);
+    }
+}
+```
+
 ### 4.6 Chaining Calls and End-to-End Flows
 
 ```java
-long orderId = given().spec(spec).body(order).post("/orders").then().statusCode(201).extract().path("id");
+long orderId = given().spec(spec).body(order).post("/orders").then().statusCode(201).extract().jsonPath().getLong("id");
 
 given().spec(spec).body(Map.of("orderId", orderId, "method", "CARD"))
        .post("/payments").then().statusCode(200);
@@ -1342,6 +1371,8 @@ given().spec(spec).body(Map.of("orderId", orderId, "method", "CARD"))
 given().spec(spec).get("/orders/{id}", orderId)
        .then().body("status", equalTo("PAID"));
 ```
+
+Use `getLong` for `long` values: `path(...)` returns an `Integer` for a small JSON number, and assigning it to a `long` throws `ClassCastException`.
 
 Pass values forward through local variables (or a per-test context object), not static fields, so parallel tests do not collide.
 
@@ -1353,19 +1384,27 @@ Pass values forward through local variables (or a per-test context object), not 
 
 - **A 404 right after a create** may mean replication lag or asynchronous processing, so poll the GET with a timeout (Awaitility) before failing. A 404 that persists is a real failure.
 - **Retry only what is safe.** Retry `GET`, `PUT` and `DELETE` (idempotent) and transient failures (`502`, `503`, `504`, timeouts). Do **not** blindly retry `POST /orders`, since a retried create can double-order. Use an **idempotency key** if the API supports one.
-- **Exponential backoff with a cap:**
+- **Exponential backoff with a cap and jitter** (randomness, so parallel clients do not all retry together):
 
 ```java
+// Safe only because the API honours Idempotency-Key: without that, do not retry a POST
 Response postWithRetry(Map<String,Object> body) {
-    long delay = 500;
+    String key = UUID.randomUUID().toString();      // the SAME key on every attempt
     for (int attempt = 1; attempt <= 3; attempt++) {
-        Response r = given().spec(spec).body(body).post("/orders");
+        Response r = given().spec(spec).header("Idempotency-Key", key).body(body).post("/orders");
         if (r.statusCode() != 503) return r;
-        log.warn("503 on attempt {}, retrying in {} ms", attempt, delay);
-        sleepQuietly(delay);           // acceptable here: it is backoff, not a UI wait
-        delay *= 2;
+        if (attempt < 3) {
+            long delay = backoffMillis(attempt);
+            log.warn("503 on attempt {}, retrying in {} ms", attempt, delay);
+            sleepQuietly(delay);           // acceptable here: it is backoff, not a UI wait
+        }
     }
     throw new AssertionError("POST /orders still returned 503 after 3 attempts");
+}
+
+static long backoffMillis(int attempt) {                     // about 500, 1000, 2000 ... never above 8 s
+    long capped = Math.min(8_000, 500L << Math.min(attempt - 1, 4));
+    return capped / 2 + ThreadLocalRandom.current().nextLong(capped / 2 + 1);
 }
 ```
 
@@ -1389,23 +1428,57 @@ List<Map<String,Object>> fetchAll() {
 
 ### 4.8 Mocking Dependencies with WireMock
 
-Use WireMock when the API depends on a service you do not control, or to test failure handling you cannot trigger for real.
+Use WireMock when the API depends on a service you do not control, or to test failure handling you cannot trigger for real. Here the code under test is a client that must retry a `503`:
 
 ```java
-stubFor(get(urlEqualTo("/inventory/42"))
-    .inScenario("retry").whenScenarioStateIs(STARTED)
-    .willReturn(aResponse().withStatus(503)).willSetStateTo("recovered"));
-stubFor(get(urlEqualTo("/inventory/42"))
-    .inScenario("retry").whenScenarioStateIs("recovered")
-    .willReturn(okJson("{\"stock\": 5}")));
-// call your client; assert it retried and ended with stock = 5
-verify(2, getRequestedFor(urlEqualTo("/inventory/42")));
+public class InventoryClient {
+    private final String baseUrl;
+    public InventoryClient(String baseUrl) { this.baseUrl = baseUrl; }
+
+    public int stockOf(int id) {
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            Response r = given().baseUri(baseUrl).get("/inventory/{id}", id);
+            if (r.statusCode() == 200) return r.path("stock");
+            if (r.statusCode() != 503) throw new IllegalStateException("Unexpected " + r.statusCode());
+            if (attempt < 3) sleep(200L << (attempt - 1));          // 200 ms, then 400 ms
+        }
+        throw new IllegalStateException("Inventory still unavailable after 3 attempts");
+    }
+
+    private static void sleep(long ms) {
+        try { Thread.sleep(ms); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException(e); }
+    }
+}
 ```
+
+```java
+@Test
+public void retriesAfter503AndSucceeds() {
+    WireMockServer server = new WireMockServer(options().dynamicPort());    // own port: parallel safe
+    server.start();
+    try {
+        server.stubFor(get("/inventory/42")
+            .inScenario("retry").whenScenarioStateIs(STARTED)
+            .willReturn(serviceUnavailable()).willSetStateTo("recovered"));
+        server.stubFor(get("/inventory/42")
+            .inScenario("retry").whenScenarioStateIs("recovered")
+            .willReturn(okJson("{\"stock\": 5}")));
+
+        assertEquals(new InventoryClient(server.baseUrl()).stockOf(42), 5);
+        server.verify(2, getRequestedFor(urlEqualTo("/inventory/42")));      // one failure, one retry
+    } finally {
+        server.stop();
+    }
+}
+```
+
+Also test that it gives up after three `503` responses, and does not retry a `404`.
 
 ### 4.9 Concurrency
 
 - **Parallel safety for 100 API tests:**
-  - Build a **fresh `RequestSpecification` per test** from a shared, immutable builder. The static `RestAssured.baseURI`, `RestAssured.requestSpecification` and similar fields are global, so mutating them from parallel threads is a race.
+  - Build a **new `RequestSpecification` on each call**, as `Specs.request()` does in [4.12](#412-shared-specs-filters-and-file-upload). Do not share one `RequestSpecBuilder` between threads, because it is mutable. The static `RestAssured.baseURI`, `RestAssured.requestSpecification` and similar fields are global, so mutating them from parallel threads is a race.
   - Keep per-test data in local variables or a per-thread context, and generate unique test data per thread.
   - Make the token cache thread-safe (see 4.3).
   - Run with TestNG `parallel="methods"` and a thread count the backend can handle.
@@ -1423,6 +1496,331 @@ verify(2, getRequestedFor(urlEqualTo("/inventory/42")));
 | **Reporting and CI** | Logs on failure, JUnit/Allure/Extent output, environment selected by a pipeline parameter. See [section 7](#7-cicd-integration). |
 
 **Multiple environments** without code changes: one properties/YAML file per environment, selected by a system property, with secrets injected by the CI system.
+
+### 4.11 What to Test on an Endpoint
+
+A checklist for "how would you test this API?". Pick by risk; not every endpoint needs every row.
+
+| Area | Cases | Expect |
+|---|---|---|
+| **Happy path** | Valid request with required fields only, then with all fields | Correct status, body, headers and stored data |
+| **Validation** | Missing, `null`, empty, wrong type, malformed JSON, unknown field | `400` or `422` with a clear message; nothing stored |
+| **Boundaries** | Minimum, maximum and one beyond; very long strings; Unicode; zero and negative numbers | Accepted or rejected exactly at the documented limit |
+| **Authentication** | No token, expired token, tampered token | `401` |
+| **Authorization** | Wrong role; user A requests or changes user B's resource | `403` or `404`; no data leaked |
+| **State** | Unknown id, deleted resource, illegal transition (cancel a shipped order) | `404` or `409` |
+| **Idempotency** | Repeat `PUT` and `DELETE`; repeat `POST` with the same idempotency key | No duplicate side effect |
+| **Lists** | First, last and empty page; page size above the limit; sorting; filters | Stable order, no missing or repeated items |
+| **Contract** | Schema, content type, error shape | Matches the specification |
+| **Non-functional** | Response time, rate limit, payload too large | Within budget; `429`, `413` |
+
+Security goes further than the two rows above: see [Non-Functional 2.2](SDET_NonFunctional_Testing.md#22-what-to-test-owasp-top-10-and-api-security-top-10) (OWASP lists) and [2.3](SDET_NonFunctional_Testing.md#23-authorization-tests-in-your-api-suite) (authorization tests).
+
+### 4.12 Shared Specs, Filters and File Upload
+
+```java
+public final class Specs {
+    public static RequestSpecification request() {          // a new object on each call: safe in parallel
+        return new RequestSpecBuilder()
+            .setBaseUri(System.getProperty("api.url", "http://localhost:8080"))
+            .setContentType(ContentType.JSON)
+            .addFilter(new ServerErrorLogFilter())
+            .build();
+    }
+
+    public static ResponseSpecification ok() {
+        return new ResponseSpecBuilder()
+            .expectStatusCode(200)
+            .expectContentType(ContentType.JSON)
+            .expectResponseTime(lessThan(2000L))
+            .build();
+    }
+}
+
+// Usage
+given().spec(Specs.request()).get("/orders/{id}", 42).then().spec(Specs.ok());
+```
+
+A **filter** sees every request and response, so it suits logging, report attachments and correlation ids:
+
+```java
+public class ServerErrorLogFilter implements Filter {
+    private static final Logger log = LoggerFactory.getLogger(ServerErrorLogFilter.class);
+
+    @Override
+    public Response filter(FilterableRequestSpecification request,
+                           FilterableResponseSpecification response, FilterContext context) {
+        Response result = context.next(request, response);      // sends the request
+        if (result.statusCode() >= 500) {                       // no headers: they carry tokens
+            log.error("{} {} -> {} {}", request.getMethod(), request.getURI(),
+                      result.statusCode(), result.asString());
+        }
+        return result;
+    }
+}
+```
+
+**File upload** (multipart). Also test a wrong type, an empty file and one over the size limit.
+
+```java
+given().spec(Specs.request())
+    .contentType(ContentType.MULTIPART)                     // replaces the JSON default
+    .multiPart("file", new File("src/test/resources/invoice.pdf"), "application/pdf")
+    .multiPart("type", "invoice")
+.when().post("/documents")
+.then().statusCode(201);
+```
+
+### 4.13 Typed Request and Response Models
+
+REST Assured converts objects to and from JSON when Jackson (`jackson-databind`) is on the classpath.
+
+```java
+record OrderRequest(String sku, int quantity) {}
+
+@JsonIgnoreProperties(ignoreUnknown = true)                 // a new field does not break the test
+record OrderResponse(long id, String sku, int quantity, String status) {}
+
+OrderResponse created = given().spec(Specs.request())
+    .body(new OrderRequest("A1", 2))
+.when().post("/orders")
+.then().statusCode(201)
+    .extract().as(OrderResponse.class);
+
+assertEquals(created.status(), "PENDING");
+```
+
+- **Use** models for stable bodies you read in several tests; a `Map` or `jsonPath` is enough for a one-off check.
+- **Limits:** ignoring unknown fields also hides fields that should not be there, such as a leaked password hash; check those with a schema that forbids extra properties. Do not share the application's own classes, or a breaking rename will pass the test.
+
+### 4.14 Asynchronous APIs, Webhooks, ETags and OpenAPI
+
+**`202 Accepted`, then poll.** Stop on any final state, so a failed job is reported at once and not as a timeout:
+
+```java
+String statusUrl = given().spec(Specs.request()).body(Map.of("month", "2026-01"))
+    .post("/reports")
+    .then().statusCode(202).extract().header("Location");
+
+String state = await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1))   // Awaitility
+    .until(() -> given().spec(Specs.request()).get(statusUrl).jsonPath().getString("status"),
+           status -> !"PENDING".equals(status));
+
+assertEquals(state, "COMPLETED");
+```
+
+**Webhooks.** Your test is the receiver. Here WireMock listens, and the system under test must be able to reach it:
+
+```java
+WireMockServer receiver = new WireMockServer(options().dynamicPort());
+receiver.start();
+try {
+    receiver.stubFor(post("/hooks/orders").willReturn(ok()));
+    registerWebhook(receiver.baseUrl() + "/hooks/orders");      // your helper
+    placeOrder();                                               // your helper
+
+    await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+        receiver.verify(postRequestedFor(urlEqualTo("/hooks/orders"))
+            .withHeader("X-Signature", matching(".+"))));       // header name depends on the API
+} finally {
+    receiver.stop();
+}
+```
+
+Also check that the signature is correct, that delivery is retried when the receiver returns `500`, and that a repeated delivery carries the same event id.
+
+**Conditional requests (`ETag`).** For APIs that use them to stop lost updates:
+
+```java
+String etag = given().spec(Specs.request()).get("/orders/{id}", 42).header("ETag");
+
+given().spec(Specs.request()).header("If-Match", etag).body(Map.of("quantity", 3))
+    .patch("/orders/{id}", 42).then().statusCode(200);
+
+given().spec(Specs.request()).header("If-Match", etag).body(Map.of("quantity", 4))   // now stale
+    .patch("/orders/{id}", 42).then().statusCode(412);
+```
+
+**OpenAPI-driven checks.**
+- Validate every call against the specification with the `swagger-request-validator-restassured` filter: `.filter(new OpenApiValidationFilter("openapi.yaml"))`.
+- Generate inputs from the specification with a property-based tool such as **Schemathesis**, which finds crashes and responses that break the schema.
+- **Limits:** both only check what the specification says. A wrong specification, or wrong business logic with a valid shape, still passes.
+
+### 4.15 Worked Scenario: E-commerce Order Flow
+
+Scenario B from the [question bank](SDET_Interview_Questions.md#scenario-b--e-commerce-order-api-all-rest-assured-concepts): log in, pick a product, add it to the cart, order, pay, check the order in the API and database, then cancel. It uses `Specs` from [4.12](#412-shared-specs-filters-and-file-upload). Endpoint paths and bodies are illustrative.
+
+**Client:** one method per endpoint. Methods return the `Response`, so the same client serves positive and negative tests.
+
+```java
+public class ShopClient {
+    private final String token;
+    private ShopClient(String token) { this.token = token; }
+
+    public static ShopClient withToken(String token) { return new ShopClient(token); }
+
+    public static ShopClient login(String email, String password) {
+        return new ShopClient(given().spec(Specs.request())
+            .body(Map.of("email", email, "password", password))
+            .post("/auth/login")
+            .then().statusCode(200).extract().path("token"));
+    }
+
+    private RequestSpecification auth() {
+        return given().spec(Specs.request()).auth().oauth2(token);
+    }
+
+    public Response products(String category) { return auth().queryParam("category", category).get("/products"); }
+    public Response addToCart(String productId, int quantity) {
+        return auth().body(Map.of("productId", productId, "quantity", quantity)).post("/cart");
+    }
+    public Response createOrder()          { return auth().post("/orders"); }
+    public Response pay(long id, String card) {
+        return auth().body(Map.of("orderId", id, "card", card)).post("/payment");
+    }
+    public Response getOrder(long id)      { return auth().get("/orders/{id}", id); }
+    public Response cancelOrder(long id)   { return auth().delete("/orders/{id}", id); }
+}
+```
+
+**Model, assertion helpers and database check:**
+
+```java
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record Order(long id, String status, BigDecimal total) {}
+```
+
+```java
+public final class ApiAssertions {
+    public static Order assertOrder(Response response, int code, String status) {
+        response.then()
+            .statusCode(code)
+            .time(lessThan(2000L))
+            .body(matchesJsonSchemaInClasspath("order-schema.json"));    // json-schema-validator module
+        Order order = response.as(Order.class);
+        assertEquals(order.status(), status);
+        return order;
+    }
+
+    // Works at any depth: the path says where to look, for example "order.items.price"
+    public static <T> void assertEach(Response response, String path, Matcher<T> matcher) {
+        List<T> values = response.jsonPath().getList(path);
+        assertFalse(values == null || values.isEmpty(), path + " matched nothing");
+        for (T value : values) assertThat(path, value, matcher);
+    }
+}
+```
+
+```java
+public class OrderRepository {
+    private final DataSource dataSource;
+    public OrderRepository(DataSource dataSource) { this.dataSource = dataSource; }
+
+    public String statusOf(long orderId) {
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT status FROM orders WHERE order_id = ?")) {
+            ps.setLong(1, orderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("status") : null;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not read order " + orderId, e);
+        }
+    }
+}
+```
+
+`src/test/resources/order-schema.json`, and `buyers.json` holding five test accounts such as `["buyer1@example.com", "buyer2@example.com"]`:
+
+```json
+{
+  "type": "object",
+  "required": ["id", "status", "total"],
+  "properties": {
+    "id":     { "type": "integer" },
+    "status": { "enum": ["CREATED", "CONFIRMED", "CANCELLED"] },
+    "total":  { "type": "number", "minimum": 0 }
+  }
+}
+```
+
+**Tests:**
+
+```java
+public class OrderFlowTest {
+    private final OrderRepository orders = new OrderRepository(TestDb.dataSource());   // your helper
+
+    @DataProvider(name = "buyers", parallel = true)
+    public Object[][] buyers() throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/buyers.json")) {
+            return Arrays.stream(new ObjectMapper().readValue(in, String[].class))
+                .map(email -> new Object[] { email }).toArray(Object[][]::new);
+        }
+    }
+
+    @Test(dataProvider = "buyers")
+    public void buyerCanOrderPayAndCancel(String email) {
+        ShopClient shop = login(email);
+
+        long orderId = placeOrder(shop);
+        shop.pay(orderId, "4111111111111111").then().statusCode(200);        // test card
+
+        assertOrder(shop.getOrder(orderId), 200, "CONFIRMED");
+        assertEquals(orders.statusOf(orderId), "CONFIRMED");
+
+        shop.cancelOrder(orderId).then().statusCode(anyOf(is(200), is(204)));
+    }
+
+    @Test
+    public void invalidTokenIsRejected() {
+        ShopClient.withToken("not-a-token").getOrder(1).then().statusCode(401);
+    }
+
+    @Test
+    public void outOfStockProductIsRejected() {
+        ShopClient shop = login("buyer1@example.com");
+        String soldOut = shop.products("electronics").then().statusCode(200)
+            .extract().path("items.find { it.stock == 0 }.id");             // needs seeded data
+        assertNotNull(soldOut, "test data has no sold-out product");
+        shop.addToCart(soldOut, 1).then().statusCode(422);
+    }
+
+    @Test
+    public void rejectedPaymentDoesNotConfirmTheOrder() {
+        ShopClient shop = login("buyer2@example.com");       // another account: carts are per user
+        long orderId = placeOrder(shop);
+        try {
+            shop.pay(orderId, "0000000000000000").then().statusCode(400);
+            assertEquals(orders.statusOf(orderId), "CREATED");
+        } finally {
+            shop.cancelOrder(orderId);
+        }
+    }
+
+    private static ShopClient login(String email) {
+        return ShopClient.login(email, System.getenv("SHOP_PASSWORD"));      // never in the data file
+    }
+
+    private static long placeOrder(ShopClient shop) {
+        String productId = shop.products("electronics").then().statusCode(200)
+            .extract().path("items.find { it.stock > 0 }.id");
+        shop.addToCart(productId, 1).then().statusCode(201);
+        return assertOrder(shop.createOrder(), 201, "CREATED").id();
+    }
+}
+```
+
+**Interview follow-ups and limits**
+- **Token expiry:** have `ShopClient` take the token from a cache like the one in [4.3](#43-authentication), and refresh once on `401`.
+- **Services in isolation:** point the service under test at WireMock for payment and inventory, as in [4.8](#48-mocking-dependencies-with-wiremock).
+- **100 tests in parallel:** each test needs its own account or cart. Tests that share a buyer will change each other's cart.
+- **Cleanup:** the happy path leaves an order behind if it fails halfway. In a real suite, record the ids and cancel them in `@AfterMethod(alwaysRun = true)`.
+
+### When to Use, and Limits
+
+- **REST Assured:** use it for API tests in a Java codebase. A plain HTTP client is enough for a few setup calls, and load testing belongs in [JMeter](#8-performance-testing-with-jmeter) or a similar tool.
+- **WireMock:** use it for dependencies you do not control and failures you cannot trigger for real. Avoid stubbing the API under test.
+- **Stub drift:** a stub keeps passing after the real API changes. Verify stubs with contract tests and keep a few tests against the real service.
 
 ---
 
@@ -1443,8 +1841,8 @@ verify(2, getRequestedFor(urlEqualTo("/inventory/42")));
 | Statement | Removes | Rollback | Notes |
 |---|---|---|---|
 | `DELETE` | Rows (with optional `WHERE`) | Yes (inside a transaction) | DML, fires triggers, logs each row |
-| `TRUNCATE` | All rows | Engine-dependent (not in MySQL/Oracle; yes in PostgreSQL/SQL Server inside a transaction) | DDL, fast, resets identity, no `WHERE` |
-| `DROP` | The whole table (structure and data) | No | DDL |
+| `TRUNCATE` | All rows | Engine-dependent (not in MySQL/Oracle; yes in PostgreSQL/SQL Server inside a transaction) | DDL, fast, no `WHERE`. Resets identity in MySQL and SQL Server; PostgreSQL needs `RESTART IDENTITY` |
+| `DROP` | The whole table (structure and data) | Engine-dependent (yes in PostgreSQL/SQL Server inside a transaction; not in MySQL/Oracle) | DDL |
 
 ### 5.2 Core Querying
 
@@ -1515,7 +1913,7 @@ DELETE FROM users WHERE id NOT IN (
 );
 ```
 
-**Window functions** (useful beyond the basics): `ROW_NUMBER()`, `RANK()`, `DENSE_RANK()` (ties differ), `LAG()`/`LEAD()` to compare with the previous or next row, and `SUM() OVER (PARTITION BY ...)` for running totals.
+**Window functions** (useful beyond the basics): `ROW_NUMBER()`, `RANK()`, `DENSE_RANK()` (ties differ), `LAG()`/`LEAD()` to compare with the previous or next row, and `SUM(amount) OVER (PARTITION BY ... ORDER BY ...)` for running totals (without `ORDER BY` you get the whole partition's total on each row).
 
 ### 5.3 Indexes and Performance
 
@@ -1576,6 +1974,8 @@ try (Connection c = ds.getConnection();
 ```
 
 Test a stored procedure with normal, boundary and invalid inputs, check its output parameters and the rows it changes, and verify that an error rolls back everything.
+
+Database checks tie tests to the internal schema, so a harmless refactoring can break them. When the API can prove the same thing, prefer the API, and keep database checks for what it cannot show.
 
 ### 5.6 What to Validate
 
@@ -1760,18 +2160,21 @@ public class Hooks {
     private final TestContext ctx;
     public Hooks(TestContext ctx) { this.ctx = ctx; }
 
-    @Before(order = 0)                       // lower order runs first for @Before
-    public void start() { ctx.startDriver(); }
+    @Before(value = "not @api", order = 0)   // lower order runs first for @Before
+    public void start() { ctx.startDriver(); }    // API-only scenarios get no browser
 
     @Before(value = "@api", order = 1)       // only for scenarios tagged @api
     public void apiAuth() { ctx.authenticateApi(); }
 
     @After(order = 0)                        // for @After, lower order runs LAST
     public void finish(Scenario scenario) {
-        if (scenario.isFailed()) {
-            scenario.attach(ctx.screenshot(), "image/png", "failure");
+        try {
+            if (scenario.isFailed() && ctx.hasDriver()) {
+                scenario.attach(ctx.screenshot(), "image/png", "failure");
+            }
+        } finally {
+            ctx.quitDriver();                // runs even if the screenshot fails; no-op without a driver
         }
-        ctx.quitDriver();
     }
 }
 ```
@@ -1888,7 +2291,7 @@ Set up state through the API (quick and stable), drive only the **behaviour unde
 
 ### 6.10 BDD with Other Stacks and AI
 
-- **Other languages:** Cucumber-js, Behave (Python), SpecFlow/Reqnroll (.NET). For Playwright there are `playwright-bdd` and Cucumber-js integrations, with the same Gherkin, and the Playwright `page` supplied by a world or fixture.
+- **Other languages:** Cucumber-js, Behave (Python), Reqnroll (.NET; the successor to the retired SpecFlow). For Playwright there are `playwright-bdd` and Cucumber-js integrations, with the same Gherkin, and the Playwright `page` supplied by a world or fixture.
 - **AI and BDD:** an LLM can draft Gherkin from a user story or acceptance criteria and suggest edge cases, and can propose step implementations. Treat the output as a draft: a person must review that the scenarios describe the **intended** behaviour, since a model will happily write plausible but wrong examples. See the AI section.
 
 ---
@@ -1944,7 +2347,7 @@ on:
   workflow_dispatch:                         # manual run with inputs
     inputs:
       env:  { description: 'Target environment', default: 'qa' }
-      tags: { description: 'Cucumber/TestNG tags', default: '@regression' }
+      groups: { description: 'TestNG groups', default: 'regression' }
 
 jobs:
   test:
@@ -1958,8 +2361,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17', cache: maven }
       - name: Run tests
-        run: mvn -B test -Dbrowser=${{ matrix.browser }} -Dheadless=true -Denv=${{ inputs.env || 'qa' }} -Dgroups=regression
+        run: mvn -B test -Dbrowser=${{ matrix.browser }} -Dheadless=true -Denv="$TEST_ENV" -Dgroups="$TEST_GROUPS"
         env:
+          TEST_ENV:    ${{ inputs.env || 'qa' }}          # inputs go through env, not into the script text
+          TEST_GROUPS: ${{ inputs.groups || 'regression' }}
           APP_USER:     ${{ secrets.APP_USER }}        # never hard-code credentials
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
       - name: Upload report
@@ -1982,11 +2387,11 @@ jobs:
 
 ```groovy
 pipeline {
-    agent { docker { image 'maven:3.9-eclipse-temurin-17' } }
+    agent { label 'maven-with-browsers' }    // needs JDK, Maven and browsers; the plain maven image has none
     parameters {
         choice(name: 'ENV',     choices: ['qa', 'staging'], description: 'Environment')
         choice(name: 'BROWSER', choices: ['chrome', 'firefox'])
-        string(name: 'TAGS',    defaultValue: '@regression')
+        string(name: 'GROUPS',  defaultValue: 'regression', description: 'TestNG groups')
     }
     options { timestamps(); timeout(time: 45, unit: 'MINUTES') }
     triggers { cron('H 2 * * *') }                       // nightly
@@ -1996,7 +2401,7 @@ pipeline {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'app-login',
                         usernameVariable: 'APP_USER', passwordVariable: 'APP_PASSWORD')]) {
-                    sh "mvn -B test -Dbrowser=${params.BROWSER} -Dheadless=true -Denv=${params.ENV} -Dgroups=${params.TAGS}"
+                    sh 'mvn -B test -Dbrowser="$BROWSER" -Dheadless=true -Denv="$ENV" -Dgroups="$GROUPS"'   // parameters are also env variables
                 }
             }
         }
@@ -2373,6 +2778,8 @@ Then reference it as `${token}` in later headers, parameters or bodies. The **HT
 
 **Environments and variables:** use **properties** instead of editing the script: `${__P(users,50)}`, `${__P(host,qa.example.com)}`, passed as `-Jusers=200 -Jhost=staging.example.com`. **User Defined Variables** and per-environment CSVs cover the rest. One `.jmx` then runs against dev, QA or staging.
 
+**Watch the load model.** A thread group is a *closed* model: each user waits for a response before sending the next request, so a slowing server also receives fewer requests and the results understate the problem (coordinated omission). When the target is an arrival rate, use an open model (the **Open Model Thread Group**, JMeter 5.5 or later) and check the achieved rate.
+
 ### 8.4 Running JMeter Properly
 
 Design and debug in the **GUI**, but run load in **non-GUI (CLI) mode**; the GUI consumes memory and CPU and distorts results.
@@ -2454,10 +2861,12 @@ jmeter -n -t plan.jmx -l results.jtl -Jusers=200 -Jramp=120 -Jhost=qa.example.co
 - **Zero-shot vs few-shot:** *zero-shot* gives the instruction only; *few-shot* adds a few worked input-output **examples** in the prompt so the model copies the pattern and format. (Neither changes the model's weights.)
 - **Hallucination:** confident output that is false, fabricated or unsupported (an invented API method, a made-up policy, a nonexistent locator).
 - **Limitations of AI-generated content:** hallucination, **non-determinism** (the same prompt can give different answers), sensitivity to wording, a knowledge cutoff, a limited context window, bias in the training data, no true understanding of your system, possible data-leak and licensing concerns, and plausible-looking but subtly wrong code.
-- **Useful controls:** a low **temperature** (less random output), a requested **structured format** (JSON that you validate against a schema), supplying the **source material in the prompt** (grounding), and fixed prompts kept in version control.
+- **Useful controls:** a low **temperature** (less random output, where the model still accepts the setting; it never guarantees identical answers), a requested **structured format** (JSON that you validate against a schema), supplying the **source material in the prompt** (grounding), and fixed prompts kept in version control.
 - **RAG (retrieval-augmented generation):** the system first **retrieves** relevant documents from a knowledge base and gives them to the model, which answers from them. It reduces hallucination and keeps answers current, but adds a retrieval step that can itself fail.
 
 ### Part A: Using AI to Help You Test
+
+> This is the short overview. For the whole flow from a Jira story to generated tests, bug drafts and results, with a runnable project, see [SDET_AI_Assisted_QA.md](SDET_AI_Assisted_QA.md).
 
 ### 9.2 Where AI Helps
 
@@ -2528,6 +2937,8 @@ When test data or application content is sent to an AI service:
 
 ### Part B: Testing AI-Powered Products
 
+> This is the short overview. For a hands-on guide with a runnable project, statistics, RAG, agents, red teaming and CI gates, see [SDET_AI_Testing.md](SDET_AI_Testing.md).
+
 ### 9.7 Why Testing AI Is Different
 
 A traditional test asserts `actual == expected`. An LLM's answer may be **correct but worded differently each time**, so exact-match assertions are brittle, while "it returned something" proves nothing. You test **properties and quality** of the output instead, over **many examples**, and you expect a **pass rate**, not an all-or-nothing result.
@@ -2544,7 +2955,7 @@ A traditional test asserts `actual == expected`. An LLM's answer may be **correc
 ### 9.8 Assertions When There Is No Fixed Output
 
 1. **Deterministic checks wherever possible:** valid JSON/schema, non-empty, language, length limits, **must contain** key facts (an order number, a policy date) and **must not contain** forbidden content (a password, another user's data, profanity), correct citations, and structured fields correct against the source of truth.
-2. **Fuzzy / semantic assertions:** compare the response to a reference with **embedding similarity** above a threshold, or check that it contains the same facts, rather than equal text.
+2. **Fuzzy / semantic assertions:** compare the response to a reference with **embedding similarity** above a threshold, or check that it contains the same facts, rather than equal text. A similarity score can miss a single "not" or a wrong number, so pair it with fact checks.
 3. **Golden dataset:** a curated set of prompts with expected facts or reference answers, versioned and used as the regression suite. Grow it from real failures.
 4. **LLM-as-a-judge:** a **second model** scores the answer against a rubric (correctness, groundedness, tone, safety).
 5. **Statistical thinking:** run each prompt several times, or at low temperature, and require a **pass rate** (for example, at least 95% across the dataset), because single runs are noisy.
@@ -2652,13 +3063,19 @@ class OrderConsumerTest {
     @Container static KafkaContainer kafka =
         new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.0"));
 
-    @Test void orderPlaced_updatesInventoryOnce() {
-        producer.send(new ProducerRecord<>("orders", "order-42", orderPlacedJson()));
-        producer.send(new ProducerRecord<>("orders", "order-42", orderPlacedJson())); // duplicate
+    @Test void duplicateOrderReducesStockOnce() {            // SKU-1 starts at 10
+        send("order-42");
+        send("order-42");                                    // duplicate
+        send("order-43");                                    // marker: consumed after the duplicate
 
         await().atMost(Duration.ofSeconds(15))
-               .untilAsserted(() -> assertThat(inventory.stockOf("SKU-1")).isEqualTo(9));
-        // idempotent: stock reduced once, although the message arrived twice
+               .untilAsserted(() -> assertThat(inventory.isProcessed("order-43")).isTrue());
+
+        assertThat(inventory.stockOf("SKU-1")).isEqualTo(8); // 7 would mean the duplicate was applied
+    }
+
+    private void send(String orderId) {                      // same key, so same partition and in order
+        producer.send(new ProducerRecord<>("orders", "SKU-1", orderPlacedJson(orderId)));
     }
 }
 ```
@@ -2671,6 +3088,8 @@ class OrderConsumerTest {
 5. **Schema evolution:** an old consumer reads a new producer's message (added optional field), and the reverse. Use backward and forward compatibility modes in Schema Registry (Avro or Protobuf).
 6. **Consumer lag and rebalance:** a consumer restart mid-batch does not lose or duplicate work (offset commit after processing).
 7. **Outbox pattern:** the database row and the event are produced together, so a crash cannot leave one without the other.
+
+Do not just wait for the stock to reach the expected value: it passes through that value before the duplicate is consumed. Wait for a later message, then assert.
 
 **Test helper that avoids flakiness:** read from the topic with a **unique consumer group per test** and a **unique key per test**, so parallel tests do not see each other's messages.
 
@@ -2707,12 +3126,14 @@ given().contentType(JSON)
 
 ### 10.5 Testing WebSocket and Server-Sent Events
 ```ts
-// Playwright (TypeScript): a WebSocket test against a real page or directly
+// Playwright (TypeScript): listen to the page's WebSocket. Assumes each message is JSON with a `seq` number
 test('price updates arrive in order', async ({ page }) => {
-  const frames: string[] = [];
-  page.on('websocket', ws => ws.on('framereceived', f => frames.push(String(f.payload))));
-  await page.goto('/trading');
-  await expect.poll(() => frames.length, { timeout: 10_000 }).toBeGreaterThan(3);
+  const seqs: number[] = [];
+  page.on('websocket', ws =>
+    ws.on('framereceived', f => seqs.push(JSON.parse(String(f.payload)).seq)));
+  await page.goto('/trading');                       // listener is registered before the socket opens
+  await expect.poll(() => seqs.length, { timeout: 10_000 }).toBeGreaterThan(3);
+  expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
 });
 ```
 Check: connection, **authentication on connect** (an unauthenticated socket is rejected), **reconnect with backoff** after a dropped connection, **message ordering**, **back-pressure** (a slow client does not exhaust server memory), and **heartbeat/ping** timeouts.

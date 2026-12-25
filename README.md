@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 29,700 lines across 34 documents, each with its own table of
+Roughly 33,200 lines across 36 documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -30,6 +30,10 @@ For tool depth, see `Selenium_Complete_Guide.md` and
 **Picking up Claude Code or MCP?** `Claude_Code_Guide.md` first, then
 `Agent_Skills_And_Subagents_Guide.md` and `MCP_Guide.md`.
 
+**Using AI for test design, Jira and automation?** `SDET_AI_Assisted_QA.md`.
+
+**Testing AI products, or preparing for an AI QE role?** `SDET_AI_Testing.md`.
+
 ## Contents
 
 ### Java
@@ -47,7 +51,7 @@ pick by the job you're doing, not the subject:
 | [`SDET_Java_Reference.md`](SDET_Java_Reference.md) | **Apply Java to test automation.** The same language features framed around testing: POM encapsulation, `ThreadLocal` for parallel safety, collections for test data, design patterns in frameworks, Spring Boot for API tests, plus modern Java 17/21, JUnit 5, Mockito, AssertJ, build tools and logging. | 1.9k lines, 15 sections |
 | [`Selenium_Complete_Guide.md`](Selenium_Complete_Guide.md) | **Selenium (Java) in depth.** Day-to-day calls and what each one sends, waits, BiDi, event listeners, Grid 4, Page Factory, moving from Selenium 3, a JUnit 5 example, and high-level and low-level design diagrams. | 1.6k lines, 24 sections |
 | [`Playwright_Complete_Guide.md`](Playwright_Complete_Guide.md) | **Playwright (TypeScript) in depth.** Day-to-day calls, locators, waits and assertions, network and API, the test runner, configuration and CI, debugging, AI tooling, an end-to-end example, and high-level and low-level design diagrams. | 1.8k lines, 25 sections |
-| [`SDET_Automation_Reference.md`](SDET_Automation_Reference.md) | **Tool-level automation.** Selenium (Java) and Playwright (TypeScript); Grid, cloud and mobile testing (Appium in depth, device farms, model answers); REST Assured API testing; SQL/database testing; BDD (Cucumber); CI/CD with Docker, Testcontainers and model answers; JMeter performance testing; AI/LLM in testing; and event-driven (Kafka), GraphQL, gRPC and WebSocket testing. Maps the Selenium, SQL, API, BDD, JMeter, CI/CD and AI interview questions to sections. | 2.7k lines, 10 sections |
+| [`SDET_Automation_Reference.md`](SDET_Automation_Reference.md) | **Tool-level automation.** Selenium (Java) and Playwright (TypeScript); Grid, cloud and mobile testing (Appium in depth, device farms, model answers); REST Assured API testing; SQL/database testing; BDD (Cucumber); CI/CD with Docker, Testcontainers and model answers; JMeter performance testing; AI/LLM in testing; and event-driven (Kafka), GraphQL, gRPC and WebSocket testing. Maps the Selenium, SQL, API, BDD, JMeter, CI/CD and AI interview questions to sections. | 3.2k lines, 10 sections |
 | [`SDET_Framework_Design.md`](SDET_Framework_Design.md) | **Lead SDET / architect level.** Test strategy (levels, risk-based testing, gates), test data, Testcontainers, observability, test code quality, microservices and Pact contract testing, test environments and test data at scale, shift-right (flags, canary, synthetic monitoring, chaos), multi-team framework architecture (layering, shared libraries, extension points, governance), test impact analysis, mutation testing and flaky-test management. | 851 lines, 10 sections |
 | [`SDET_NonFunctional_Testing.md`](SDET_NonFunctional_Testing.md) | **Beyond functional.** Testable non-functional requirements, security testing (OWASP, SAST/DAST/SCA, authorization tests, ZAP in CI), accessibility (WCAG, axe), visual regression, performance with k6/Gatling/Locust, other quality attributes, a pipeline placement table, and resilience, localization and data-migration testing in depth. | 618 lines, 8 sections |
 | [`SDET_Observability.md`](SDET_Observability.md) | **Observability for SDETs.** Logs, metrics and traces, OpenTelemetry, trace-based and log and metric assertions in tests, testing alerts with promtool, observing the test pipeline, SLOs and burn-rate alerting, debugging with telemetry, and domain signals. Answers included. | 448 lines, 10 sections |
@@ -56,7 +60,7 @@ pick by the job you're doing, not the subject:
 | [`TypeScript_Reference.md`](TypeScript_Reference.md) | **TypeScript for SDETs.** Types for test code, tsconfig and lint setup, Playwright config (projects, environments), typed fixtures and page objects, Zod/OpenAPI contracts, reliable waiting, network control, visual/accessibility/clock, `fast-check`, CI sharding and report merging, and a lead-level framework design. | 526 lines, 13 sections |
 | [`Python_Reference.md`](Python_Reference.md) | **Python for SDETs.** Fundamentals that cause test bugs, decorators and context managers, generators, dataclasses and `Protocol`, typing and pydantic, exceptions, GIL/threads/asyncio, packaging, pytest hooks and plugins, retry/polling/time control, and a lead-level framework design. | 501 lines, 12 sections |
 | [`SDET_Python_Reference.md`](SDET_Python_Reference.md) | **Python and TypeScript working examples** (language background: [Python](Python_Reference.md), [TypeScript](TypeScript_Reference.md)). The Java-to-Python-to-TypeScript tool map, pytest (fixtures, parametrize, xdist), API and UI tests, mocking and containers, Hypothesis, domain examples (money, state machines, idempotency) and CI. Answers included. | 755 lines, 11 sections |
-| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~700 questions sorted Easy → Hard → Hardest across Java (incl. modern Java, JUnit 5, Mockito), Python, TypeScript, Kafka/GraphQL/gRPC testing, resilience and migration, Selenium, Playwright, REST Assured, SQL, BDD, JMeter, CI/CD, test strategy, contract testing, non-functional testing, leadership and framework design. Mostly unanswered on purpose: every group opens with a **Study from** line linking to the section that answers it, and the file closes with worked framework-design scenarios. | 1.4k lines, 3 tiers, 66 groups |
+| [`SDET_Interview_Questions.md`](SDET_Interview_Questions.md) | **Rehearse the interview.** ~700 questions sorted Easy → Hard → Hardest across Java (incl. modern Java, JUnit 5, Mockito), Python, TypeScript, Kafka/GraphQL/gRPC testing, resilience and migration, Selenium, Playwright, REST Assured, SQL, BDD, JMeter, CI/CD, test strategy, contract testing, non-functional testing, leadership and framework design. Mostly unanswered on purpose: every group opens with a **Study from** line linking to the section that answers it, and the file closes with worked framework-design scenarios. | 1.4k lines, 3 tiers, 68 groups |
 
 ### Domain testing
 
@@ -64,19 +68,19 @@ How to test inside a specific industry. Each guide has the same shape, so they c
 
 | File | Contents | Size |
 |---|---|---|
-| [`SDET_Domain_Playbook.md`](SDET_Domain_Playbook.md) | **Start here for domains.** The method for approaching an unfamiliar domain, the index of the guides below, the cross-domain comparison and general domain questions. | 102 lines, 4 sections |
-| [`SDET_Domain_Travel.md`](SDET_Domain_Travel.md) | Travel and booking: GDS/NDC, the PNR lifecycle, fare rules, refunds and exchanges, supplier testing, state machines. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 333 lines, 9 sections |
-| [`SDET_Domain_Fintech.md`](SDET_Domain_Fintech.md) | Payments: auth, capture and refund, idempotency keys, webhooks, money correctness, PCI, reconciliation. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 338 lines, 9 sections |
-| [`SDET_Domain_Banking.md`](SDET_Domain_Banking.md) | Banking: ledger conservation, interest and day-count, batch and end-of-day, ISO 20022, KYC/AML, migration. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 318 lines, 9 sections |
-| [`SDET_Domain_Ecommerce.md`](SDET_Domain_Ecommerce.md) | E-commerce: promotions, inventory and overselling, checkout, returns, search relevance, peak load. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 339 lines, 9 sections |
-| [`SDET_Domain_Telecom.md`](SDET_Domain_Telecom.md) | Telecom: rating and billing, mediation and CDRs, order-to-activate, real-time charging, revenue assurance. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 346 lines, 9 sections |
-| [`SDET_Domain_Healthcare.md`](SDET_Domain_Healthcare.md) | Healthcare: patient safety, HL7/FHIR, patient matching, privacy and audit, regulated validation. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 322 lines, 9 sections |
-| [`SDET_Domain_Insurance.md`](SDET_Domain_Insurance.md) | Insurance: rating and rate versions, policy lifecycle, claims as of date of loss, cancellation refunds, migration. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 349 lines, 9 sections |
-| [`SDET_Domain_Logistics.md`](SDET_Domain_Logistics.md) | Logistics: inventory conservation, tracking events, EDI, route optimizer property tests, devices and labels. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 309 lines, 9 sections |
-| [`SDET_Domain_SaaS.md`](SDET_Domain_SaaS.md) | SaaS and B2B: tenant isolation, SSO and SCIM, entitlements and metering, migrations, data lifecycle. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 334 lines, 9 sections |
-| [`SDET_Domain_Gaming_Media.md`](SDET_Domain_Gaming_Media.md) | Gaming and media: netcode and anti-cheat, virtual economy, IAP, device performance, streaming QoE and DRM. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 335 lines, 9 sections |
-| [`SDET_Domain_Government.md`](SDET_Domain_Government.md) | Government and public sector: eligibility rules with effective dates, accessibility, citizen identity, legacy batch, deadline peaks, audit. Vocabulary, lifecycle, risks, scenarios, strategy, examples, a case study with Mermaid diagrams, answers. | 351 lines, 9 sections |
-| [`SDET_Domain_Automotive_IoT.md`](SDET_Domain_Automotive_IoT.md) | Automotive, IoT and embedded: MIL/SIL/HIL, safety evidence, over-the-air updates, connectivity, fleet simulation, device security. Vocabulary, lifecycle, risks, scenarios, strategy, examples, a case study with Mermaid diagrams, answers. | 351 lines, 9 sections |
+| [`SDET_Domain_Playbook.md`](SDET_Domain_Playbook.md) | **Start here for domains.** The method for approaching an unfamiliar domain, the index of the guides below, the cross-domain comparison and general domain questions. | 122 lines, 5 sections |
+| [`SDET_Domain_Travel.md`](SDET_Domain_Travel.md) | Travel and booking: GDS/NDC, the PNR lifecycle, fare rules, refunds and exchanges, supplier testing, state machines. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 377 lines, 9 sections |
+| [`SDET_Domain_Fintech.md`](SDET_Domain_Fintech.md) | Payments: auth, capture and refund, idempotency keys, webhooks, money correctness, PCI, reconciliation. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 349 lines, 9 sections |
+| [`SDET_Domain_Banking.md`](SDET_Domain_Banking.md) | Banking: ledger conservation, interest and day-count, batch and end-of-day, ISO 20022, KYC/AML, migration. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 329 lines, 9 sections |
+| [`SDET_Domain_Ecommerce.md`](SDET_Domain_Ecommerce.md) | E-commerce: promotions, inventory and overselling, checkout, returns, search relevance, peak load. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 346 lines, 9 sections |
+| [`SDET_Domain_Telecom.md`](SDET_Domain_Telecom.md) | Telecom: rating and billing, mediation and CDRs, order-to-activate, real-time charging, revenue assurance. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 358 lines, 9 sections |
+| [`SDET_Domain_Healthcare.md`](SDET_Domain_Healthcare.md) | Healthcare: patient safety, HL7/FHIR, patient matching, privacy and audit, regulated validation. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 340 lines, 9 sections |
+| [`SDET_Domain_Insurance.md`](SDET_Domain_Insurance.md) | Insurance: rating and rate versions, policy lifecycle, claims as of date of loss, cancellation refunds, migration. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 361 lines, 9 sections |
+| [`SDET_Domain_Logistics.md`](SDET_Domain_Logistics.md) | Logistics: inventory conservation, tracking events, EDI, route optimizer property tests, devices and labels. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 317 lines, 9 sections |
+| [`SDET_Domain_SaaS.md`](SDET_Domain_SaaS.md) | SaaS and B2B: tenant isolation, SSO and SCIM, entitlements and metering, migrations, data lifecycle. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 349 lines, 9 sections |
+| [`SDET_Domain_Gaming_Media.md`](SDET_Domain_Gaming_Media.md) | Gaming and media: netcode and anti-cheat, virtual economy, IAP, device performance, streaming QoE and DRM. Vocabulary, lifecycle, risks, scenarios, strategy, Java examples, a case study with Mermaid diagrams, answers. | 371 lines, 9 sections |
+| [`SDET_Domain_Government.md`](SDET_Domain_Government.md) | Government and public sector: eligibility rules with effective dates, accessibility, citizen identity, legacy batch, deadline peaks, audit. Vocabulary, lifecycle, risks, scenarios, strategy, examples, a case study with Mermaid diagrams, answers. | 353 lines, 9 sections |
+| [`SDET_Domain_Automotive_IoT.md`](SDET_Domain_Automotive_IoT.md) | Automotive, IoT and embedded: MIL/SIL/HIL, safety evidence, over-the-air updates, connectivity, fleet simulation, device security. Vocabulary, lifecycle, risks, scenarios, strategy, examples, a case study with Mermaid diagrams, answers. | 362 lines, 9 sections |
 
 ### AI-assisted development
 
@@ -85,6 +89,8 @@ How to test inside a specific industry. Each guide has the same shape, so they c
 | [`Claude_Code_Guide.md`](Claude_Code_Guide.md) | Install and auth through daily workflows, permission modes, context management, CLAUDE.md, settings, hooks, CI integration. | 1.7k lines, 5 parts |
 | [`Agent_Skills_And_Subagents_Guide.md`](Agent_Skills_And_Subagents_Guide.md) | Writing Agent Skills (`SKILL.md` frontmatter, arguments, tool access, sharing, evaluation) and Subagents (scope, per-agent models, memory, hooks). | 1.4k lines, 2 parts |
 | [`MCP_Guide.md`](MCP_Guide.md) | Model Context Protocol end to end: architecture, primitives, transports, lifecycle, building a Python server, security, debugging. | 797 lines, 17 sections |
+| [`SDET_AI_Assisted_QA.md`](SDET_AI_Assisted_QA.md) | **Using AI in QA work, end to end.** Jira story to test plan, approval, generated Playwright and REST Assured tests, a gate that proves the tests catch defects, failure sorting, bug drafts and results back to Jira. A runnable project that needs no AI or Jira account, CI with separated secrets, daily prompts, limits, security, measures and answers. | 1.6k lines, 19 sections |
+| [`SDET_AI_Testing.md`](SDET_AI_Testing.md) | **Testing AI products (AI QE / SDET).** Set up a test project that runs without an API key, then evaluation sets, pass-rate statistics, LLM judges, RAG, agents and tools, prompt injection and red teaming, classic ML models, CI gates, monitoring, tool choice with limits, and answers. | 1.1k lines, 19 sections |
 
 ## Sourcing
 
@@ -116,7 +122,7 @@ script.
 | File | Purpose |
 |---|---|
 | `index.html` | Docsify bootstrap: theme, search, copy-code, pagination, syntax highlighting, and a custom heading-anchor fix (see below). |
-| `_sidebar.md` | The left-hand nav — grouped links to all 34 docs. |
+| `_sidebar.md` | The left-hand nav — grouped links to all 36 docs. |
 | `.nojekyll` | Tells GitHub Pages not to run Jekyll over the repo, so files starting with `_` or `.` (like `_sidebar.md`) are served untouched. |
 | `scripts/check_links.py` | Checks every internal link and in-page anchor, and that each document is in the sidebar. Run by the *Check links* GitHub Action on every push and pull request. |
 | `scripts/readme_stats.py` | Refreshes the line and section counts in this README from the files on disk. |

@@ -1,6 +1,6 @@
 # SDET Domain Playbook
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > Lead SDET / Test Architect / Principal Test Engineer interviews often ask "how would you test X in our domain?". The testing skills are the same; the **risks, vocabulary and failure modes** are domain-specific. This page holds the method for approaching any domain, the index of the domain guides (one file each) and the cross-domain comparison. General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -8,7 +8,8 @@
 1. [How to Approach an Unfamiliar Domain](#1-how-to-approach-an-unfamiliar-domain)
 2. [Domain Guides](#2-domain-guides)
 3. [Cross-Domain Themes](#3-cross-domain-themes)
-4. [General Interview Questions](#4-general-interview-questions)
+4. [Choosing a Technique](#4-choosing-a-technique)
+5. [General Interview Questions](#5-general-interview-questions)
 
 ---
 
@@ -86,7 +87,26 @@ Each guide has the same shape: vocabulary, the lifecycle, top risks, test scenar
 
 **What transfers directly:** your travel experience with idempotency, reconciliation, refunds, supplier unreliability and state machines is the same skill set fintech and banking ask for. Use travel examples when answering fintech or banking questions and name the parallel explicitly. E-commerce is the closest relative of travel (carts, inventory, promotions, partial refunds), and telecom is the closest relative of banking (rating and billing over time, batch, reconciliation). Insurance shares the dated, long-lived contract logic of banking, and healthcare shares its audit and privacy obligations; healthcare is the one domain where the top risk is physical safety. Government work shares the effective-dated rules of insurance and the audit and privacy duties of healthcare, with accessibility as a legal duty. Automotive and IoT adds hardware, real-time limits and over-the-air updates, where a bad release can brick a fleet. Logistics resembles travel and telecom (event streams, third-party carriers, reconciliation), SaaS is the home of tenant isolation and entitlements, and gaming adds real-time behaviour and economies that players actively try to break.
 
-## 4. General Interview Questions
+## 4. Choosing a Technique
+
+The domain guides reuse the same techniques. Each one has a case where it misleads.
+
+| Technique | Use when | Avoid or do not rely on it when | Limits |
+|---|---|---|---|
+| **Invariants** (money conserved, stock never negative) | Many interleavings or rows, where exact expected values are hard | One exact result matters, such as a specific fee | A balanced ledger can still have paid the wrong account |
+| **Simulator or service virtualization** | You need timeouts, duplicates or rare errors on demand | It is the only evidence the integration works | It behaves as you believe the supplier does, and drifts |
+| **Vendor sandbox** | Confirming the real protocol and a few journeys | The bulk of regression, load or failure testing | Slow, rate-limited, shared and unlike production |
+| **Contract tests** | Separately deployed services or suppliers | Behaviour and business rules need proof | Check the shape of messages, not that the result is right |
+| **Controllable clock** | Expiry, accrual, billing cycles, effective dates | External systems that keep their own time | Every component must use it; a single direct time call breaks the test |
+| **Parallel run or comparison** | Migrations and rewrites of calculations | The new behaviour is meant to differ widely | Agreement can mean both are wrong |
+| **Golden files** | Message formats and complex documents | Output changes often, so people approve diffs blindly | Cover only the recorded cases |
+| **Property tests** | Optimizers, state machines, allocation | No property is stronger than "it did not crash" | Weak generators miss the interesting inputs |
+| **Reconciliation** | Money, stock and records across systems | Prevention is needed: it finds errors after they happen | Only compares what both sides record |
+| **Production synthetics** | Detecting supplier drift and broken journeys | It would move real money, data or goods without a safe undo | A few paths only; must be excluded from reporting |
+
+**What not to test is part of the strategy.** For each risk, name the cheapest layer that shows it, and say what you leave to suppliers, lower layers or monitoring.
+
+## 5. General Interview Questions
 
 ### Q1. What is the same, and what differs, between testing travel, fintech and banking?
 

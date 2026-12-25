@@ -1,6 +1,6 @@
 # SDET Domain: Telecom
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Rating and billing, mediation and CDRs, order-to-activate, real-time charging and revenue assurance. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Banking](SDET_Domain_Banking.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -85,6 +85,11 @@ Both flows cross many systems from different vendors, so most defects are in the
 - **Prepaid:** quota reservation, balance running out mid-call or mid-session, top-up during a session, concurrent sessions on the same balance, and negative balance rules.
 - Policy: throttling after the fair-use limit, spend caps and bill-shock alerts at the right thresholds.
 
+**5G charging**
+- 5G uses **converged charging**: one charging function (CHF) serves prepaid and postpaid over a REST-based interface, so test both through the same path: quota grant, update, release and failure of the function mid-session.
+- Several rating groups in one session, each with its own quota; records from the session and the balance agree.
+- **Network slicing:** usage is charged to the right slice and tariff, and service-level promises per slice are measured.
+
 **Mediation and records**
 - Duplicate CDRs are dropped, late CDRs go to the right period, malformed records are rejected and reprocessed, and record counts reconcile between the network, mediation and rating.
 - Roaming files: arrive late, out of order and for a previous cycle.
@@ -147,7 +152,7 @@ void dataUsageIsRatedAgainstRemainingAllowance(String name, long allowance, long
 ```java
 @Test
 void duplicateAndLateRecordsAreHandled() {
-    CallRecord original = cdr("A->B", "2026-11-30T23:59:50Z", 30);
+    CallRecord original = cdr("A->B", "2026-12-01T09:00:00Z", 30);  // current cycle: December
     mediation.ingest(original);
     mediation.ingest(original);                                   // exact duplicate from the network element
     mediation.ingest(cdr("A->C", "2026-11-12T10:00:00Z", 60));    // arrives late, belongs to an earlier cycle
@@ -232,12 +237,14 @@ sequenceDiagram
 | Batch | Bill run is correct and repeatable | Fixed bill date; run twice; compare totals |
 | Production | No leakage | Revenue-assurance counts at each hop |
 
+Not tested end to end: every tariff combination (covered by rating tables) and vendor network internals beyond the interfaces you own.
+
 ### 8.5 A traced end-to-end test
 
 1. Order a plan (10 GB, 100 minutes) on 10 June with a bill cycle starting on 1 June.
 2. Assert provisioning created the subscriber in the network and billing with the same plan id and dates.
-3. Replay a record file with 1,000 records where 20 are exact duplicates and 5 arrive 3 days late.
-4. Assert mediation passes 980 unique records plus 5 late ones, and none is billed twice.
+3. Replay a record file with 1,000 records: 20 are exact duplicates, and 5 of the 980 unique records arrive 3 days late.
+4. Assert mediation passes 980 records, including the 5 late ones, and none is billed twice.
 5. Run the bill cycle. Compare each charge with an independent rating calculation, including prorated first-month fee and allowance overage.
 6. Assert network records = rated records = billed records, apart from documented rejects.
 
@@ -343,3 +350,8 @@ sequenceDiagram
 ### Q5. How do you get realistic test data and environments in telecom?
 
 **Answer:** Synthetic, not copied: named subscriber profiles in each state (prepaid, postpaid, suspended, roaming, ported-in, eSIM) and a CDR generator for edge cases, so tests are reproducible and free of personal data. For the network side I use simulators and traffic generators, test SIMs on a lab network, and virtualized interfaces for vendor systems that are expensive to replicate. A controllable clock lets me run several billing cycles in minutes. Environment cost and availability are part of the strategy, so I decide which tests need the full vendor stack and keep the rest on simulators.
+
+### Practice prompts (answer aloud)
+
+1. Customers were billed twice for roaming data. How do you investigate, and which reconciliation check would have flagged it?
+2. Design the tests for a mid-cycle move from prepaid to postpaid.

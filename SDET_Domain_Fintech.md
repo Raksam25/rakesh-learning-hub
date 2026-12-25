@@ -1,6 +1,6 @@
 # SDET Domain: Fintech and Payments
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Payments: authorization and capture, idempotency, webhooks, money correctness, PCI and reconciliation. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Travel and Booking](SDET_Domain_Travel.md), [Banking](SDET_Domain_Banking.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -71,6 +71,12 @@ Each arrow can fail, time out, or arrive twice. The tests are about what the **s
 - Declines by reason: insufficient funds, expired card, suspected fraud, invalid CVV. The user message and the retry options are correct for each.
 - 3DS: frictionless success, challenge success, challenge failure, challenge timeout, user closes the tab.
 
+**Wallets and bank payments**
+- **Wallets** (Apple Pay, Google Pay): they pay with tokens rather than the card number. Test on real devices, merchant or domain verification, a removed or replaced card, and refunds back to the wallet.
+- **Bank debits** (for example SEPA Direct Debit): success is not final. The debit can fail or be returned days later, so test that goods, ledger and customer messages cope with a reversal.
+- **Redirect and bank-transfer methods:** the customer may never return. The result must come from the webhook or a status query, not the browser redirect. Test pending, expired and paid-after-timeout.
+- **Disputes:** won, lost and unanswered before the deadline; the fee and the ledger entries for each.
+
 **Reliability**
 - **Idempotency:** same key twice produces one charge; same key with a different body is rejected; a different key is treated as a new payment.
 - Timeout after the PSP accepted the charge: system reconciles by querying the PSP, not by blindly retrying.
@@ -103,9 +109,9 @@ Each arrow can fail, time out, or arrive twice. The tests are about what the **s
 @Test
 void roundingIsDeterministicAndTotalsMatch() {
     // Never use double for money.
-    BigDecimal price = new BigDecimal("19.995");
+    BigDecimal price = new BigDecimal("19.985");                      // HALF_EVEN gives 19.98, HALF_UP 19.99
     BigDecimal rounded = price.setScale(2, RoundingMode.HALF_EVEN);   // banker's rounding, matches the documented rule
-    assertThat(rounded).isEqualByComparingTo("20.00");
+    assertThat(rounded).isEqualByComparingTo("19.98");
 
     // Split a total across items without losing a cent
     List<Long> parts = Money.allocate(1000L, 3);                      // minor units: 334, 333, 333
@@ -269,6 +275,9 @@ stateDiagram-v2
     Created --> Pending : sent to PSP
     Pending --> Authorized : webhook authorized
     Pending --> Failed : webhook declined
+    Pending --> RequiresAction : 3DS challenge needed
+    RequiresAction --> Authorized : webhook authorized
+    RequiresAction --> Failed : challenge failed or abandoned
     Authorized --> Captured : capture confirmed
     Authorized --> Voided : authorization cancelled
     Authorized --> Expired : authorization timed out
@@ -277,9 +286,11 @@ stateDiagram-v2
     PartiallyRefunded --> Refunded : remaining refunded
     Captured --> Disputed : chargeback opened
     Disputed --> Captured : dispute won
+    Disputed --> ChargedBack : dispute lost
+    ChargedBack --> [*]
 ```
 
-A late or repeated webhook may arrive for a state we already passed. The processor must ignore it, not move backward.
+A late or repeated webhook may arrive for a state we already passed. The processor must never move the status backward. It ignores a repeat, but a late event that has not been applied yet (a capture arriving after the refund) must still be recorded in the ledger.
 
 #### Contracts and data ownership
 
@@ -312,7 +323,7 @@ sequenceDiagram
 - **Idempotency guard:** same key twice, same key with a different body, two parallel requests with one key.
 - **Inbox:** deliver duplicate, out-of-order and forged webhooks; the final state and ledger entries must be the same.
 - **State machine:** every `(from, to)` pair, including disputes.
-- **Outbox:** crash after the DB write and before publish; the event must still go out exactly once.
+- **Outbox:** crash after the DB write and before publish; the event must still go out. An outbox can send it twice, so consumers must deduplicate by event id.
 
 ## 9. Interview Questions with Answers
 

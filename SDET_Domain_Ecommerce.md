@@ -1,6 +1,6 @@
 # SDET Domain: E-commerce and Retail
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Carts, promotions, inventory and overselling, checkout, returns, search and peak load. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Travel and Booking](SDET_Domain_Travel.md), [Fintech and Payments](SDET_Domain_Fintech.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -37,8 +37,8 @@
 ## 2. Order lifecycle
 
 ```
-Browse/Search -> Cart -> Checkout (address, shipping, tax, promo, payment)
-  -> Order placed -> Payment authorized/captured -> Stock reserved -> Routed to warehouse/seller
+Browse/Search -> Cart -> Checkout (address, shipping, tax, promo) -> Stock reserved
+  -> Payment authorized/captured -> Order placed -> Routed to warehouse/seller
   -> Picked -> Packed -> Shipped (tracking) -> Delivered
   -> Return requested -> Received -> Refunded / Exchanged
 ```
@@ -92,7 +92,7 @@ Typical states: `Placed -> Paid -> Allocated -> Partially shipped -> Shipped -> 
 **Non-functional**
 - Load: realistic mix (browse heavy, few checkouts), cache hit ratios, a flash-sale spike with a waiting room, graceful degradation when tax, shipping or recommendation services are slow (checkout still works, optional widgets drop out).
 - Security: coupon and gift-card brute force, price tampering in the request, access to other customers' orders, card testing against the payment form, bot protection.
-- Accessibility and mobile: checkout works with a keyboard and a screen reader, and on slow mobile networks.
+- Accessibility and mobile: checkout works with a keyboard and a screen reader, and on slow mobile networks. In the EU, consumer e-commerce falls under the European Accessibility Act (applies since 28 June 2025; check scope and transition periods). See [accessibility testing](SDET_NonFunctional_Testing.md#3-accessibility-testing).
 
 ## 5. Test strategy
 
@@ -100,7 +100,7 @@ Typical states: `Placed -> Paid -> Allocated -> Partially shipped -> Shipped -> 
 |---|---|
 | **Pricing and promotion engine** | Unit and table-driven tests as pure functions. This is where most defects live, and where it is cheapest to test. |
 | **API** | Cart, checkout and order APIs with controlled stock and promotion fixtures. Cover idempotency and concurrency here. |
-| **Contract** | Between storefront, cart, OMS, payment, tax and shipping services. See contract testing in [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md). |
+| **Contract** | Between storefront, cart, OMS, payment, tax and shipping services. See [contract testing with Pact](SDET_Framework_Design.md#7-contract-testing-with-pact). |
 | **UI end to end** | A few critical journeys only: search to purchase, guest and logged in, a return. Keep them stable and fast. |
 | **Search** | Golden query set, run on every relevance or index change. |
 | **Load** | Separate profiles for browse, search and checkout. Rehearse peak events well before they happen. |
@@ -226,14 +226,16 @@ sequenceDiagram
 | Performance | Flash-sale behavior | Load test with the real catalog and a hot item |
 | Production | Stock and orders agree | Reconciliation of stock vs warehouse; oversell alert |
 
+Not tested end to end: every promotion and tax combination (covered by decision tables) and third-party internals such as the payment provider and carriers.
+
 ### 8.5 A traced end-to-end test
 
-1. Seed one item with stock 1 and a "10 percent off over 100" promotion.
-2. Start two shoppers at the same moment checking out that item.
+1. Seed item A (60.00, stock 1), item B (60.00, plenty of stock) and a "10 percent off over 100" promotion.
+2. Two shoppers, each with A and B in the cart, check out at the same moment.
 3. Assert exactly one order succeeds; the other gets a clear "out of stock" and is **not charged**.
-4. For the winner, assert order total, tax and discount equal the priced cart.
-5. Cancel the winner's payment step once (simulate failure after reserve). Assert the reservation is released after expiry and the stock returns to 1.
-6. Return one of two items bought and assert the refund includes the right share of the discount.
+4. For the winner, assert order total, tax and discount equal the priced cart (108.00 before tax).
+5. With fresh data, fail the payment step after the reserve. Assert the reservation is released and A's stock returns to 1.
+6. Return one of the winner's two items. Assert the refund follows the written policy: does dropping below 100 remove the discount from the item that is kept?
 
 ### 8.6 Lessons
 
@@ -336,3 +338,8 @@ sequenceDiagram
 ### Q5. A customer was refunded the wrong amount on a partially returned order. How do you test to prevent it?
 
 **Answer:** The refund must reverse exactly what was charged for the returned items: item price, the share of any order-level discount, tax and shipping rules. I build a decision table over multi-item orders with item-level and order-level promotions, tax-inclusive and exclusive prices, partial and multiple returns, and assert on the ledger entries and not only on the screen. Rounding is checked so that the refunds across all partial returns add up to the original charge and never exceed it.
+
+### Practice prompts (answer aloud)
+
+1. A flash sale oversold 300 units. Walk through the investigation and the test that would have caught it.
+2. Design the test approach for adding stackable gift cards to checkout.

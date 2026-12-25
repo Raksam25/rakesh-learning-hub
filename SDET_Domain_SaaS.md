@@ -1,6 +1,6 @@
 # SDET Domain: SaaS and Enterprise B2B
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Tenant isolation, SSO and SCIM, entitlements and metering, migrations and the data lifecycle. Part of the [SDET Domain Playbook](SDET_Domain_Playbook.md), which has the method for approaching an unfamiliar domain and the cross-domain comparison. Related domains: [Fintech and Payments](SDET_Domain_Fintech.md). General technique is in [SDET_Automation_Reference.md](SDET_Automation_Reference.md), [SDET_NonFunctional_Testing.md](SDET_NonFunctional_Testing.md) and [SDET_Quality_Leadership.md](SDET_Quality_Leadership.md).
 
@@ -121,12 +121,20 @@ static Stream<Endpoint> resourceEndpoints() {
 void tenantBCannotTouchTenantAResources(Endpoint e) {
     String idOfA = seed.createFor(tenantA, e.resourceType());
 
-    Response r = given().auth().oauth2(tokenFor(tenantB))
-                        .request(e.method(), e.path(), idOfA);
+    Response r = call(e, idOfA, tokenFor(tenantB));
 
     assertThat(r.statusCode()).isIn(403, 404);                 // never 200 or 204
     assertThat(r.asString()).doesNotContain(seed.marker(idOfA));
-    assertThat(seed.exists(tenantA, e.resourceType(), idOfA)).isTrue();   // a write or delete did not work either
+    assertThat(seed.isUnchanged(tenantA, e.resourceType(), idOfA)).isTrue();   // a write or delete did not work either
+
+    // control: the owner CAN make the same request, so the 403/404 was not a wrong URL or body
+    assertThat(call(e, idOfA, tokenFor(tenantA)).statusCode()).isBetween(200, 299);
+}
+
+static Response call(Endpoint e, String id, String token) {
+    RequestSpecification request = given().auth().oauth2(token);
+    if (e.hasBody()) request.contentType(ContentType.JSON).body(e.sampleBody());   // a valid body
+    return request.request(e.method(), e.path(), id);
 }
 ```
 
@@ -230,11 +238,13 @@ sequenceDiagram
 | Security | Authorization and secrets | Negative tests for each role; scan for missing tenant filters |
 | Production | Isolation and billing health | Canary tenants; alerts on cross-tenant query patterns |
 
+Not tested end to end: every combination of flags and plans (use pairwise selection) and the identity provider's internals.
+
 ### 8.5 A traced end-to-end test
 
 1. Create tenants T1 and T2 with data. Call every list and get endpoint as a T1 user using T2 ids; assert 404 or 403 and no data leaks, including in search and exports.
 2. Provision a user through SCIM and log in via the test IdP. Disable the user in the IdP and assert access ends within the agreed time.
-3. Send 1,000 usage events, 30 of them duplicates and 10 late. Assert the aggregate counts 1,000 and the late events land in the right period.
+3. Send 1,000 usage events: 30 are duplicates, and 10 of the 970 unique events arrive late. Assert the aggregates total 970 and the late events are handled by the late-event rule for their period.
 4. Downgrade T1 and assert the premium feature is blocked, existing data is retained and the invoice shows the prorated credit.
 5. Delete T1 and assert its data is gone from the database, search index and exports.
 
@@ -331,3 +341,8 @@ sequenceDiagram
 ### Q3. How do you test billing, usage metering and entitlements?
 
 **Answer:** Entitlements are a matrix of plan by feature by usage, so I test it with a table that includes boundary values (the last seat, the first over the limit) and transitions (upgrade, downgrade, trial end, cancellation). Metering needs idempotency, correct period assignment for late events and a reconciliation: the invoice equals the metered usage times the price book. A controllable clock lets me run billing periods in seconds. After a downgrade, data and configuration are kept and new use is blocked, so an upgrade restores the state.
+
+### Practice prompts (answer aloud)
+
+1. A customer saw another tenant's report by email. Walk through containment, investigation and the missing test.
+2. Design the tests for moving one large tenant to its own database with no downtime.
