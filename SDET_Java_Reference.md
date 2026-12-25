@@ -20,7 +20,6 @@
 12. [Modern Java for Test Code (Java 17 and 21)](#12-modern-java-for-test-code-java-17-and-21)
 13. [Test Libraries: JUnit 5, Mockito and AssertJ](#13-test-libraries-junit-5-mockito-and-assertj)
 14. [Build Tools, Dependencies and Logging](#14-build-tools-dependencies-and-logging)
-15. [Test Architect — Moved](#15-test-architect--moved)
 
 ---
 
@@ -1870,12 +1869,4 @@ log.info("created order id={} total={}", id, total);      // parameterised: no s
 
 ---
 
-## 15. Test Architect — Moved
-
-The Lead SDET / Test Architect topics that used to live here now have their own files:
-
-- [SDET_Framework_Design.md](SDET_Framework_Design.md): test pyramid and strategy, test data management, Testcontainers, observability, test code quality (SOLID), microservices testing, framework design principles.
-- [SDET_Automation_Reference.md](SDET_Automation_Reference.md): BDD/Cucumber, REST Assured, CI/CD, cloud and grid testing, performance testing.
-
-
-*Document covers SDET → Senior SDET scope. Section 15 links to the Lead SDET → Test Architect material.*
+*Document covers SDET → Senior SDET scope.*
