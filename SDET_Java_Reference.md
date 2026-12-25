@@ -107,59 +107,55 @@ public class LoginPage extends BasePage {
 ### 1.3 Inheritance — BaseTest
 ```java
 public class BaseTest {
-    protected WebDriver driver;
-
     @BeforeMethod
     public void setUp() {
-        driver = BrowserFactory.createDriver(BrowserType.CHROME);
-        DriverManager.setDriver(driver);
+        DriverManager.setDriver(BrowserType.CHROME.create(false));
     }
 
-    @AfterMethod
+    @AfterMethod(alwaysRun = true)    // still runs when setup or the test fails
     public void tearDown() {
         DriverManager.unload();
     }
+
+    protected LoginPage loginPage() { return new LoginPage(DriverManager.getDriver()); }
 }
 
-public class LoginTest extends BaseTest {
+public class LoginTest extends BaseTest {     // inherits setup, teardown and helpers
     @Test
     public void validLoginTest() {
-        new LoginPage(DriverManager.getDriver())
-            .loginAs("admin", "secret123")
-            .verifyWelcomeMessage("Welcome, Admin");
+        loginPage().loginAs("admin", "secret123")
+                   .verifyWelcomeMessage("Welcome, Admin");
     }
 }
 ```
+
+The full lifecycle with hooks is in [10.6](#106-template-method--basetest-lifecycle).
 
 ---
 
-### 1.4 Polymorphism — Strategy for Multiple Environments/Browsers
-Runtime polymorphism lets tests run against different implementations (browsers, environments, auth types) without changing test code.
+### 1.4 Polymorphism — Swappable Implementations
+Runtime polymorphism lets the same test code run against different implementations.
 
 ```java
-interface Browser {
-    WebDriver create();
+interface UserSeeder { void seed(User user); }
+
+class ApiUserSeeder implements UserSeeder {          // against a deployed environment
+    private final ApiClient apiClient;
+    ApiUserSeeder(ApiClient apiClient) { this.apiClient = apiClient; }
+    public void seed(User user) { apiClient.post("/users", user, User.class); }
 }
 
-class ChromeBrowser implements Browser {
-    public WebDriver create() {
-        ChromeOptions opts = new ChromeOptions();
-        opts.addArguments("--headless");
-        return new ChromeDriver(opts);
-    }
+class InMemoryUserSeeder implements UserSeeder {     // for fast component tests
+    final List<User> users = new ArrayList<>();
+    public void seed(User user) { users.add(user); }
 }
 
-class FirefoxBrowser implements Browser {
-    public WebDriver create() { return new FirefoxDriver(); }
-}
-
-// Polymorphic usage — test doesn't know which browser
-Browser browser = switch (System.getProperty("browser", "chrome")) {
-    case "firefox" -> new FirefoxBrowser();
-    default        -> new ChromeBrowser();
-};
-WebDriver driver = browser.create();
+// the caller depends only on the interface
+UserSeeder seeder = "local".equals(System.getProperty("env")) ? new InMemoryUserSeeder() : new ApiUserSeeder(apiClient);
+seeder.seed(testUser);
 ```
+
+For browsers and login methods, see [10.2](#102-factory--enum--browserdriver-creation) and [10.4](#104-strategy--test-flows--authentication).
 
 ---
 
@@ -196,6 +192,12 @@ public class InMemoryUserRepository implements UserRepository {
 
 **SDET benefit:** Tests remain fast and isolated; no DB required for unit-level tests.
 
+**When to use, and limits**
+
+- **Use** encapsulation and composition by default: pages hold a driver and expose actions.
+- **Avoid** deep inheritance; after one or two levels, `BaseTest` and `BasePage` collect things most subclasses do not need.
+- **Limits:** an interface with one implementation adds reading for no gain, and a fake can behave differently from the real thing.
+
 ---
 
 ## 2. Static, ThreadLocal & Parallel Test Safety
@@ -203,57 +205,52 @@ public class InMemoryUserRepository implements UserRepository {
 > **Concept background:** [Java Reference 1.5 Static vs Instance Members](Java_Complete_Reference.md#15-static-vs-instance-members) · [Java Reference 3.3 Synchronization](Java_Complete_Reference.md#33-synchronization)
 
 ### 2.1 Static Members in Test Frameworks
-Static members belong to the class — shared across all objects. In parallel tests, sharing a static `WebDriver` causes race conditions.
+Static members belong to the class, so every thread shares them. In parallel tests, a static `WebDriver` causes race conditions.
 
 ```java
-// WRONG — static driver shared across threads
+// WRONG — one driver shared by all threads
 public class BaseTest {
-    private static WebDriver driver;  // shared → tests interfere!
-}
-
-// CORRECT — ThreadLocal isolates driver per thread
-public class DriverManager {
-    private static final ThreadLocal<WebDriver> driverHolder = new ThreadLocal<>();
-
-    public static void setDriver(WebDriver driver) { driverHolder.set(driver); }
-    public static WebDriver getDriver()            { return driverHolder.get(); }
-    public static void unload() {
-        if (driverHolder.get() != null) {
-            driverHolder.get().quit();
-            driverHolder.remove();         // prevent memory leak
-        }
-    }
+    private static WebDriver driver;  // tests interfere!
 }
 ```
 
+Give each thread its own driver with `ThreadLocal`, as in the [`DriverManager` in 10.1](#101-singleton--drivermanager-thread-safe-per-thread).
+
 **Key rules:**
-- `ThreadLocal.remove()` must always be called in `@AfterMethod` — failure causes memory leaks, especially in thread pool environments.
-- Static constants (`static final`) are safe. Static mutable state (`static int count`) is not safe without synchronization.
+- Call `remove()` after every test, or a pooled thread keeps the old value and it cannot be garbage collected.
+- Constants (`static final` immutable values) are safe. Mutable static state (`static int count`) is not safe without synchronization.
 
 ---
 
 ### 2.2 ThreadLocal for Parallel Execution
+Run methods in parallel and pass the browser as a suite parameter:
+
 ```java
-// Full parallel-safe base test
-public class BaseTest {
+public class CrossBrowserTest {
 
     @BeforeMethod
     @Parameters("browser")
     public void setUp(@Optional("CHROME") String browser) {
-        WebDriver driver = BrowserType.valueOf(browser.toUpperCase()).create();
-        DriverManager.setDriver(driver);
-        DriverManager.getDriver().get(ConfigLoader.get("base.url"));
+        DriverManager.setDriver(BrowserType.valueOf(browser.toUpperCase()).create(false));
     }
 
-    @AfterMethod(alwaysRun = true)   // alwaysRun ensures cleanup even on failure
-    public void tearDown() {
-        DriverManager.unload();
-    }
+    @AfterMethod(alwaysRun = true)
+    public void tearDown() { DriverManager.unload(); }
 }
-
-// testng.xml for parallel execution
-// <suite name="Suite" parallel="methods" thread-count="5">
 ```
+
+```xml
+<suite name="Suite" parallel="methods" thread-count="5">
+  <parameter name="browser" value="firefox"/>
+  <test name="smoke"><classes><class name="tests.CrossBrowserTest"/></classes></test>
+</suite>
+```
+
+**When to use, and limits**
+
+- **Use** `ThreadLocal` when threads need their own copy of an object that is awkward to pass around.
+- **Avoid** it when a fixture, a method parameter or a field on a per-test object will do.
+- **Limits:** values do not follow work handed to other threads, and `ThreadLocal` does not make a shared account or database row safe.
 
 ---
 
@@ -349,18 +346,24 @@ public List<String[]> readTestData(String fileName) {
 ```java
 @Test
 public void criticalFlowTest() {
-    WebDriver driver = BrowserFactory.createDriver();
+    WebDriver driver = BrowserType.CHROME.create(false);
     try {
         new LoginPage(driver).loginAs("admin", "pass");
         // test steps
-    } catch (Exception e) {
+    } catch (Throwable t) {   // failed assertions are AssertionError, which is not an Exception
         captureScreenshot(driver, "criticalFlowTest_FAILED");
-        throw e;   // re-throw so TestNG marks test as FAILED
+        throw t;              // re-throw so TestNG marks the test as FAILED
     } finally {
         driver.quit();  // always quit, even on failure
     }
 }
 ```
+
+**When to use, and limits**
+
+- **Use** custom exceptions when the message can say what to fix, and always pass the cause along.
+- **Avoid** catching an exception only to log it or to carry on; the test then passes or fails for the wrong reason.
+- **Limits:** retries and sleeps hide timing problems. Prefer an explicit wait, and report every retry.
 
 ---
 
@@ -435,7 +438,7 @@ assertEquals(actualMenuItems, expectedMenuItems);
 | Collection | get | add | remove | Notes for Testing |
 |---|---|---|---|---|
 | ArrayList | O(1) | O(1) amortized | O(n) | Default choice for test data lists |
-| LinkedList | O(n) | O(1) ends | O(1) iterator | Use when heavy insert/delete in middle |
+| LinkedList | O(n) | O(1) ends | O(1) at ends or iterator | Rarely needed: reaching a middle position is O(n). Use `ArrayDeque` for queues |
 | HashSet | O(1) | O(1) | O(1) | Deduplication, membership checks |
 | TreeSet | O(log n) | O(log n) | O(log n) | Sorted output verification |
 | HashMap | O(1) | O(1) | O(1) | Key-value test data, config maps |
@@ -462,6 +465,12 @@ testSteps.removeIf(this::shouldSkip);
 // For parallel test listeners (fail-safe)
 List<String> failedTests = new CopyOnWriteArrayList<>(); // thread-safe, fail-safe
 ```
+
+**When to use, and limits**
+
+- **Use** `List` for ordered data, `Set` for membership and uniqueness, `Map` for lookups.
+- **Avoid** `Map<String, Object>` for API bodies that have a stable shape; a record catches mistakes at compile time.
+- **Limits:** `HashMap` and `HashSet` have no defined order, comparing as sets ignores duplicates, and none of the three basic types is thread-safe.
 
 ---
 
@@ -512,6 +521,12 @@ ApiResponse<OrderDto> response = apiClient.post("/orders", payload, OrderDto.cla
 response.assertSuccess();
 ```
 
+**When to use, and limits**
+
+- **Use** generics for utilities that really work for many types: response wrappers, waits, builders.
+- **Avoid** them when there is one type; a plain class is easier to read.
+- **Limits:** type arguments are erased at run time, so `List<User>.class` does not exist; reflection-based creation fails only when the test runs. The `PageFactory` above shares its name with Selenium's class, so rename it in real code.
+
 ---
 
 ## 6. Enums for Test Configuration
@@ -521,24 +536,7 @@ response.assertSuccess();
 Enums replace magic strings and provide compile-time safety across the framework.
 
 ```java
-// Browser configuration
-public enum BrowserType {
-    CHROME {
-        public WebDriver create() {
-            ChromeOptions opts = new ChromeOptions();
-            opts.addArguments("--headless", "--no-sandbox");
-            return new ChromeDriver(opts);
-        }
-    },
-    FIREFOX {
-        public WebDriver create() { return new FirefoxDriver(); }
-    },
-    EDGE {
-        public WebDriver create() { return new EdgeDriver(); }
-    };
-
-    public abstract WebDriver create();
-}
+// Browser configuration: see the BrowserType enum in section 10.2
 
 // Environment configuration
 public enum Environment {
@@ -561,9 +559,15 @@ BrowserType browser = BrowserType.valueOf(
 Environment env = Environment.valueOf(
     System.getProperty("env", "QA").toUpperCase());
 
-WebDriver driver   = browser.create();
+WebDriver driver   = browser.create(false);
 String    baseUrl  = env.baseUrl;
 ```
+
+**When to use, and limits**
+
+- **Use** enums for a small, fixed set of choices known when the code is written.
+- **Avoid** them for values that differ per team or change often, such as URLs and accounts; put those in configuration.
+- **Limits:** adding a value means a code change, and `valueOf` throws on a mistyped input.
 
 ---
 
@@ -582,7 +586,7 @@ if (expected == actual) { ... }
 
 // CORRECT — always use equals() for string comparison
 assertTrue(actual.equals(expected));
-assertEquals(actual, expected);   // TestNG / JUnit assertion
+assertEquals(actual, expected);   // TestNG order. JUnit is assertEquals(expected, actual)
 
 // Case-insensitive comparison
 assertEquals(actual.toLowerCase(), expected.toLowerCase());
@@ -634,6 +638,12 @@ String logEntry = "%-20s | %-10s | %-8s | %s".formatted(
     testName, status, duration + "ms", timestamp);
 ```
 
+**When to use, and limits**
+
+- **Use** exact comparison by default; loosen it (trim, ignore case, contains) only where the requirement allows.
+- **Avoid** building SQL or JSON by joining strings with values; use parameters and a serializer.
+- **Limits:** `contains` can pass on a wrong message, and `toLowerCase()` depends on the default locale unless you pass `Locale.ROOT`.
+
 ---
 
 ## 8. Concurrency for Parallel Test Execution
@@ -653,24 +663,21 @@ String logEntry = "%-20s | %-10s | %-8s | %s".formatted(
 ---
 
 ### 8.2 ThreadLocal — Core Pattern for Parallel Safety
+The driver version is in [10.1](#101-singleton--drivermanager-thread-safe-per-thread). Apply the same rule to any other per-thread value: clear all of them after each test, even if one cleanup step fails.
+
 ```java
-public class DriverManager {
-    private static final ThreadLocal<WebDriver> driver      = new ThreadLocal<>();
-    private static final ThreadLocal<String>    testName    = new ThreadLocal<>();
-    private static final ThreadLocal<String>    browserName = new ThreadLocal<>();
+public class TestContext {
+    private static final ThreadLocal<String> TEST_NAME = new ThreadLocal<>();
 
-    public static void setDriver(WebDriver d)    { driver.set(d); }
-    public static WebDriver getDriver()           { return driver.get(); }
-    public static void setTestName(String name)   { testName.set(name); }
-    public static String getTestName()            { return testName.get(); }
+    public static void setTestName(String name) { TEST_NAME.set(name); }
+    public static String getTestName()          { return TEST_NAME.get(); }
 
-    public static void unload() {
-        if (driver.get() != null) {
-            driver.get().quit();
+    public static void clear() {
+        try {
+            DriverManager.unload();
+        } finally {
+            TEST_NAME.remove();
         }
-        driver.remove();      // prevent ThreadLocal memory leak
-        testName.remove();
-        browserName.remove();
     }
 }
 ```
@@ -679,27 +686,35 @@ public class DriverManager {
 
 ### 8.3 ExecutorService for Parallel API Tests
 ```java
-// Run 10 API calls in parallel, collect results
-ExecutorService pool = Executors.newFixedThreadPool(5);
-List<Future<ApiResponse<OrderDto>>> futures = new ArrayList<>();
-
-for (String orderId : orderIds) {
-    futures.add(pool.submit(() -> apiClient.get("/orders/" + orderId, OrderDto.class)));
-}
-
-// Collect all results, fail if any had errors
-List<String> errors = new ArrayList<>();
-for (Future<ApiResponse<OrderDto>> f : futures) {
+@Test
+public void ordersAreAvailable() throws InterruptedException {
+    ExecutorService pool = Executors.newFixedThreadPool(5);
+    List<String> errors = new ArrayList<>();
     try {
-        ApiResponse<OrderDto> resp = f.get(10, TimeUnit.SECONDS);
-        if (resp.getStatusCode() != 200) errors.add("Order " + resp.getBody().getId() + " returned " + resp.getStatusCode());
-    } catch (TimeoutException e) {
-        errors.add("API call timed out");
-    }
-}
-pool.shutdown();
+        Map<String, Future<ApiResponse<OrderDto>>> futures = new LinkedHashMap<>();
+        for (String orderId : orderIds) {
+            futures.put(orderId, pool.submit(() -> apiClient.get("/orders/" + orderId, OrderDto.class)));
+        }
 
-assertTrue(errors.isEmpty(), "API errors:\n" + String.join("\n", errors));
+        // collect every result, so one failure does not hide the others
+        futures.forEach((orderId, future) -> {
+            try {
+                int status = future.get(10, TimeUnit.SECONDS).getStatusCode();
+                if (status != 200) errors.add("Order " + orderId + " returned " + status);   // no body needed
+            } catch (TimeoutException e) {
+                errors.add("Order " + orderId + " timed out");
+            } catch (ExecutionException e) {
+                errors.add("Order " + orderId + " failed: " + e.getCause());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                errors.add("Interrupted while waiting for " + orderId);
+            }
+        });
+    } finally {
+        pool.shutdownNow();   // also runs when something above throws
+    }
+    assertTrue(errors.isEmpty(), "API errors:\n" + String.join("\n", errors));
+}
 ```
 
 ---
@@ -731,14 +746,16 @@ private static final Semaphore driverPermits = new Semaphore(3);
 @BeforeMethod
 public void setUp() throws InterruptedException {
     driverPermits.acquire();
-    WebDriver driver = BrowserFactory.createDriver();
-    DriverManager.setDriver(driver);
+    DriverManager.setDriver(BrowserType.CHROME.create(false));
 }
 
 @AfterMethod(alwaysRun = true)
 public void tearDown() {
-    DriverManager.unload();
-    driverPermits.release();
+    try {
+        DriverManager.unload();
+    } finally {
+        driverPermits.release();   // a failed quit() must not lose the permit
+    }
 }
 ```
 
@@ -747,15 +764,24 @@ public void tearDown() {
 ### 8.6 CountDownLatch — Wait for Parallel Setup
 ```java
 // Seed test data in parallel before tests start
-CountDownLatch setupLatch = new CountDownLatch(3);
+List<Runnable> seeders = List.of(this::seedUsers, this::seedProducts, this::seedOrders);
+CountDownLatch setupLatch = new CountDownLatch(seeders.size());
+Queue<Throwable> failures = new ConcurrentLinkedQueue<>();
 
-executor.submit(() -> { seedUsers();    setupLatch.countDown(); });
-executor.submit(() -> { seedProducts(); setupLatch.countDown(); });
-executor.submit(() -> { seedOrders();   setupLatch.countDown(); });
+for (Runnable seeder : seeders) {
+    executor.submit(() -> {
+        try {
+            seeder.run();
+        } catch (Throwable t) {
+            failures.add(t);          // otherwise the error stays hidden inside the Future
+        } finally {
+            setupLatch.countDown();   // count down on failure too
+        }
+    });
+}
 
-boolean ready = setupLatch.await(30, TimeUnit.SECONDS);
-assertTrue(ready, "Test data setup timed out after 30s");
-// All data ready — tests can start
+assertTrue(setupLatch.await(30, TimeUnit.SECONDS), "Test data setup timed out after 30s");
+assertTrue(failures.isEmpty(), "Seeding failed: " + failures);
 ```
 
 ---
@@ -793,6 +819,12 @@ public class ScreenshotManager {
 private static final AtomicInteger counter = new AtomicInteger(0);
 String name = testName + "_" + counter.incrementAndGet() + ".png";
 ```
+
+**When to use, and limits**
+
+- **Use** concurrency for independent, I/O-bound work such as API calls and data seeding.
+- **Avoid** it inside a single UI flow: a `WebDriver` session is not safe to share between threads.
+- **Limits:** failures surface only when you collect the result, every wait needs a timeout, and `volatile` gives visibility but not atomic updates.
 
 ---
 
@@ -898,7 +930,7 @@ Consumer<WebDriver> acceptCookies = d -> {
 // Supplier — lazy test data (only created if needed)
 Supplier<User> testUser = () -> UserFactory.create()
     .withRole("ADMIN")
-    .withEmail("admin_" + System.currentTimeMillis() + "@test.com")
+    .withEmail("admin_" + UUID.randomUUID() + "@test.com")   // unique in parallel runs
     .build();
 ```
 
@@ -907,13 +939,19 @@ Supplier<User> testUser = () -> UserFactory.create()
 ### 9.5 var for Cleaner Test Code (Java 10+)
 ```java
 // Verbose
-List<Map<String, Object>> responseList = objectMapper.readValue(body, List.class);
+List<Map<String, Object>> rows = objectMapper.readValue(body, new TypeReference<>() {});
 
-// With var — type inferred, still type-safe
-var responseList = objectMapper.readValue(body, List.class);
+// With var, name the full type on the right: List.class would give a raw, unchecked List
+var responseList = objectMapper.readValue(body, new TypeReference<List<Map<String, Object>>>() {});
 var productPage  = new ProductPage(DriverManager.getDriver());
 var apiResponse  = apiClient.post("/checkout", payload, OrderDto.class);
 ```
+
+**When to use, and limits**
+
+- **Use** streams and lambdas to filter, map and group data.
+- **Avoid** them for steps with side effects or checked exceptions; a loop is clearer and easier to debug.
+- **Limits:** long chains give poor stack traces, `allMatch` is `true` for an empty stream (assert the size first), and `Optional` is meant for return values, not fields or parameters.
 
 ---
 
@@ -934,8 +972,11 @@ public class DriverManager {
     public static void setDriver(WebDriver driver) { DRIVER.set(driver); }
     public static WebDriver getDriver()            { return DRIVER.get(); }
     public static void unload() {
-        Optional.ofNullable(DRIVER.get()).ifPresent(WebDriver::quit);
-        DRIVER.remove();
+        try {
+            Optional.ofNullable(DRIVER.get()).ifPresent(WebDriver::quit);
+        } finally {
+            DRIVER.remove();   // cleared even if quit() throws
+        }
     }
 }
 ```
@@ -965,6 +1006,13 @@ public enum BrowserType {
             FirefoxOptions opts = new FirefoxOptions();
             if (headless) opts.addArguments("-headless");
             return new FirefoxDriver(opts);
+        }
+    },
+    EDGE {
+        public WebDriver create(boolean headless) {
+            EdgeOptions opts = new EdgeOptions();
+            if (headless) opts.addArguments("--headless=new");
+            return new EdgeDriver(opts);
         }
     },
     REMOTE {
@@ -1381,6 +1429,7 @@ public class ProductServiceTest {
 
     @Autowired private ProductService productService;
     @Autowired private ProductRepository productRepository;
+    @Autowired private EntityManager entityManager;   // jakarta.persistence
 
     @Test
     public void updatePrice_persistsChange() {
@@ -1388,12 +1437,17 @@ public class ProductServiceTest {
 
         productService.updatePrice(p.getId(), 15.00);
 
+        entityManager.flush();   // send the pending SQL to the database
+        entityManager.clear();   // forget cached objects, so the next read really queries
+
         Product updated = productRepository.findById(p.getId()).orElseThrow();
         assertEquals(15.00, updated.getPrice());
         // Transaction rolls back after test — DB left clean
     }
 }
 ```
+
+Without the flush and clear, `findById` returns the object already held in memory, so the test can pass although nothing reached the database. Rollback also does not undo work done on another thread, such as requests to a `RANDOM_PORT` server.
 
 ---
 
@@ -1481,11 +1535,17 @@ public class ProductController {
 | 422 Unprocessable | Semantic validation fail | Business rule violation |
 | 500 Server Error | Unexpected server error | Should never appear in happy path |
 
+**When to use, and limits**
+
+- **Use** slice tests (`@WebMvcTest`, `@DataJpaTest`) for one layer, and `@SpringBootTest` for a few wiring checks.
+- **Avoid** Spring altogether for plain business logic, and avoid mocking the class under test.
+- **Limits:** each different set of mocks and properties builds another context and slows the suite; H2 does not behave exactly like the production database.
+
 ---
 
 ## 12. Modern Java for Test Code (Java 17 and 21)
 
-> **Why this matters at senior level:** interviewers expect you to know what changed after Java 8, and to use it where it removes code. LTS versions to know: 11, 17, 21.
+> **Why this matters at senior level:** interviewers expect you to know what changed after Java 8, and to use it where it removes code. LTS versions to know: 11, 17, 21, 25.
 
 ### 12.1 Records for Test Data and DTOs
 A record is an immutable data carrier: constructor, accessors, `equals`, `hashCode` and `toString` are generated.
@@ -1547,9 +1607,9 @@ try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 |---|---|
 | Does it speed up CPU-bound work? | No. It only removes the cost of waiting on I/O. |
 | Do I still need a limit? | Yes. A million virtual threads can still overwhelm the system under test, so use a `Semaphore` (see §8.5). |
-| Pitfall | Pinning: blocking inside `synchronized` can pin the carrier thread on Java 21. Prefer `ReentrantLock`. |
+| Pitfall | Pinning: on Java 21 to 23, blocking inside `synchronized` pins the carrier thread, so prefer `ReentrantLock` there. Java 24 removed this (JEP 491), so Java 25 is not affected. |
 | `ThreadLocal` | Still works, but per-virtual-thread state is costly at large counts. Prefer passing context explicitly. |
-| Status | Structured concurrency (`StructuredTaskScope`) is a preview API in 21. Do not rely on it in production code. |
+| Status | Structured concurrency (`StructuredTaskScope`) is a preview API in 21 and still in preview in 25. Do not rely on it in production code. |
 
 ### 12.5 Interview Questions
 - **Records vs Lombok `@Value`?** Records are a language feature with no annotation processor and are safe for pattern matching. Lombok still helps with builders and mutable classes.
@@ -1706,7 +1766,6 @@ This replaces `Thread.sleep`. It is the Java equivalent of Playwright's `expect.
 <build><plugins>
   <plugin>                                        <!-- unit and component tests -->
     <artifactId>maven-surefire-plugin</artifactId>
-    <configuration><parallel>classes</parallel><threadCount>4</threadCount></configuration>
   </plugin>
   <plugin>                                        <!-- integration tests, runs in `verify` -->
     <artifactId>maven-failsafe-plugin</artifactId>
@@ -1719,6 +1778,8 @@ This replaces `Thread.sleep`. It is the Java equivalent of Playwright's `expect.
   </plugin>
 </plugins></build>
 ```
+
+Parallel settings depend on the test engine. For JUnit 5, use `junit-platform.properties` ([13.1](#131-junit-5-jupiter-for-framework-builders)); Surefire's `<parallel>` and `<threadCount>` apply to TestNG and JUnit 4.
 
 | Skill | Command or practice |
 |---|---|
