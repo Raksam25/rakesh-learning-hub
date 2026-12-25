@@ -1170,6 +1170,10 @@ public abstract class BaseTest {
     protected boolean isHeadless() {
         return Boolean.parseBoolean(ConfigLoader.get("headless"));
     }
+
+    // entry points, so test classes never handle the driver themselves
+    protected LoginPage loginPage()       { return new LoginPage(DriverManager.getDriver()); }
+    protected CheckoutFlow checkoutFlow() { return new CheckoutFlow(DriverManager.getDriver()); }
 }
 ```
 
@@ -1227,7 +1231,7 @@ public class AddToCartTest extends BaseTest {
 
     @Test(description = "User can add in-stock product to cart")
     public void addProductToCartTest() {
-        int cartCount = new LoginPage(DriverManager.getDriver())
+        int cartCount = loginPage()          // from BaseTest
             .loginAs("user@test.com", "Pass@123")
             .goToProducts()
             .searchFor("iPhone 15")
@@ -1267,8 +1271,8 @@ public class CheckoutFlow {
     }
 }
 
-// Test
-int count = new CheckoutFlow(DriverManager.getDriver())
+// Test (in a class that extends BaseTest)
+int count = checkoutFlow()
     .addFirstMatchToCart("user@test.com", "Pass@123", "iPhone 15");
 ```
 
