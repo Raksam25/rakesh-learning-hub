@@ -1,6 +1,6 @@
 # SDET Framework Design
 
-*Last updated: 2026-12-03.*
+*Last updated: 2026-12-25.*
 
 > Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, multi-team framework architecture, test impact analysis, mutation testing and flaky-test management. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §15.
 
@@ -123,6 +123,14 @@ Automate when a check is **repeated often, stable, deterministic, high-risk and 
   - Builder pattern for in-memory data
   - Testcontainers for isolated DB per test run
 - **Data cleanup:** `@Transactional` rollback, `@AfterEach` deletion, dedicated cleanup service
+- **Rollback limit:** `@Transactional` rollback works only when the test and the code under test share one transaction on one thread. It does not undo what a running server commits, as in API, end-to-end or `RANDOM_PORT` tests; delete the data there.
+
+| Approach | Use when | Watch out for |
+|---|---|---|
+| SQL scripts | Small, fixed reference data | Scripts break when the schema changes |
+| API setup | API and UI tests against a running system | Slower; setup fails if that API is broken |
+| Builders | Unit and component tests | Defaults can drift from real validation rules |
+| Database container | Tests that depend on real database behaviour | Start-up time; data still needs resetting between tests |
 
 ---
 
@@ -152,7 +160,10 @@ public class OrderRepositoryTest {
 ```
 - Also supports Kafka, Redis, MongoDB, LocalStack (AWS) containers
 - Container lifecycle, the singleton pattern, resetting the schema per class and CI notes: [Automation 7.12](SDET_Automation_Reference.md#712-testcontainers)
-- Each test run gets isolated, real infrastructure — no mocking needed
+- Each test run gets isolated, real infrastructure, so databases and queues need no mocks. Third-party services still need a virtual service
+- **Use when:** behaviour depends on the real database, broker or cache.
+- **Avoid when:** a unit test can prove the rule, or the runner cannot run containers.
+- **Limitations:** needs Docker (or a compatible runtime) locally and in CI; image pulls and start-up add time; a container does not match production data volume, topology or managed-service behaviour. Pin the image tag to the production version.
 
 ---
 
@@ -161,10 +172,19 @@ public class OrderRepositoryTest {
 - Allure reporting: `@Step`, `@Attachment`, `@Description`, severity levels
 - MDC (Mapped Diagnostic Context) for thread-specific log context in parallel runs:
   ```java
-  MDC.put("testName", result.getName());
-  MDC.put("threadId", String.valueOf(Thread.currentThread().getId()));
+  @BeforeMethod
+  public void startLogContext(Method method) {
+      MDC.put("testName", method.getName());
+      MDC.put("threadId", String.valueOf(Thread.currentThread().threadId()));   // getId() before Java 19
+  }
+
+  @AfterMethod(alwaysRun = true)
+  public void clearLogContext() {
+      MDC.clear();   // threads are reused, so old values would label the next test
+  }
   ```
 - Correlation IDs: pass `X-Correlation-ID` header in API tests to trace requests in server logs
+- **Limitations:** MDC does not follow work handed to another thread; too much logging hides the failure and fills CI storage; never log passwords, tokens or personal data, including in request and response attachments
 - Going further (OpenTelemetry, trace-based assertions in tests, testing alerts, observing the pipeline): [SDET_Observability.md](SDET_Observability.md)
 
 ---
@@ -173,7 +193,7 @@ public class OrderRepositoryTest {
 | SOLID Principle | Test Framework Application |
 |---|---|
 | **S** – Single Responsibility | Each Page Object handles ONE page; each utility class does ONE thing |
-| **O** – Open/Closed | Add new browsers via BrowserType enum — no existing code changes |
+| **O** – Open/Closed | Add a login method as a new `AuthStrategy` class, without editing the others (an enum such as `BrowserType` is simpler, but each new browser edits it) |
 | **L** – Liskov Substitution | Any BasePage subclass must be usable where BasePage is expected |
 | **I** – Interface Segregation | Don't force all pages to implement methods they don't use |
 | **D** – Dependency Inversion | Test depends on `AuthStrategy` interface, not `StandardLoginStrategy` |
@@ -185,13 +205,22 @@ public class OrderRepositoryTest {
 - Assertions inside page objects — assertions belong in test classes
 - `driver.findElement()` in test classes — always through page objects
 
+**Use SOLID** to decide where a change belongs. **Avoid** adding interfaces and layers for a case that has only one implementation: in test code, readability usually matters more.
+
 ---
 
 ## 6. Microservices Testing Strategy
 - **Consumer-Driven Contract Testing (Pact):** the consumer publishes a contract and the provider's CI verifies it, so cross-service compatibility is checked without an end-to-end environment. Full treatment in [section 7](#7-contract-testing-with-pact)
 - **Component Testing:** Test each microservice in isolation with mocked dependencies (WireMock)
 - **End-to-End Testing:** Full journey across services — Docker Compose to spin up all services
-- **Chaos Engineering basics:** Simulate service failures to verify resilience (Resilience4j tests)
+- **Chaos Engineering basics:** Inject service failures (for example with Toxiproxy or Chaos Mesh) to verify that timeouts, retries and circuit breakers such as Resilience4j work (see [9.6](#96-chaos-and-resilience-testing))
+
+| Type | Use when | Limitations |
+|---|---|---|
+| Component | Proving one service's logic and persistence | Mocks can drift from the real dependency, so pair with contract tests |
+| Contract | Services are released independently | Says nothing about business logic or deployment wiring |
+| End-to-end | A few journeys that must work across all services | Slow and flaky; Docker Compose for every service stops being practical as their number grows |
+| Failure injection | Proving timeouts and fallbacks | Needs a clear expected result, a small blast radius and a stop condition |
 
 ---
 
@@ -336,6 +365,8 @@ Contract tests **complement** the others. They let you drop most cross-service E
 - **Too many provider states**, which makes verification slow and brittle.
 - **Starting everywhere at once.** Begin with the one or two interfaces that break most often.
 
+**Avoid Pact when** the API is public with unknown consumers, the provider (often a third party) will not run verification, or one team releases both sides together and an integration test already covers them. Use a schema or OpenAPI diff check instead.
+
 ### 7.9 Common Interview Questions
 
 - *What is consumer-driven contract testing and why use it over E2E?* The consumer states its expectations, the provider proves it still meets them in its own pipeline. It is faster, independent of other services and points directly to the breaking change.
@@ -447,7 +478,7 @@ Ground rules: the production check must be **safe** (no real money, no real cust
 | **Feature flags** | Deploy code switched off, then enable for staff, a small percentage, then everyone; instant rollback by switching off | LaunchDarkly, Unleash, Flagsmith, the OpenFeature standard |
 | **Dark launch / shadow traffic** | A new component receives a copy of real traffic but its responses are not returned to users; you compare results | Service mesh or proxy mirroring, custom comparison |
 | **Canary release** | Send a small share of traffic to the new version and **automatically compare** error rate and latency with the old version before widening | Argo Rollouts, Flagger, cloud load balancers |
-| **Blue-green** | Run old and new versions side by side and switch traffic at once; rollback is switching back | Load balancer, Kubernetes |
+| **Blue-green** | Run old and new versions side by side and switch traffic at once; rollback is switching back, but it needs double capacity and a database schema both versions can use | Load balancer, Kubernetes |
 | **A/B and experiments** | Compare variants on user behavior (a product measure, not a defect hunt) | Experimentation platforms |
 | **Synthetic monitoring** | Scripted user journeys or API checks run on a schedule against production | Playwright scripts run by a monitoring service or scheduler, k6 checks |
 | **Real user monitoring (RUM)** | Collects real page performance and errors from users' browsers | Browser SDKs, observability suites |
@@ -770,6 +801,13 @@ Coverage says a line **ran**. It does not say a test would **notice** if the lin
 <!-- Pitest: only mutate the changed package, in CI on pull requests -->
 <plugin>
   <groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId>
+  <version>1.19.1</version>
+  <dependencies>
+    <!-- needed for JUnit 5: without it the run fails -->
+    <dependency>
+      <groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.1</version>
+    </dependency>
+  </dependencies>
   <configuration>
     <targetClasses><param>com.acme.payments.*</param></targetClasses>
     <mutationThreshold>70</mutationThreshold>
