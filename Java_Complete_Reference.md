@@ -89,6 +89,57 @@ public static void main(String[] args) {
 
 ---
 
+### Class Loading
+
+A class is loaded the first time it is needed, in three steps:
+
+1. **Loading:** find the `.class` bytes and create the `Class` object.
+2. **Linking:** verify the bytecode, prepare static fields with default values, resolve references.
+3. **Initialization:** run static initializers and static field assignments, once, thread-safely.
+
+Loaders form a chain: **bootstrap** (`java.base`), **platform** (other JDK modules) and **application** (your classpath). Each asks its parent first (**parent delegation**), so your own `java.lang.String` cannot replace the real one.
+
+```java
+System.out.println(String.class.getClassLoader());              // null: the bootstrap loader
+System.out.println(java.sql.Connection.class.getClassLoader()); // the platform loader
+System.out.println(Core.class.getClassLoader());                // the application loader
+
+Class<?> c = Class.forName("java.util.ArrayList");              // load by name at runtime
+Object list = c.getDeclaredConstructor().newInstance();         // reflection
+```
+
+| Error | Meaning |
+|---|---|
+| `ClassNotFoundException` | A load by name (`Class.forName`, `loadClass`) found nothing |
+| `NoClassDefFoundError` | The class was there at compile time but is missing, or failed to initialize, at run time |
+
+### Memory Leaks & Heap Dumps
+
+The garbage collector frees only objects that are **unreachable**. A leak in Java is an object you no longer need but still reference.
+
+```java
+static final Map<String, byte[]> CACHE = new HashMap<>();           // never evicted: a leak
+
+public static void main(String[] args) {
+    for (int i = 0; ; i++) CACHE.put("key-" + i, new byte[1_000_000]);
+}
+```
+
+Common causes: static collections and caches with no eviction, listeners never removed, `ThreadLocal` values left on pool threads, and unclosed resources.
+
+**Finding one:**
+
+| Step | Command |
+|---|---|
+| Watch the old generation keep growing across full GCs | `jstat -gcutil <pid> 1000` |
+| See which classes hold the most objects | `jcmd <pid> GC.class_histogram` |
+| Take a heap dump now | `jcmd <pid> GC.heap_dump /tmp/app.hprof` |
+| Dump automatically on `OutOfMemoryError` | start with `-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp` |
+
+Open the `.hprof` file in Eclipse MAT or VisualVM and follow the **path to GC roots** of the largest objects. A heap dump contains application data, so handle it as sensitive.
+
+---
+
 ## 1.2 Data Types
 
 ### Primitive Types
@@ -204,6 +255,34 @@ class Circle extends Shape {
 | Focus | Design – WHAT an object does | Implementation – HOW data is protected |
 | Level | Class/Type level | Object/Instance level |
 | Example | `Payment` interface with `pay()` | `BankAccount` with private balance |
+
+### Abstract Class vs Interface
+
+| Aspect | Abstract class | Interface |
+|---|---|---|
+| How many can a class use | Extends one | Implements many |
+| Instance fields | Yes | No (only `public static final` constants) |
+| Constructors | Yes | No |
+| Methods | Abstract and concrete, any access level | Abstract, `default`, `static`, `private` |
+| Choose it for | Shared state and code among closely related types (*is-a*) | A capability that unrelated types can have (*can-do*) |
+
+```java
+interface Refundable { void refund(long cents); }               // a capability any class can add
+interface Auditable  { default String audit() { return "audited " + getClass().getSimpleName(); } }
+
+abstract class Payment {                                  // shared state and a shared algorithm
+    protected final long cents;
+    protected Payment(long cents) { this.cents = cents; }
+    final String receipt() { return channel() + ": " + cents; }
+    abstract String channel();
+}
+
+final class CardPayment extends Payment implements Refundable, Auditable {
+    CardPayment(long cents) { super(cents); }
+    @Override String channel() { return "CARD"; }
+    @Override public void refund(long amount) { /* ... */ }
+}
+```
 
 ### 3. Inheritance
 
@@ -769,6 +848,48 @@ while (it.hasNext()) {
 
 ---
 
+### Immutable Collections (`List.of`, Java 9+)
+
+```java
+List<String> fixedList = List.of("a", "b");                     // unmodifiable, no nulls
+Set<Integer> ids = Set.of(1, 2, 3);                             // duplicates throw, order is unspecified
+Map<String, Integer> limits = Map.of("free", 10, "pro", 100);
+
+List<String> source = new ArrayList<>(List.of("x"));
+List<String> view = Collections.unmodifiableList(source);       // a read-only VIEW
+List<String> copy = List.copyOf(source);                        // an independent COPY
+source.add("y");                                                // view.size() is 2, copy.size() is 1
+
+Map<String, List<String>> byTeam = new HashMap<>();
+byTeam.computeIfAbsent("qa", k -> new ArrayList<>()).add("Asha");   // create the list on first use
+```
+
+`List.of` differs from `Arrays.asList`: `asList` allows `set` and `null` and writes through to the array. Immutable means the collection cannot change; the objects inside it still can.
+
+### Sequenced Collections (Java 21)
+
+`List`, `Deque`, `LinkedHashSet`, `LinkedHashMap` and sorted collections now share one API for the first element, the last element and reverse order.
+
+```java
+List<Integer> list = new ArrayList<>(List.of(1, 2, 3));
+list.getFirst();              // 1   (was list.get(0))
+list.getLast();               // 3   (was list.get(list.size() - 1))
+list.addFirst(0);             // [0, 1, 2, 3]
+list.removeLast();            // [0, 1, 2]
+list.reversed();              // [2, 1, 0], a view backed by the list
+
+LinkedHashSet<String> seen = new LinkedHashSet<>(List.of("a", "b", "c"));
+seen.getLast();               // "c"
+
+LinkedHashMap<String, Integer> scores = new LinkedHashMap<>();
+scores.put("x", 1);
+scores.put("y", 2);
+scores.firstEntry();          // x=1
+scores.pollLastEntry();       // removes and returns y=2
+```
+
+---
+
 ## 2.4 Exception Handling
 
 ### Hierarchy
@@ -950,6 +1071,92 @@ class Point {
 > **NOTE:** hashCode/equals contract: if `a.equals(b)` is true, then `a.hashCode() == b.hashCode()` must also be true. Violation causes `HashMap`/`HashSet` to break.
 
 **Project example** — `User` entity had `equals` based on `id`, but `hashCode` was the default (memory address). `Set<User>` allowed duplicate users and `HashMap` lookups failed after object state changed. Fix: both based on `id` field.
+
+---
+
+## 2.7 Date and Time (`java.time`)
+
+The `java.time` types are immutable and thread-safe. They replace `Date`, `Calendar` and `SimpleDateFormat`.
+
+| Type | Holds |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime` | Date and/or time with **no** time zone |
+| `Instant` | A point on the UTC timeline |
+| `ZonedDateTime` | Date, time and zone rules (handles daylight saving) |
+| `OffsetDateTime` | Date, time and a fixed UTC offset |
+| `Duration` / `Period` | Amount of time in seconds and nanos / in years, months and days |
+
+```java
+LocalDate date = LocalDate.of(2026, 1, 31);                     // date only
+LocalDate next = date.plusMonths(1);                            // 2026-02-28 (clamped to month end)
+long days = ChronoUnit.DAYS.between(date, next);                // 28
+
+Instant now = Instant.now();                                    // a point on the UTC timeline: store this
+ZonedDateTime india = ZonedDateTime.of(
+        LocalDateTime.of(2026, 3, 1, 9, 30), ZoneId.of("Asia/Kolkata"));
+Instant instant = india.toInstant();                            // 2026-03-01T04:00:00Z
+
+Duration timeout = Duration.ofSeconds(90);                      // time based
+Period age = Period.between(LocalDate.of(2000, 5, 1), date);    // date based: 25 years, 8 months
+
+DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");   // immutable, thread-safe
+LocalDate parsed = LocalDate.parse("05/04/2026", fmt);          // 5 April 2026
+
+Clock fixed = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+LocalDate today = LocalDate.now(fixed);                         // pass a Clock in to make tests repeatable
+```
+
+---
+
+## 2.8 File I/O (`java.nio.file`)
+
+```java
+Path file = dir.resolve("orders.csv");
+Files.writeString(file, "id,total\n1,20\n2,35\n");               // UTF-8 by default
+Files.writeString(file, "3,15\n", StandardOpenOption.APPEND);
+
+List<String> all = Files.readAllLines(file);                     // small files only
+
+int total;
+try (Stream<String> lines = Files.lines(file)) {                 // lazy: close it
+    total = lines.skip(1).mapToInt(l -> Integer.parseInt(l.split(",")[1])).sum();
+}
+
+try (BufferedWriter out = Files.newBufferedWriter(dir.resolve("out.txt"), StandardCharsets.UTF_8)) {
+    out.write("total=" + total);
+    out.newLine();
+}
+
+Files.copy(file, dir.resolve("backup.csv"), StandardCopyOption.REPLACE_EXISTING);
+Files.deleteIfExists(dir.resolve("backup.csv"));
+```
+
+Use `Files.lines` or a `BufferedReader` for large files, so the whole file is not held in memory. For binary data use `Files.newInputStream` and `newOutputStream`.
+
+---
+
+## 2.9 HTTP Client (Java 11+)
+
+The built-in `java.net.http.HttpClient` supports HTTP/1.1 and HTTP/2, with blocking and asynchronous calls.
+
+```java
+HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .build();                                               // immutable: reuse one instance
+
+HttpRequest request = HttpRequest.newBuilder(URI.create(args[0] + "/users"))
+        .timeout(Duration.ofSeconds(10))
+        .header("Content-Type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Asha\"}"))
+        .build();
+
+HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+System.out.println(response.statusCode() + " " + response.body());   // a 4xx or 5xx does not throw
+
+CompletableFuture<Integer> status = client
+        .sendAsync(request, HttpResponse.BodyHandlers.discarding())
+        .thenApply(HttpResponse::statusCode);
+```
 
 ---
 
@@ -1221,6 +1428,58 @@ if (lockA.tryLock(100, TimeUnit.MILLISECONDS)) {
     } finally { lockA.unlock(); }
 }
 ```
+
+---
+
+## 3.10 `ThreadLocal`
+
+Gives each thread its own copy of a variable. Typical uses: request or trace ids, and one `WebDriver` per thread in parallel tests.
+
+```java
+ThreadLocal<String> requestId = ThreadLocal.withInitial(() -> "none");
+
+ExecutorService pool = Executors.newFixedThreadPool(1);
+pool.submit(() -> {
+    requestId.set("req-42");
+    try {
+        handle(requestId.get());          // any method on this thread can read it
+    } finally {
+        requestId.remove();               // pool threads are reused: without this the value leaks
+    }
+}).get();
+String after = pool.submit(requestId::get).get();   // "none"
+pool.shutdown();
+```
+
+---
+
+## 3.11 Virtual Threads (Java 21)
+
+A **virtual thread** is scheduled by the JVM, not the operating system. When it blocks on I/O it is unmounted from its **carrier** (platform) thread, so millions of them are possible.
+
+```java
+try (ExecutorService exec = Executors.newVirtualThreadPerTaskExecutor()) {   // one thread per task
+    List<Future<Integer>> results = IntStream.range(0, 10_000)
+            .mapToObj(i -> exec.submit(() -> {
+                Thread.sleep(Duration.ofMillis(100));       // blocking parks the virtual thread only
+                return i;
+            }))
+            .toList();
+    System.out.println(results.getLast().get());            // 9999
+}                                                           // close() waits for all tasks
+
+Thread t = Thread.ofVirtual().name("worker").start(() -> System.out.println("hi"));
+t.join();
+```
+
+| Do | Avoid |
+|---|---|
+| Use them for blocking, I/O-bound work | Using them to speed up CPU-bound work |
+| Create one per task | Pooling them |
+| Limit access to a scarce resource with a `Semaphore` | Relying on pool size as the limit |
+| Keep `ThreadLocal` values small | Caching expensive objects per thread |
+
+**Pinning:** on Java 21, blocking inside a `synchronized` block keeps the carrier thread occupied; prefer `ReentrantLock` around blocking calls. Java 24 removed most of this limitation.
 
 ---
 
@@ -1547,6 +1806,33 @@ String result = switch (obj) {
     default        -> "unknown: " + obj;
 };
 ```
+
+---
+
+## 4.11 Java 21 — Record Patterns
+
+A record pattern checks the type and takes the record apart in one step. Patterns nest, and `when` adds a condition.
+
+```java
+record Point(int x, int y) {}
+record Line(Point from, Point to) {}
+
+static String describe(Object o) {
+    return switch (o) {
+        case Line(Point(var x1, var y1), Point(var x2, var y2)) when x1 == x2 -> "vertical line at x=" + x1;
+        case Line(Point from, Point to) -> "line from " + from + " to " + to;
+        case Point(int x, int y) when x == 0 && y == 0 -> "origin";
+        case Point(int x, int y) -> "point " + x + "," + y;
+        default -> "unknown";
+    };
+}
+
+static int sumOf(Object o) {
+    return (o instanceof Point(int x, int y)) ? x + y : 0;    // binds x and y in one step
+}
+```
+
+With a `sealed` interface the compiler knows every subtype, so the `switch` needs no `default` and fails to compile when a new subtype is not handled.
 
 ---
 

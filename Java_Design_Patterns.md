@@ -59,6 +59,22 @@ public class LazySingleton {
 }
 ```
 
+### Holder Idiom (lazy, thread-safe, no locking)
+
+The JVM initializes a class only on first use and does it thread-safely, so no `volatile` or `synchronized` is needed.
+
+```java
+public class HolderSingleton {
+    private HolderSingleton() {}
+
+    private static class Holder {                 // not loaded until getInstance() is first called
+        static final HolderSingleton INSTANCE = new HolderSingleton();
+    }
+
+    public static HolderSingleton getInstance() { return Holder.INSTANCE; }
+}
+```
+
 ### Enum Singleton (Best Practice — thread-safe, handles serialization automatically)
 
 ```java
@@ -511,6 +527,323 @@ public class LegacyLoggerAdapter implements LoggingService {
 - `Collections.enumeration(list)` — adapts `Iterator` to `Enumeration`
 - `InputStreamReader(InputStream)` — adapts byte stream to character stream
 - Spring `HandlerAdapter` — adapts different controller types to `DispatcherServlet`
+
+---
+
+## 1.10 Abstract Factory Pattern
+
+**Creational.** Create families of objects that belong together, without naming their concrete classes.
+
+```java
+interface Button   { String render(); }
+interface Checkbox { String render(); }
+
+interface GuiFactory {                            // creates one matching family
+    Button createButton();
+    Checkbox createCheckbox();
+}
+
+class MacFactory implements GuiFactory {
+    public Button createButton()     { return () -> "mac button"; }
+    public Checkbox createCheckbox() { return () -> "mac checkbox"; }
+}
+
+class WindowsFactory implements GuiFactory {
+    public Button createButton()     { return () -> "windows button"; }
+    public Checkbox createCheckbox() { return () -> "windows checkbox"; }
+}
+
+static String drawForm(GuiFactory gui) {          // never names a concrete widget
+    return gui.createButton().render() + ", " + gui.createCheckbox().render();
+}
+```
+
+**Use when:** products must match each other, such as one widget set per operating system.
+
+---
+
+## 1.11 Prototype Pattern
+
+**Creational.** Create a new object by copying an existing one.
+
+```java
+class Order {
+    final List<String> items;
+    String note = "";
+    Order() { items = new ArrayList<>(); }
+
+    Order(Order other) {                          // copy constructor: clearer than clone()
+        items = new ArrayList<>(other.items);     // copy the list, or both orders would share it
+        note = other.note;
+    }
+
+    Order copy() { return new Order(this); }
+}
+```
+
+**Use when:** building from scratch is expensive, or you want variations of a configured object. Decide for each field whether the copy is shallow or deep.
+
+---
+
+## 1.12 Command Pattern
+
+**Behavioural.** Turn a request into an object, so it can be queued, logged or undone.
+
+```java
+interface Command { void execute(); void undo(); }
+
+class AddText implements Command {
+    private final StringBuilder doc;
+    private final String text;
+    AddText(StringBuilder doc, String text) { this.doc = doc; this.text = text; }
+    public void execute() { doc.append(text); }
+    public void undo()    { doc.setLength(doc.length() - text.length()); }
+}
+
+class Editor {                             // the invoker knows only Command
+    private final Deque<Command> history = new ArrayDeque<>();
+    void run(Command c) { c.execute(); history.push(c); }
+    void undo()         { if (!history.isEmpty()) history.pop().undo(); }
+}
+```
+
+**Use when:** you need undo, job queues or macro actions.
+
+---
+
+## 1.13 Chain of Responsibility Pattern
+
+**Behavioural.** Pass a request along a chain of handlers until one deals with it or rejects it.
+
+```java
+record Request(String token, int callsToday, String body) {}
+
+abstract class Handler {
+    private Handler next;
+    Handler then(Handler following) { this.next = following; return following; }
+
+    String handle(Request r) {
+        String error = check(r);
+        if (error != null) return error;                  // stop the chain
+        return next == null ? "200 OK" : next.handle(r);  // or pass it on
+    }
+    abstract String check(Request r);
+}
+
+class AuthHandler extends Handler {
+    String check(Request r) { return r.token() == null ? "401" : null; }
+}
+class RateLimitHandler extends Handler {
+    String check(Request r) { return r.callsToday() >= 100 ? "429" : null; }
+}
+class BodyHandler extends Handler {
+    String check(Request r) { return r.body().isBlank() ? "400" : null; }
+}
+
+static Handler pipeline() {
+    Handler first = new AuthHandler();
+    first.then(new RateLimitHandler()).then(new BodyHandler());
+    return first;
+}
+```
+
+**Use when:** checks run in order and should be added or removed independently, as in servlet and security filter chains.
+
+---
+
+## 1.14 Iterator Pattern
+
+**Behavioural.** Walk through a collection without exposing how it is stored.
+
+```java
+class Countdown implements Iterable<Integer> {
+    private final int from;
+    Countdown(int from) { this.from = from; }
+
+    @Override public Iterator<Integer> iterator() {
+        return new Iterator<>() {
+            private int current = from;            // each iterator has its own position
+            public boolean hasNext() { return current > 0; }
+            public Integer next() {
+                if (!hasNext()) throw new NoSuchElementException();
+                return current--;
+            }
+        };
+    }
+}
+// for (int n : new Countdown(3)) ...   gives 3, 2, 1
+```
+
+**Use when:** your own type should work in a for-each loop.
+
+---
+
+## 1.15 State Pattern
+
+**Behavioural.** Let an object change its behaviour when its state changes, with one class per state.
+
+```java
+interface OrderState {
+    default OrderState pay()  { throw new IllegalStateException("cannot pay now"); }
+    default OrderState ship() { throw new IllegalStateException("cannot ship now"); }
+}
+class Pending implements OrderState { public OrderState pay()  { return new Paid(); } }
+class Paid    implements OrderState { public OrderState ship() { return new Shipped(); } }
+class Shipped implements OrderState {}
+
+class ShopOrder {
+    OrderState state = new Pending();
+    void pay()  { state = state.pay(); }           // no if/else on a status field
+    void ship() { state = state.ship(); }
+}
+```
+
+**Use when:** the same `if`/`switch` on a status field appears in many methods. Strategy looks similar, but there the caller chooses; here the states drive the transitions.
+
+---
+
+## 1.16 Facade Pattern
+
+**Structural.** Offer one simple interface over several subsystems.
+
+```java
+class Inventory { String reserve()  { return "reserved"; } }
+class Billing   { String charge()   { return "charged"; } }
+class Shipping  { String schedule() { return "scheduled"; } }
+
+class OrderFacade {                         // one call for the common path
+    private final Inventory inventory = new Inventory();
+    private final Billing billing = new Billing();
+    private final Shipping shipping = new Shipping();
+
+    List<String> placeOrder() {
+        return List.of(inventory.reserve(), billing.charge(), shipping.schedule());
+    }
+}
+```
+
+**Use when:** callers repeat the same sequence of calls.
+
+---
+
+## 1.17 Composite Pattern
+
+**Structural.** Treat single objects and groups of objects the same way.
+
+```java
+interface Node { long size(); }
+
+record FileNode(String name, long size) implements Node {}
+
+record Directory(String name, List<Node> children) implements Node {
+    public long size() {                           // same call for one file or a whole tree
+        return children.stream().mapToLong(Node::size).sum();
+    }
+}
+```
+
+**Use when:** the data is a tree: files and folders, menus, UI components.
+
+---
+
+## 1.18 Bridge Pattern
+
+**Structural.** Split an abstraction from its implementation so the two can grow independently.
+
+```java
+interface Device { void setVolume(int v); int volume(); }        // implementation side
+
+class Tv    implements Device { int v; public void setVolume(int x) { v = x; } public int volume() { return v; } }
+class Radio implements Device { int v; public void setVolume(int x) { v = x; } public int volume() { return v; } }
+
+class Remote {                                            // abstraction side
+    protected final Device device;
+    Remote(Device device) { this.device = device; }
+    void volumeUp() { device.setVolume(device.volume() + 10); }
+}
+class AdvancedRemote extends Remote {
+    AdvancedRemote(Device device) { super(device); }
+    void mute() { device.setVolume(0); }
+}
+// 2 remotes + 2 devices = 4 classes; subclassing every pair would need 2 x 2
+```
+
+**Use when:** two dimensions of variation would otherwise multiply subclasses.
+
+---
+
+## 1.19 SOLID Principles
+
+| Letter | Principle | In one line |
+|---|---|---|
+| **S** | Single Responsibility | A class has one reason to change |
+| **O** | Open/Closed | Open for extension, closed for modification |
+| **L** | Liskov Substitution | Subtypes work wherever the base type is expected |
+| **I** | Interface Segregation | No client depends on methods it does not use |
+| **D** | Dependency Inversion | Depend on abstractions, not concrete classes |
+
+### Single Responsibility
+
+```java
+// Before: one class that calculates, formats and saves. After: one reason to change each.
+record Invoice(List<Long> lines) { long total() { return lines.stream().mapToLong(Long::longValue).sum(); } }
+class InvoicePrinter    { String print(Invoice i) { return "Total: " + i.total(); } }
+class InvoiceRepository { final List<Invoice> saved = new ArrayList<>(); void save(Invoice i) { saved.add(i); } }
+```
+
+### Open/Closed
+
+```java
+// Add a discount by adding a class; checkout() does not change
+interface Discount { long apply(long cents); }
+class NoDiscount       implements Discount { public long apply(long c) { return c; } }
+class SeasonalDiscount implements Discount { public long apply(long c) { return c * 90 / 100; } }
+
+static long checkout(long cents, Discount discount) { return discount.apply(cents); }
+```
+
+### Liskov Substitution
+
+```java
+// A subtype must work wherever the parent is expected.
+// Bad: ReadOnlyFile extends File and throws from write(). Good: promise only what every type can do.
+interface Readable { String read(); }
+interface Writable extends Readable { void write(String data); }
+
+class ReadOnlyFile implements Readable { public String read() { return "fixed"; } }
+class TextFile implements Writable {
+    private String data = "";
+    public String read() { return data; }
+    public void write(String d) { data = d; }
+}
+```
+
+### Interface Segregation
+
+```java
+// Small interfaces: a basic printer is not forced to implement scan()
+interface Printer { String print(String doc); }
+interface Scanner { String scan(); }
+
+class BasicPrinter implements Printer { public String print(String d) { return "printed " + d; } }
+class OfficeMachine implements Printer, Scanner {
+    public String print(String d) { return "printed " + d; }
+    public String scan()          { return "scan"; }
+}
+```
+
+### Dependency Inversion
+
+```java
+// The service depends on an interface it receives, not on a concrete database class
+interface OrderStore { void save(String orderId); }
+
+class OrderService {
+    private final OrderStore store;
+    OrderService(OrderStore store) { this.store = store; }   // injected, so a test can pass a fake
+    void place(String orderId) { store.save(orderId); }
+}
+```
 
 ---
 

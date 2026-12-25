@@ -377,6 +377,48 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 }
 ```
 
+### Security configuration (`SecurityFilterChain`)
+
+The filter above does nothing until a filter chain uses it.
+
+```java
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter) throws Exception {
+        return http
+            .csrf(csrf -> csrf.disable())     // safe only because no cookie or session authenticates requests
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/auth/**", "/actuator/health/**").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .anyRequest().authenticated())               // keep the catch-all last
+            .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .build();
+    }
+
+    // A @Component filter is also auto-registered as a servlet filter; turn that second copy off
+    @Bean
+    FilterRegistrationBean<JwtAuthFilter> jwtRegistration(JwtAuthFilter filter) {
+        FilterRegistrationBean<JwtAuthFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    UserDetailsService users() {      // demo only: real users come from a database
+        return new InMemoryUserDetailsManager(
+            User.withUsername("asha").password("{noop}unused").roles("USER").build());
+    }
+}
+```
+
+Rules are checked top to bottom and the first match wins. Without the `exceptionHandling` line, a request with no credentials gets **403** rather than 401. Keep CSRF protection **on** for any application that authenticates with cookies.
+
 ---
 
 ## 1.7 Microservices Architecture
@@ -459,6 +501,383 @@ public class ProductService {
     }
 }
 ```
+
+---
+
+> Sections 1.8 to 1.15 and the security configuration in 1.6 were compiled and tested with Spring Boot 4.2.1 on Java 21, using H2 and an embedded Kafka broker. They share one example: a small product API.
+
+## 1.8 DTOs and Pagination
+
+Do not expose entities in the API. A **DTO** controls which fields a client can read or set, and lets the database change without breaking the contract.
+
+```java
+@Entity
+public class Product {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String name;
+    private BigDecimal price;
+    private int stock;
+
+    @Version                 // Hibernate checks and increments this on every update
+    private long version;
+
+    protected Product() {}   // required by JPA
+
+    public Product(String name, BigDecimal price, int stock) {
+        this.name = name; this.price = price; this.stock = stock;
+    }
+
+    public void reserve(int quantity) {
+        if (quantity > stock) throw new IllegalStateException("Not enough stock");
+        stock -= quantity;
+    }
+```
+
+```java
+// Request DTO: only the fields a client may set (no id, no version)
+public record ProductRequest(@NotBlank String name,
+                             @NotNull @Positive BigDecimal price,
+                             @PositiveOrZero int stock) {}
+```
+
+```java
+// Response DTO: the API contract stays stable when the entity changes
+public record ProductResponse(Long id, String name, BigDecimal price, int stock) {
+    static ProductResponse from(Product p) {
+        return new ProductResponse(p.getId(), p.getName(), p.getPrice(), p.getStock());
+    }
+}
+```
+
+```java
+public interface ProductRepository extends JpaRepository<Product, Long> {
+    Page<Product> findByNameContainingIgnoreCase(String name, Pageable pageable);
+}
+```
+
+```java
+@Service
+public class ProductService {
+    private final ProductRepository repository;
+
+    public ProductService(ProductRepository repository) { this.repository = repository; }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> search(String name, Pageable pageable) {
+        return repository.findByNameContainingIgnoreCase(name, pageable).map(ProductResponse::from);
+    }
+
+    @Cacheable(cacheNames = "products", key = "#id")       // the method runs only on a cache miss
+    @Transactional(readOnly = true)
+    public ProductResponse get(Long id) {
+        return ProductResponse.from(repository.findById(id).orElseThrow());
+    }
+
+    @Transactional
+    public ProductResponse create(ProductRequest request) {
+        Product product = new Product(request.name(), request.price(), request.stock());
+        return ProductResponse.from(repository.save(product));
+    }
+
+    @CacheEvict(cacheNames = "products", key = "#id")      // drop the stale entry after a change
+    @Transactional
+    public void reserve(Long id, int quantity) {
+        repository.findById(id).orElseThrow().reserve(quantity);   // saved at commit (dirty checking)
+    }
+}
+```
+
+```java
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+    private final ProductService service;
+
+    public ProductController(ProductService service) { this.service = service; }
+
+    // GET /api/products?name=lap&page=0&size=20&sort=price,desc
+    @GetMapping
+    public PagedModel<ProductResponse> search(@RequestParam(defaultValue = "") String name,
+                                              @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return new PagedModel<>(service.search(name, pageable));   // stable JSON: content + page
+    }
+
+    @PostMapping
+    public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
+        ProductResponse created = service.create(request);
+        return ResponseEntity.created(URI.create("/api/products/" + created.id())).body(created);
+    }
+}
+```
+
+`Pageable` is filled from the `page`, `size` and `sort` query parameters, with a maximum size of 2000 by default (`spring.data.web.pageable.max-page-size`). A `Page` runs an extra count query; return a `Slice` when you only need "is there a next page".
+
+---
+
+## 1.9 Optimistic Locking
+
+With `@Version` on the entity (above), the update becomes `UPDATE ... WHERE id = ? AND version = ?`. If someone else changed the row first, nothing matches and Spring throws `OptimisticLockingFailureException`, instead of silently overwriting their change.
+
+```java
+@RestControllerAdvice
+public class ConflictHandler {
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail onConflict(OptimisticLockingFailureException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "The record was changed by someone else. Reload and retry.");
+    }
+}
+```
+
+| | Optimistic (`@Version`) | Pessimistic (`@Lock(PESSIMISTIC_WRITE)`) |
+|---|---|---|
+| How | Check the version when writing | Lock the row when reading |
+| Good when | Conflicts are rare | Conflicts are frequent |
+| Cost | The loser retries or gets an error | Others wait; deadlocks are possible |
+
+To protect an edit across two requests, send the version to the client and compare it when the update comes back.
+
+---
+
+## 1.10 Database Migrations with Flyway
+
+Add `spring-boot-starter-flyway` (and the module for your database, such as `flyway-database-postgresql`). Scripts in `src/main/resources/db/migration` run once, in version order, at startup.
+
+`V1__create_product.sql`:
+
+```sql
+CREATE TABLE product (
+    id      BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name    VARCHAR(100)   NOT NULL,
+    price   NUMERIC(12, 2) NOT NULL,
+    stock   INT            NOT NULL,
+    version BIGINT         NOT NULL
+);
+```
+
+Never edit a script that has been applied: Flyway compares checksums and refuses to start. Add `V2__...` instead.
+
+`application.properties` for the example:
+
+```properties
+# Flyway owns the schema; Hibernate only checks that the entities match it
+spring.jpa.hibernate.ddl-auto=validate
+
+# Actuator: expose only what you need
+management.endpoints.web.exposure.include=health,info,metrics
+management.endpoint.health.probes.enabled=true
+
+# Kafka JSON messages
+spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JacksonJsonSerializer
+spring.kafka.consumer.value-deserializer=org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+spring.kafka.consumer.properties.spring.json.trusted.packages=demo
+spring.kafka.consumer.auto-offset-reset=earliest
+```
+
+---
+
+## 1.11 Caching
+
+Add `spring-boot-starter-cache` and enable it:
+
+```java
+// Keep these off the @SpringBootApplication class: slice tests such as @WebMvcTest
+// load that class and would then fail because they have no CacheManager
+@Configuration
+@EnableCaching       // without this, @Cacheable does nothing
+@EnableScheduling    // without this, @Scheduled never runs
+class CachingAndScheduling {}
+```
+
+`@Cacheable` and `@CacheEvict` are shown on `ProductService` above.
+
+- The default cache is an in-memory map with **no expiry**, one per instance. Use Caffeine for size and time limits, or Redis to share between instances.
+- Like `@Transactional`, it works through a proxy: a call from inside the same class skips the cache.
+- A read that runs between the eviction and the commit can cache the old value again, so set a time-to-live on data that changes.
+
+---
+
+## 1.12 Scheduling
+
+```java
+@Component
+public class StockReport {
+    private final ProductRepository repository;
+    final AtomicInteger runs = new AtomicInteger();
+
+    public StockReport(ProductRepository repository) { this.repository = repository; }
+
+    // fixedDelay: the next run starts this long after the previous one ends
+    @Scheduled(fixedDelayString = "${app.report.delay-ms:60000}")
+    public void report() {
+        System.out.println("Products in catalogue: " + repository.count());
+        runs.incrementAndGet();
+    }
+
+    // cron fields: second minute hour day month weekday
+    @Scheduled(cron = "0 0 2 * * *", zone = "UTC")
+    public void nightly() { /* runs at 02:00 UTC */ }
+}
+```
+
+By default all `@Scheduled` methods share **one thread**, so a slow job delays the others (`spring.task.scheduling.pool.size`). Every application instance runs the schedule; use a lock such as ShedLock when a job must run only once.
+
+---
+
+## 1.13 Actuator
+
+`spring-boot-starter-actuator` adds operational endpoints.
+
+| Endpoint | Shows |
+|---|---|
+| `/actuator/health` | UP or DOWN, from the health indicators |
+| `/actuator/health/liveness`, `/readiness` | Probes for Kubernetes |
+| `/actuator/metrics` | JVM, HTTP and pool metrics (Micrometer) |
+| `/actuator/info` | Build and application information |
+
+```java
+@Component
+public class CatalogHealthIndicator implements HealthIndicator {   // shows up as "catalog"
+    private final ProductRepository repository;
+
+    public CatalogHealthIndicator(ProductRepository repository) { this.repository = repository; }
+
+    @Override
+    public Health health() {
+        return Health.up().withDetail("products", repository.count()).build();
+    }
+}
+```
+
+Health details are hidden by default. Endpoints such as `env` and `heapdump` expose secrets, so expose only what you need and protect the rest.
+
+---
+
+## 1.14 Messaging with Kafka
+
+Add `spring-boot-starter-kafka`. The JSON serializer settings are in the properties file in 1.10.
+
+```java
+@Component
+public class OrderPublisher {
+    private final KafkaTemplate<String, OrderPlaced> kafka;
+
+    public OrderPublisher(KafkaTemplate<String, OrderPlaced> kafka) { this.kafka = kafka; }
+
+    public void publish(OrderPlaced event) {
+        // same key, same partition, so events for one order stay in order
+        kafka.send("orders", event.orderId(), event);
+    }
+}
+```
+
+```java
+@Component
+public class OrderListener {
+    private final ProductService products;
+    // demo only: production code records processed ids in the database, in the same transaction
+    private final Set<String> processed = ConcurrentHashMap.newKeySet();
+
+    public OrderListener(ProductService products) { this.products = products; }
+
+    @KafkaListener(topics = "orders", groupId = "inventory")
+    public void onOrder(OrderPlaced event) {
+        if (processed.contains(event.orderId())) return;    // delivery is at-least-once
+        products.reserve(event.productId(), event.quantity());
+        processed.add(event.orderId());
+    }
+}
+```
+
+- A **consumer group** shares the partitions of a topic; each partition goes to one consumer in the group, so order is kept per key.
+- By default a failing record is retried a few times, then logged and skipped. Send it to a dead-letter topic (`@RetryableTopic` or `DeadLetterPublishingRecoverer`) instead.
+- Wrap the deserializer in `ErrorHandlingDeserializer`, so one malformed message cannot block a partition.
+- Saving to the database and publishing are not one transaction. Use the **outbox pattern** when an event must not be lost.
+
+---
+
+## 1.15 Testing
+
+| Test | Loads | Use for |
+|---|---|---|
+| Plain JUnit and Mockito | Nothing | Business logic; fastest |
+| `@WebMvcTest` | Web layer | Status codes, validation, JSON, security rules |
+| `@DataJpaTest` | JPA and database | Queries, mappings, migrations |
+| `@SpringBootTest` | Everything | A few end-to-end wiring checks |
+
+In Spring Boot 4 the slice tests come from per-technology starters: `spring-boot-starter-webmvc-test`, `spring-boot-starter-data-jpa-test` and `spring-boot-starter-security-test`.
+
+```java
+@WebMvcTest(ProductController.class)                 // web layer only
+@Import({SecurityConfig.class, JwtService.class})    // use the real security rules
+class ProductControllerTest {
+    @Autowired MockMvc mvc;
+    @MockitoBean ProductService service;
+
+    @Test
+    void createsProduct() throws Exception {
+        when(service.create(any())).thenReturn(new ProductResponse(7L, "Pen", new BigDecimal("1.50"), 3));
+
+        mvc.perform(post("/api/products").with(user("asha"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "Pen", "price": 1.50, "stock": 3}"""))
+           .andExpect(status().isCreated())
+           .andExpect(header().string("Location", "/api/products/7"))
+           .andExpect(jsonPath("$.name").value("Pen"));
+    }
+
+    @Test
+    void rejectsBlankName() throws Exception {
+        mvc.perform(post("/api/products").with(user("asha"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "", "price": 1.50, "stock": 3}"""))
+           .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anonymousIsRejected() throws Exception {
+        mvc.perform(post("/api/products")).andExpect(status().isUnauthorized());
+    }
+}
+```
+
+```java
+@DataJpaTest                                   // JPA only, in-memory database, rolled back after each test
+class ProductRepositoryTest {
+    @Autowired ProductRepository repository;
+    @Autowired jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void searchesByNameOnePageAtATime() {
+        repository.save(new Product("Laptop", new BigDecimal("900.00"), 1));
+        repository.save(new Product("Lamp", new BigDecimal("20.00"), 1));
+        repository.save(new Product("Pen", new BigDecimal("1.50"), 1));
+
+        var page = repository.findByNameContainingIgnoreCase("la", PageRequest.of(0, 1));
+
+        assertThat(page.getContent()).hasSize(1);
+        assertThat(page.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void staleUpdateFails() {
+        Product stale = repository.saveAndFlush(new Product("Pen", new BigDecimal("1.50"), 5));
+        entityManager.detach(stale);                                  // our old copy (version 0)
+
+        repository.findById(stale.getId()).orElseThrow().reserve(1);  // someone else updates it
+        repository.flush();                                           // version becomes 1
+
+        stale.reserve(2);
+        assertThatThrownBy(() -> repository.saveAndFlush(stale))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+    }
+}
+```
+
+H2 is convenient but is not your production database; use Testcontainers to run repository tests against the real one.
 
 ---
 
