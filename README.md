@@ -5,7 +5,7 @@ Java, SDET practice, and AI-assisted development tooling. Everything here is
 plain Markdown, written to be read on GitHub: no build, no dependencies,
 nothing to install.
 
-Roughly 29,300 lines across 34 documents, each with its own table of
+Roughly 29,400 lines across 34 documents, each with its own table of
 contents.
 
 **Read it as a website:** https://raksam25.github.io/rakesh-learning-hub/ —
@@ -40,7 +40,7 @@ pick by the job you're doing, not the subject:
 | File | What it's for | Size |
 |---|---|---|
 | [`Java_Complete_Reference.md`](Java_Complete_Reference.md) | **Learn / revise the concept.** Prose explanations with worked code: JVM memory model, OOP, collections, concurrency, Java 8–21 features (including virtual threads), `java.time`, file I/O, the HTTP client and memory-leak basics, plus cheat-sheet tables. | 1.9k lines, 5 sections |
-| [`Java_Design_Patterns.md`](Java_Design_Patterns.md) | **Design patterns in Java.** 18 creational, behavioural and structural patterns and the SOLID principles with worked code, plus a summary table. | 880 lines, 2 sections |
+| [`Java_Design_Patterns.md`](Java_Design_Patterns.md) | **Design patterns in Java.** 18 creational, behavioural and structural patterns and the SOLID principles with worked code, plus a summary table. | 962 lines, 2 sections |
 | [`Spring_Boot_Reference.md`](Spring_Boot_Reference.md) | **Spring Boot and microservices.** IoC and dependency injection, auto-configuration, REST, Data JPA, transactions, JWT security, microservices, DTOs and pagination, locking, Flyway, caching, scheduling, Actuator, Kafka and testing, plus an annotations quick reference. | 975 lines, 2 sections |
 | [`Java_DSA_Practice_Questions.md`](Java_DSA_Practice_Questions.md) | **Drill problem-solving.** ~620 practice problems grouped by topic, from loops and digit manipulation to trees, graphs and DP, each with constraints, a worked example and a "key pointer" where there's a non-obvious trick. Ends with reusable solution templates. | 2.6k lines, 21 topics |
 | [`Java_Concept_Questions.md`](Java_Concept_Questions.md) | **Drill the concepts.** Question-style practice on the JVM, exceptions, design patterns, Spring Boot, OOP, collections and concurrency, plus brain teasers (split out of the DSA bank). | 855 lines, 8 topics |

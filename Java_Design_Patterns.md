@@ -23,7 +23,7 @@ Design patterns are reusable solutions to commonly occurring problems in softwar
 
 ## 1.1 Singleton Pattern
 
-**Definition:** Ensures only one instance of a class exists per JVM. Provides a global access point to that instance.
+**Definition:** Ensures only one instance of a class exists (strictly, one per class loader). Provides a global access point to that instance.
 
 ### Eager Initialization
 
@@ -112,13 +112,22 @@ This shows the singleton mechanics only. A single `Connection` is not safe to sh
 - Database connection pools — HikariCP, c3p0
 - `Runtime.getRuntime()` — JVM runtime singleton
 
+- **Use when:** exactly one shared object must coordinate access to something, such as a configuration or a registry.
+- **Avoid when:** it would hold changeable business data that many callers share, or tests need to replace it. In Spring, use a singleton bean and inject it.
+- **Limitations:** hidden global state and dependencies; hard to mock; eager and hand-written versions can be broken by reflection or serialization (an enum cannot); every thread shares it, so it must be thread-safe.
+
 ---
 
 ## 1.2 Factory Pattern
 
 **Problem:** Tight coupling via `new` keyword. When you write `new ConcreteClass()`, your code is tightly coupled to that specific implementation.
 
-**Solution:** A factory method returns an interface type, hiding the instantiation logic from the caller.
+**Solution:** A factory returns an interface type, hiding the instantiation logic from the caller.
+
+Two things are often both called "factory":
+
+- **Simple factory** (below): one method picks the class. A common idiom, but not one of the Gang of Four patterns.
+- **[Factory Method](#factory-method):** a base class declares the creation method and each subclass decides what to create.
 
 ```java
 // Interface
@@ -151,6 +160,22 @@ Shape s = ShapeFactory.create("circle", 5.0);
 s.draw();
 ```
 
+### Factory Method
+
+```java
+abstract class ShapeReport {
+    protected abstract Shape createShape();      // the factory method
+
+    String describe() {                          // shared logic, unaware of the concrete shape
+        return "area = " + Math.round(createShape().area());
+    }
+}
+
+class CircleReport extends ShapeReport {
+    @Override protected Shape createShape() { return new Circle(5.0); }
+}
+```
+
 ### Enum-Based Factory (Best Practice for fixed set of types)
 
 ```java
@@ -175,6 +200,11 @@ public enum BrowserType {
 ```
 
 **Project example** — `NotificationFactory.create(channel)` returns `EmailNotifier`, `SMSNotifier`, or `PushNotifier` based on user preference. Adding WhatsApp required only adding a new class and a factory entry — no changes to `NotificationService`.
+
+- **Use when:** the caller should not know which concrete class it gets, or the choice depends on input or configuration.
+- **Avoid when:** there is only one implementation, or a plain constructor is clear enough.
+- **Limitations:** a simple factory's `switch` changes for every new type; a string key fails only at run time; Factory Method needs one creator subclass per product.
+- **Compare:** Factory Method creates **one** product; [Abstract Factory](#110-abstract-factory-pattern) creates a **family** that must match.
 
 ---
 
@@ -232,6 +262,10 @@ User user = new User.Builder("Alice", "alice@example.com")
 - Java 11 `HttpRequest.newBuilder().uri(...).GET().build()`
 - Spring `MockMvcRequestBuilders.get('/path').param(...).accept(...)`
 
+- **Use when:** a class has several optional parameters, or should be immutable but is built step by step.
+- **Avoid when:** there are only two or three fields; a constructor or a `record` is shorter.
+- **Limitations:** much extra code without Lombok; a missing required value shows up only at run time unless the builder's constructor takes it; a builder is not thread-safe.
+
 ---
 
 ## 1.4 Strategy Pattern
@@ -283,6 +317,11 @@ checkout.checkout(999.0);
 - Spring Security `PasswordEncoder` — swap password-hashing algorithms
 - `ThreadPoolExecutor` `RejectedExecutionHandler` — choose what happens when the queue is full
 
+- **Use when:** several ways of doing one job must be swapped at run time, or a growing `if`/`switch` picks an algorithm.
+- **Avoid when:** there are only one or two fixed variants; a lambda or a plain `if` is enough.
+- **Limitations:** the caller must know the strategies to choose one; more classes; all strategies share one method signature, even if some need less data.
+- **Compare:** [State](#115-state-pattern) has the same shape, but the states change themselves; a strategy is chosen from outside.
+
 ---
 
 ## 1.5 Observer Pattern
@@ -299,7 +338,7 @@ public interface StockObserver {
 public interface StockSubject {
     void registerObserver(StockObserver observer);
     void removeObserver(StockObserver observer);
-    void notifyObservers();
+    void notifyObservers(String symbol, double price);
 }
 
 // Concrete Subject
@@ -312,12 +351,11 @@ public class StockMarket implements StockSubject {
 
     public void updatePrice(String symbol, double price) {
         prices.put(symbol, price);
-        notifyObservers();
+        notifyObservers(symbol, price);
     }
 
-    public void notifyObservers() {
-        prices.forEach((symbol, price) ->
-            observers.forEach(o -> o.update(symbol, price)));
+    public void notifyObservers(String symbol, double price) {    // only the changed price
+        observers.forEach(o -> o.update(symbol, price));
     }
 }
 
@@ -335,6 +373,10 @@ public class MobileApp implements StockObserver {
 - `java.util.EventListener` — GUI event listeners (`ActionListener`, `MouseListener`)
 - Spring `ApplicationEvent` and `ApplicationListener`
 - RxJava / Project Reactor — reactive streams are observer pattern
+
+- **Use when:** several parts must react to an event and the publisher should not know them.
+- **Avoid when:** the steps must run in a fixed order, the publisher needs a result, or only one listener will ever exist.
+- **Limitations:** forgotten observers cause memory leaks; order is not guaranteed by the pattern; in a synchronous version one slow or failing observer affects the rest; the flow is harder to trace; adding or removing observers during notification needs care.
 
 ---
 
@@ -375,6 +417,11 @@ public class CsvToDbMigration extends DataMigration {
 - Spring `AbstractController.handleRequest()`
 - TestNG/JUnit lifecycle: `@BeforeClass`, `@BeforeMethod`, `@Test`, `@AfterMethod`, `@AfterClass`
 - `HttpServlet.service()` — routes to `doGet`/`doPost` via template method
+
+- **Use when:** several classes follow the same steps in the same order and differ only in some of them.
+- **Avoid when:** the variations need to be combined or changed at run time; use Strategy.
+- **Limitations:** relies on inheritance, so a subclass is tied to the base class and has no other parent; changing the skeleton affects every subclass; many steps are hard to follow.
+- **Compare:** Template Method varies steps by **inheritance**; Strategy swaps the whole algorithm by **composition**.
 
 ---
 
@@ -434,6 +481,11 @@ notifier.send("Server down!");  // sends via Email + SMS + Slack
 - Java I/O: `new BufferedReader(new InputStreamReader(new FileInputStream("file.txt")))`
 - `new GZIPOutputStream(new FileOutputStream("data.gz"))` — adds compression to any output stream
 
+- **Use when:** behaviour must be added in different combinations, without a subclass for each combination.
+- **Avoid when:** there is one fixed addition, or callers depend on the concrete class of the wrapped object.
+- **Limitations:** wrapping order changes behaviour; deep stacks are hard to debug; the wrapper is a different object, so `instanceof` and `==` against the original fail.
+- **Compare:** Decorator **adds** behaviour, [Proxy](#18-proxy-pattern) **controls access**, [Adapter](#19-adapter-pattern) **changes the interface**.
+
 ---
 
 ## 1.8 Proxy Pattern
@@ -492,6 +544,10 @@ public class ImageProxy implements Image {
 - Hibernate lazy-loaded entities — entity is a proxy until fields are accessed
 - `java.lang.reflect.Proxy` — dynamic proxy for interfaces
 
+- **Use when:** access to an object needs control: lazy loading, permission checks, caching, transactions or remote calls.
+- **Avoid when:** the object is cheap and needs no control; the extra layer only hides the call.
+- **Limitations:** added indirection and a slower first call; the lazy example above is not thread-safe; in Spring, a method calling another method of the same class skips the proxy, so `@Transactional` or `@Cacheable` has no effect there; Hibernate lazy fields fail after the session closes.
+
 ---
 
 ## 1.9 Adapter Pattern
@@ -528,6 +584,11 @@ public class LegacyLoggerAdapter implements LoggingService {
 - `InputStreamReader(InputStream)` — adapts byte stream to character stream
 - Spring `HandlerAdapter` — adapts different controller types to `DispatcherServlet`
 
+- **Use when:** existing or third-party code has the right behaviour but the wrong interface.
+- **Avoid when:** you own both sides and can simply change one of them.
+- **Limitations:** one more layer to maintain; cannot supply features the wrapped class lacks; differences in errors or meaning can be hidden.
+- **Compare:** An adapter converts **one** interface into another; a [Facade](#116-facade-pattern) puts a **simpler** one over several classes.
+
 ---
 
 ## 1.10 Abstract Factory Pattern
@@ -558,7 +619,9 @@ static String drawForm(GuiFactory gui) {          // never names a concrete widg
 }
 ```
 
-**Use when:** products must match each other, such as one widget set per operating system.
+- **Use when:** products must match each other, such as one widget set per operating system.
+- **Avoid when:** there is only one product, or the families never vary.
+- **Limitations:** adding a new product type (say, `Menu`) means changing the factory interface and every factory; many small classes.
 
 ---
 
@@ -581,7 +644,9 @@ class Order {
 }
 ```
 
-**Use when:** building from scratch is expensive, or you want variations of a configured object. Decide for each field whether the copy is shallow or deep.
+- **Use when:** building from scratch is expensive, or you want variations of a configured object.
+- **Avoid when:** a constructor is cheap, or the object is immutable and can simply be shared.
+- **Limitations:** you must decide for each field whether the copy is shallow or deep; circular references are hard to copy; new fields are easy to forget; `Cloneable` is best avoided.
 
 ---
 
@@ -607,7 +672,10 @@ class Editor {                             // the invoker knows only Command
 }
 ```
 
-**Use when:** you need undo, job queues or macro actions.
+- **Use when:** you need undo, job queues, retries or macro actions.
+- **Avoid when:** a direct method call or a lambda does the job and nothing is stored.
+- **Limitations:** one class per action; undo must capture enough earlier state; an unlimited history uses memory.
+- **Compare:** A command says **what to do** and can be stored; a strategy says **how to do** something.
 
 ---
 
@@ -647,7 +715,9 @@ static Handler pipeline() {
 }
 ```
 
-**Use when:** checks run in order and should be added or removed independently, as in servlet and security filter chains.
+- **Use when:** checks run in order and should be added or removed independently, as in servlet and security filter chains.
+- **Avoid when:** exactly one known handler deals with each request.
+- **Limitations:** a request may reach the end unhandled unless there is a default; order matters; long chains are hard to debug.
 
 ---
 
@@ -674,7 +744,9 @@ class Countdown implements Iterable<Integer> {
 // for (int n : new Countdown(3)) ...   gives 3, 2, 1
 ```
 
-**Use when:** your own type should work in a for-each loop.
+- **Use when:** your own type should work in a for-each loop without exposing its internals.
+- **Avoid when:** a `List`, `Set` or stream already gives what you need; return that.
+- **Limitations:** one direction and one pass per iterator; changing the collection while iterating usually throws `ConcurrentModificationException`.
 
 ---
 
@@ -698,7 +770,10 @@ class ShopOrder {
 }
 ```
 
-**Use when:** the same `if`/`switch` on a status field appears in many methods. Strategy looks similar, but there the caller chooses; here the states drive the transitions.
+- **Use when:** the same `if`/`switch` on a status field appears in many methods.
+- **Avoid when:** there are only a few states and transitions; an `enum` with a `switch` is easier to read.
+- **Limitations:** one class per state; the transitions are spread across classes; saving the state needs a mapping to and from a stored value.
+- **Compare:** Strategy looks similar, but there the caller chooses; here the states drive the transitions.
 
 ---
 
@@ -722,7 +797,9 @@ class OrderFacade {                         // one call for the common path
 }
 ```
 
-**Use when:** callers repeat the same sequence of calls.
+- **Use when:** callers repeat the same sequence of calls, or should not depend on a complex subsystem.
+- **Avoid when:** it would only forward single calls.
+- **Limitations:** can grow into a class that does everything; may hide options some callers need; it does not handle a failed step for you (the example above has no rollback).
 
 ---
 
@@ -742,7 +819,9 @@ record Directory(String name, List<Node> children) implements Node {
 }
 ```
 
-**Use when:** the data is a tree: files and folders, menus, UI components.
+- **Use when:** the data is a tree and callers should treat one item and a group alike: files and folders, menus, UI components.
+- **Avoid when:** the data is flat, or leaves and groups need quite different operations.
+- **Limitations:** the shared interface can end up with methods that make no sense for leaves; deep trees can overflow the stack with recursion; cycles must be prevented.
 
 ---
 
@@ -765,10 +844,13 @@ class AdvancedRemote extends Remote {
     AdvancedRemote(Device device) { super(device); }
     void mute() { device.setVolume(0); }
 }
-// 2 remotes + 2 devices = 4 classes; subclassing every pair would need 2 x 2
+// With 3 remotes and 3 devices: 6 classes, against 9 if every pair needed its own subclass
 ```
 
-**Use when:** two dimensions of variation would otherwise multiply subclasses.
+- **Use when:** two dimensions of variation would otherwise multiply subclasses.
+- **Avoid when:** only one side varies.
+- **Limitations:** more indirection; hard to add later if the two sides are already mixed; the implementation interface must suit every abstraction.
+- **Compare:** Bridge is designed **up front** to separate two sides; Adapter fixes a mismatch **afterwards**.
 
 ---
 
@@ -855,8 +937,8 @@ class OrderService {
 
 | Pattern | Category | Problem Solved | Java / Spring Example |
 |---|---|---|---|
-| Singleton | Creational | Only one instance per JVM | Spring beans (default), `Runtime.getRuntime()` |
-| Factory Method | Creational | Decouple object creation from usage | Spring `BeanFactory`, `WebDriverFactory` |
+| Singleton | Creational | Only one instance per class loader | Spring beans (default), `Runtime.getRuntime()` |
+| Factory (simple / Factory Method) | Creational | Decouple object creation from usage | Spring `BeanFactory`, `WebDriverFactory` |
 | Abstract Factory | Creational | Create families of related objects | Spring `ApplicationContext` implementations |
 | Builder | Creational | Complex objects with many optional params | Lombok `@Builder`, `StringBuilder`, `HttpRequest.newBuilder()` |
 | Prototype | Creational | Clone expensive objects | Spring prototype scope, `Object.clone()` |
