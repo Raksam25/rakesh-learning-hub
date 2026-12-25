@@ -2,7 +2,7 @@
 
 *Last updated: 2026-12-25.*
 
-> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, multi-team framework architecture, test impact analysis, mutation testing and flaky-test management. Moved out of [SDET_Java_Reference.md](SDET_Java_Reference.md) §15.
+> Lead SDET / Test Architect topics: test strategy (levels, risk-based testing, gates), test data, containers, observability, code quality, microservices testing, contract testing with Pact, test environments and test data at scale, shift-right testing in production, multi-team framework architecture, test impact analysis, mutation testing and flaky-test management.
 
 ## Table of Contents
 1. [Test Strategy](#1-test-strategy)
