@@ -78,6 +78,7 @@
   - [3.22 Event-Driven, Resilience & Migration Design — Hardest](#322-event-driven-resilience--migration-design--hardest)
   - [3.23 AI Quality Engineering — Hardest](#323-ai-quality-engineering--hardest)
   - [3.24 AI-Assisted QA Workflow — Hardest](#324-ai-assisted-qa-workflow--hardest)
+  - [3.25 Security Testing — Hardest](#325-security-testing--hardest)
 
 ---
 
@@ -778,7 +779,7 @@
 
 ## 2.17 Non-Functional Testing — Hard
 
-> **Study from:** [Non-Functional 1 Making Non-Functional Requirements Testable](SDET_NonFunctional_Testing.md#1-making-non-functional-requirements-testable) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing) · [Non-Functional 3 Accessibility Testing](SDET_NonFunctional_Testing.md#3-accessibility-testing) · [Non-Functional 4 Visual Regression Testing](SDET_NonFunctional_Testing.md#4-visual-regression-testing) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust) · [Non-Functional 2.9 More Security Tests Worth Writing](SDET_NonFunctional_Testing.md#29-more-security-tests-worth-writing) · [Non-Functional 2.11 Triaging a Scan with Hundreds of Findings](SDET_NonFunctional_Testing.md#211-triaging-a-scan-with-hundreds-of-findings)
+> **Study from:** [Non-Functional 1 Making Non-Functional Requirements Testable](SDET_NonFunctional_Testing.md#1-making-non-functional-requirements-testable) · [Security Testing 5 Access Control](SDET_Security_Testing.md#5-access-control) · [Security Testing 14 Security in the Pipeline](SDET_Security_Testing.md#14-security-in-the-pipeline) · [Non-Functional 3 Accessibility Testing](SDET_NonFunctional_Testing.md#3-accessibility-testing) · [Non-Functional 4 Visual Regression Testing](SDET_NonFunctional_Testing.md#4-visual-regression-testing) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust) · [Security Testing 10 Headers and Error Handling](SDET_Security_Testing.md#10-headers-and-error-handling) · [Security Testing 13 Scanners](SDET_Security_Testing.md#13-scanners-what-they-find-and-miss) · [Security Testing 19 Triage and Reporting](SDET_Security_Testing.md#19-triage-and-reporting)
 
 222. How do you turn "the site must be fast" into a testable requirement?
 223. What is the difference between SAST, SCA and DAST, and where does each run in the pipeline?
@@ -1029,7 +1030,7 @@
 
 ## 3.7 AI / LLM Framework Design — Hardest
 
-> **Study from:** [Automation 9.3 Designing a Framework That Uses AI](SDET_Automation_Reference.md#93-designing-a-framework-that-uses-ai) · [Automation 9.8 Assertions When There Is No Fixed Output](SDET_Automation_Reference.md#98-assertions-when-there-is-no-fixed-output) · [Automation 9.10 Hallucination Detection and RAG Validation](SDET_Automation_Reference.md#910-hallucination-detection-and-rag-validation) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing)
+> **Study from:** [Automation 9.3 Designing a Framework That Uses AI](SDET_Automation_Reference.md#93-designing-a-framework-that-uses-ai) · [Automation 9.8 Assertions When There Is No Fixed Output](SDET_Automation_Reference.md#98-assertions-when-there-is-no-fixed-output) · [Automation 9.10 Hallucination Detection and RAG Validation](SDET_Automation_Reference.md#910-hallucination-detection-and-rag-validation) · [Security Testing 5 Access Control](SDET_Security_Testing.md#5-access-control) · [Security Testing 14 Security in the Pipeline](SDET_Security_Testing.md#14-security-in-the-pipeline)
 
 74. How would you design a framework that uses AI to suggest test cases based on requirements/Swagger specs?
 75. How would you integrate LLM with Selenium / Playwright / REST Assured?
@@ -1187,7 +1188,7 @@
 
 ## 3.11 SDET Lead — Coding Challenges (Hardest)
 
-> **Study from:** [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Leadership 9 Answers to Leadership Questions](SDET_Quality_Leadership.md#9-answers-to-leadership-questions) · [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing)
+> **Study from:** [Framework Design 10 Framework Design Principles (Lead SDET / Architect Level)](SDET_Framework_Design.md#10-framework-design-principles-lead-sdet--architect-level) · [Framework Design 1 Test Strategy](SDET_Framework_Design.md#1-test-strategy) · [Leadership 9 Answers to Leadership Questions](SDET_Quality_Leadership.md#9-answers-to-leadership-questions) · [Security Testing 5 Access Control](SDET_Security_Testing.md#5-access-control) · [Security Testing 14 Security in the Pipeline](SDET_Security_Testing.md#14-security-in-the-pipeline)
 
 ---
 
@@ -1269,7 +1270,7 @@
 
 ## 3.14 Non-Functional Design Scenarios — Hardest
 
-> **Study from:** [Non-Functional 2 Security Testing](SDET_NonFunctional_Testing.md#2-security-testing) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust) · [Non-Functional 7 Where Each Check Runs in the Pipeline](SDET_NonFunctional_Testing.md#7-where-each-check-runs-in-the-pipeline) · [Non-Functional 2.10 Worked Example: Security Approach for a Payments API](SDET_NonFunctional_Testing.md#210-worked-example-security-approach-for-a-payments-api)
+> **Study from:** [Security Testing 5 Access Control](SDET_Security_Testing.md#5-access-control) · [Security Testing 14 Security in the Pipeline](SDET_Security_Testing.md#14-security-in-the-pipeline) · [Non-Functional 5 Performance Testing with k6, Gatling and Locust](SDET_NonFunctional_Testing.md#5-performance-testing-with-k6-gatling-and-locust) · [Non-Functional 7 Where Each Check Runs in the Pipeline](SDET_NonFunctional_Testing.md#7-where-each-check-runs-in-the-pipeline) · [Security Testing 18 Worked Example: A Payments API](SDET_Security_Testing.md#18-worked-example-a-payments-api)
 
 149. Design a security-testing approach for a REST API that handles payments, from code commit to production.
 150. Design a performance-testing programme for a travel search site with a peak season 10x normal load.
@@ -1439,6 +1440,21 @@
 248. How do you avoid filing the same bug many times from an automated flow?
 249. AI produced 600 new tests in a month and production defects did not fall. How do you investigate?
 250. How would you design this flow for a company whose data may not leave its own network?
+
+## 3.25 Security Testing — Hardest
+
+> **Study from:** [Security Testing 5 Access Control](SDET_Security_Testing.md#5-access-control) · [Security Testing 7 OAuth and OpenID Connect](SDET_Security_Testing.md#7-oauth-and-openid-connect) · [Security Testing 8 Injection, XSS, SSRF, Uploads and Redirects](SDET_Security_Testing.md#8-injection-xss-ssrf-uploads-and-redirects) · [Security Testing 14 Security in the Pipeline](SDET_Security_Testing.md#14-security-in-the-pipeline) · [Security Testing 15 GraphQL, WebSocket and gRPC](SDET_Security_Testing.md#15-graphql-websocket-and-grpc)
+
+251. Your team has one test user and 200 API tests. How do you find missing permission checks, and how do you keep new endpoints covered?
+252. A signed-in active scan is green. Which kinds of flaws can still be there, and how do you look for them?
+253. How do you prove that your scan was signed in, and that your security tests can fail?
+254. How do you test JWT handling, logout and role changes?
+255. Explain PKCE and `state`. Which OAuth tests do you write for a client app, and which for a sign-in server?
+256. The site has a strong Content-Security-Policy. How do you test for XSS anyway?
+257. How do you test an endpoint that fetches an address given by the user?
+258. How do you test that a gift code cannot be used twice at the same moment?
+259. Which security checks do you repeat for GraphQL and WebSocket, and why are checks per URL not enough?
+260. A security scanner in your pipeline was itself compromised. What do you do now, and what do you change for the future?
 
 ---
 

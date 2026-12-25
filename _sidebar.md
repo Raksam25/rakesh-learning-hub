@@ -14,6 +14,7 @@
   - [SDET Automation Reference](SDET_Automation_Reference.md)
   - [SDET Framework Design](SDET_Framework_Design.md)
   - [SDET Non-Functional Testing](SDET_NonFunctional_Testing.md)
+  - [SDET Security Testing](SDET_Security_Testing.md)
   - [SDET Observability](SDET_Observability.md)
   - [SDET Quality Leadership](SDET_Quality_Leadership.md)
   - [JavaScript Reference](JavaScript_Reference.md)

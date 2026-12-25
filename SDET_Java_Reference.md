@@ -1835,7 +1835,7 @@ log.info("created order id={} total={}", id, total);      // parameterised: no s
 | Rule | Why |
 |---|---|
 | Use an SLF4J **facade**, one backend (Logback) | Libraries bring different loggers; the facade avoids duplicate bindings. |
-| Never log tokens, passwords or full card numbers | Test logs are archived and widely readable. See [Non-Functional 2.8](SDET_NonFunctional_Testing.md#28-security-of-the-test-framework-itself). |
+| Never log tokens, passwords or full card numbers | Test logs are archived and widely readable. See [Security Testing 20](SDET_Security_Testing.md#20-security-of-the-test-framework). |
 | MDC for test name and correlation ID | Needed to read interleaved output from parallel tests. Always clear it. |
 | Log at INFO for steps, DEBUG for payloads; attach request and response on **failure** only | Keeps CI output readable and cheap. |
 | Send the correlation ID as a header | Lets you follow the test into service traces ([Observability 4.1](SDET_Observability.md#41-correlation-tie-every-test-to-its-telemetry)). |
