@@ -185,7 +185,7 @@ Screenshots, files, print
 ├── el.getScreenshotAs(OutputType.BYTES)
 ├── fileInput.sendKeys("/abs/path/a.pdf")
 ├── ((RemoteWebDriver) driver).setFileDetector(new LocalFileDetector())
-├── ((HasDownloads) driver).getDownloadableFiles() / downloadFile(name, dir)
+├── ((HasDownloads) driver).getDownloadedFiles() / downloadFile(name, dir)
 ├── ((PrintsPage) driver).print(new PrintOptions())
 └── ((HasVirtualAuthenticator) driver).addVirtualAuthenticator(options)
 
@@ -825,7 +825,7 @@ js.unpin(key);
 | `el.getScreenshotAs(OutputType.BYTES)` | One element | `GET .../screenshot` |  |
 | `fileInput.sendKeys("/abs/path/a.pdf")` | Upload | `POST .../value` | Never drive the OS dialog |
 | `((RemoteWebDriver) driver).setFileDetector(new LocalFileDetector())` | Upload from your machine to Grid | `POST /se/file` |  |
-| `((HasDownloads) driver).getDownloadableFiles() / downloadFile(name, dir)` | Fetch Grid downloads | `/se/files` | Needs se:downloadsEnabled and --enable-managed-downloads |
+| `((HasDownloads) driver).getDownloadedFiles() / downloadFile(name, dir)` | Fetch Grid downloads | `/se/files` | Needs se:downloadsEnabled and --enable-managed-downloads. Replaces the deprecated `getDownloadableFiles()` |
 | `((PrintsPage) driver).print(new PrintOptions())` | Page to PDF | `POST /print` |  |
 | `((HasVirtualAuthenticator) driver).addVirtualAuthenticator(…)` | Fake security key for passkey / WebAuthn tests | `POST /webauthn/authenticator` | Page must be HTTPS or localhost |
 
@@ -856,7 +856,8 @@ try {
 
     HasDownloads downloads = (HasDownloads) remote;
     new WebDriverWait(remote, Duration.ofSeconds(10))
-            .until(d -> downloads.getDownloadableFiles().contains("report.csv"));
+            .until(d -> downloads.getDownloadedFiles().stream()
+                    .anyMatch(f -> f.getName().equals("report.csv")));
     downloads.downloadFile("report.csv", Path.of("target"));
 } finally {
     remote.quit();

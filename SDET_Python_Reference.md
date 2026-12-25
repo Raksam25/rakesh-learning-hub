@@ -1,6 +1,6 @@
 # SDET Python and TypeScript Examples
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > The rest of this repository is Java-first. Many teams automate in **Python** (pytest) or **TypeScript** (Playwright Test), and interviews often allow either. This file maps the Java patterns to Python and TypeScript and gives working examples: project setup, pytest, API tests, UI tests, mocking, property-based testing, domain examples and CI. Java concepts are in [SDET_Java_Reference.md](SDET_Java_Reference.md) and [SDET_Automation_Reference.md](SDET_Automation_Reference.md); Language background: [Python_Reference.md](Python_Reference.md) and [TypeScript_Reference.md](TypeScript_Reference.md) (plus [JavaScript_Reference.md](JavaScript_Reference.md)) and Playwright in [Automation 2](SDET_Automation_Reference.md#2-playwright-typescript).
 
@@ -99,9 +99,10 @@ class Settings(BaseSettings):
     base_url: str = "http://localhost:8080"
     api_token: SecretStr                      # required; printing it shows '**********'
     timeout_seconds: float = 10.0
-
-settings = Settings()                         # QA_BASE_URL, QA_API_TOKEN from the environment
+    # values come from QA_BASE_URL, QA_API_TOKEN, ...
 ```
+
+Create it in a fixture (section 3.1), not at import time: a module-level `Settings()` breaks test collection when `QA_API_TOKEN` is missing.
 
 ---
 
@@ -119,10 +120,14 @@ A **fixture** is a function that prepares something a test needs. A test asks fo
 import uuid
 import pytest
 from qa.api_client import ApiClient
-from qa.settings import settings
+from qa.settings import Settings
 
 @pytest.fixture(scope="session")             # created once per run
-def api() -> ApiClient:
+def settings() -> Settings:
+    return Settings()
+
+@pytest.fixture(scope="session")
+def api(settings) -> ApiClient:
     return ApiClient(settings.base_url, token=settings.api_token.get_secret_value())
 
 @pytest.fixture                               # created for each test (default scope: function)
@@ -188,7 +193,7 @@ def test_promotion_rules(cart_factory, subtotal, coupons, expected):
 | Plugin | Use |
 |---|---|
 | **pytest-xdist** | `-n auto` runs tests in several processes; `--dist loadgroup` with `@pytest.mark.xdist_group("name")` keeps related tests on one worker |
-| **pytest-rerunfailures** | `--reruns 2 --reruns-delay 1`, or `@pytest.mark.flaky(reruns=2)`; report reruns as flaky, do not hide them |
+| **pytest-rerunfailures** | `--reruns 1 --reruns-delay 1`, or `@pytest.mark.flaky(reruns=1)`; at most one rerun; report reruns as flaky, do not hide them |
 | **pytest-timeout** | `--timeout=60` fails a hung test instead of stalling the run |
 | **pytest-randomly** | Shuffles test order to expose hidden order dependence |
 
@@ -254,18 +259,16 @@ For an existing OpenAPI or JSON Schema document use `jsonschema.validate(instanc
 ```python
 import time
 
-def wait_until(predicate, timeout=15.0, interval=0.5, message="condition"):
-    deadline = time.monotonic() + timeout
+def wait_until(fn, *, timeout=30, interval=0.5, desc="condition"):      # same helper as in Python Reference 10
+    deadline, last = time.monotonic() + timeout, None
     while time.monotonic() < deadline:
-        result = predicate()
-        if result:
-            return result
+        last = fn()
+        if last: return last
         time.sleep(interval)
-    raise AssertionError(f"timed out waiting for {message}")
+    raise TimeoutError(f"{desc} not met within {timeout}s; last value: {last!r}")
 
 def test_order_is_eventually_shipped(api, order):
-    shipped = wait_until(lambda: api.get(f"/orders/{order['id']}").json()["status"] == "SHIPPED",
-                         message="order to ship")
+    wait_until(lambda: api.get(f"/orders/{order['id']}").json()["status"] == "SHIPPED", desc="order shipped")
 ```
 
 ### 4.4 Correlation with logs and traces
@@ -274,7 +277,7 @@ Send an identifier on every request so the application's logs and traces can be 
 
 ```python
 @pytest.fixture
-def api(request):                                  # a function-scoped variant of the session-scoped `api` fixture above
+def api(request, settings):                                  # a function-scoped variant of the session-scoped `api` fixture above
     client = ApiClient(settings.base_url, token=settings.api_token.get_secret_value())
     client.session.headers["X-Test-Id"] = request.node.nodeid       # which test sent this request
     return client
@@ -296,8 +299,10 @@ The plugin provides the `browser`, `context` and `page` fixtures; each test gets
 
 ```python
 import os, re
+import pytest
 from playwright.sync_api import Page, expect
 
+@pytest.mark.browser_context_args(storage_state=None)                # start signed out (see conftest.py below)
 def test_login_shows_dashboard(page: Page):
     page.goto("/login")                                              # resolved against --base-url
     page.get_by_label("Email").fill("qa@example.com")
@@ -309,12 +314,27 @@ def test_login_shows_dashboard(page: Page):
 ```
 
 ```python
-# conftest.py: log in once, reuse the saved session in every test
+# conftest.py: log in once per run (per xdist worker), reuse the saved session in every test
+import os
 import pytest
+from playwright.sync_api import expect
 
 @pytest.fixture(scope="session")
-def browser_context_args(browser_context_args):
-    return {**browser_context_args, "storage_state": "auth/state.json", "viewport": {"width": 1280, "height": 720}}
+def auth_state(browser, base_url, tmp_path_factory):
+    path = tmp_path_factory.mktemp("auth") / "state.json"            # contains a live session: never commit it
+    page = browser.new_page(base_url=base_url)
+    page.goto("/login")
+    page.get_by_label("Email").fill("qa@example.com")
+    page.get_by_label("Password").fill(os.environ["QA_PASSWORD"])
+    page.get_by_role("button", name="Sign in").click()
+    expect(page.get_by_role("heading", name="Dashboard")).to_be_visible()    # signed in, so the state is complete
+    page.context.storage_state(path=path)
+    page.close()
+    return path
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args, auth_state):
+    return {**browser_context_args, "storage_state": auth_state, "viewport": {"width": 1280, "height": 720}}
 ```
 
 - **Locators:** prefer role, label and test-id locators (`get_by_role`, `get_by_label`, `get_by_test_id`); avoid long CSS and XPath chains.
@@ -456,7 +476,8 @@ The same patterns as the Java examples in the domain guides.
 from decimal import Decimal, ROUND_HALF_EVEN
 
 def test_rounding_follows_the_documented_rule():
-    assert Decimal("19.995").quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN) == Decimal("20.00")
+    # 19.985 separates the rules: HALF_EVEN gives 19.98, HALF_UP gives 19.99 (19.995 gives 20.00 with both)
+    assert Decimal("19.985").quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN) == Decimal("19.98")
 
 def test_floats_are_not_money():
     assert 0.1 + 0.2 != 0.3                                           # binary floating point
@@ -552,7 +573,7 @@ public class PricingApiTest extends ApiTestBase {            // inheritance supp
 }
 ```
 
-**Python (pytest + httpx)**
+**Python (pytest + the `ApiClient` from 4.1)**
 
 ```python
 @pytest.fixture
@@ -670,21 +691,22 @@ on: { pull_request: {}, schedule: [{ cron: '0 2 * * *' }] }
 jobs:
   python:
     runs-on: ubuntu-latest
+    timeout-minutes: 15                                  # hard limit; aim for 10
     strategy:
       fail-fast: false
       matrix: { group: [1, 2, 3, 4] }                    # pytest-split shards by recorded duration
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: '3.12', cache: pip }
       - run: pip install -e ".[dev]" && playwright install --with-deps chromium
       - run: ruff check . && mypy src
-      - run: pytest -n auto --splits 4 --group ${{ matrix.group }} -m "not slow" --junitxml=results/junit-${{ matrix.group }}.xml --cov=src/qa --cov-report=xml
+      - run: pytest -n auto --splits 4 --group ${{ matrix.group }} --splitting-algorithm least_duration -m "not slow" --junitxml=results/junit-${{ matrix.group }}.xml --cov=src/qa --cov-report=xml
         env:
           QA_BASE_URL: ${{ vars.STAGING_URL }}
           QA_API_TOKEN: ${{ secrets.QA_API_TOKEN }}
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: python-results-${{ matrix.group }}
           path: |
@@ -692,7 +714,7 @@ jobs:
             coverage.xml
 ```
 
-Python-specific points: cache pip (or uv) by lock file, run `ruff` and `mypy` before the tests, use `pytest-xdist` inside a job and `pytest-split` across jobs, run `pytest-randomly` in CI to catch order dependence, and keep Playwright browsers cached by version. General pipeline patterns: [Automation 7](SDET_Automation_Reference.md#7-cicd-integration).
+Python-specific points: cache pip (or uv) by lock file, run `ruff` and `mypy` before the tests, use `pytest-xdist` inside a job and `pytest-split` across jobs, run `pytest-randomly` in CI to catch order dependence (only with `--splitting-algorithm least_duration`: the default algorithm splits **after** each job has shuffled differently, so some tests run twice and others **never**), and keep Playwright browsers cached by version. General pipeline patterns: [Automation 7](SDET_Automation_Reference.md#7-cicd-integration).
 
 ---
 

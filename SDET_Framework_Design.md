@@ -28,7 +28,7 @@ A **test strategy** answers *what we test, at which level, with which tools, and
 |---|---|---|---|
 | **Pyramid** (Mike Cohn) | Many unit, fewer service/integration, few UI | Monoliths, logic-heavy code | Push each check to the cheapest, fastest level that can catch the bug |
 | **Trophy** (Kent C. Dodds) | Static analysis at the base, a few unit, **most integration**, few E2E | Front-end and component-based apps | Integration tests give the best confidence per unit of effort |
-| **Honeycomb** (Spotify) | Few implementation-detail tests, **most integrated (service-level) tests**, few integration tests across services | Microservices | A service is the unit of value: test it through its API with its real dependencies stubbed, and verify service-to-service agreements with contract tests |
+| **Honeycomb** (Spotify) | A few implementation-detail tests, **mostly integration tests** (one service through its interaction points), and very few or no **integrated** tests (tests whose result depends on another live system) | Microservices | A service is the unit of value: test it through its API with its real dependencies stubbed, and verify service-to-service agreements with contract tests |
 
 - The common 70/20/10 split is a **starting heuristic, not a rule**. Pick the shape from where your bugs come from and where tests are cheap, not from a diagram.
 - **Anti-pattern: the ice-cream cone.** Many manual and UI tests, few unit tests. Feedback is slow, runs are flaky and failures are hard to localize. A typical fix is to replace UI checks with API checks and to cover the data rules at the unit layer.
@@ -92,7 +92,7 @@ Keep it to a few pages. A strategy nobody reads does not change behavior.
 | Stage | Checks | Target time |
 |---|---|---|
 | Developer machine | Lint, type check, unit tests | Seconds |
-| Pull request | Unit, component, contract, a small API smoke | Under about 10 minutes |
+| Pull request | Lint, unit, component, contract, secret and dependency scans, a small API and UI smoke | Target 10 minutes, limit 15 |
 | Merge to main | Full API and integration suites, a UI smoke subset | Under about 30 minutes |
 | Nightly | Full UI regression, cross-browser, broader performance and security scans | Hours are acceptable |
 | Release | Contract `can-i-deploy`, smoke in the target environment, performance baseline | Minutes |
@@ -136,13 +136,17 @@ Automate when a check is **repeated often, stable, deterministic, high-risk and 
 
 ## 3. Containerized Testing with Testcontainers
 ```java
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;   // Testcontainers 2.x package
+
 @SpringBootTest
 @Testcontainers
 public class OrderRepositoryTest {
 
     @Container
-    static PostgreSQLContainer<?> postgres =
-        new PostgreSQLContainer<>("postgres:15")
+    static PostgreSQLContainer postgres =
+        new PostgreSQLContainer("postgres:15")
             .withDatabaseName("testdb")
             .withUsername("test")
             .withPassword("test");
@@ -158,6 +162,7 @@ public class OrderRepositoryTest {
     public void saveOrder_persistsToRealDB() { ... }
 }
 ```
+- **Versions:** this is Testcontainers 2.x, with the artifacts `testcontainers-postgresql` and `testcontainers-junit-jupiter`. In 1.x the artifacts were `postgresql` and `junit-jupiter`, and the class was the generic `org.testcontainers.containers.PostgreSQLContainer<?>`
 - Also supports Kafka, Redis, MongoDB, LocalStack (AWS) containers
 - Container lifecycle, the singleton pattern, resetting the schema per class and CI notes: [Automation 7.12](SDET_Automation_Reference.md#712-testcontainers)
 - Each test run gets isolated, real infrastructure, so databases and queues need no mocks. Third-party services still need a virtual service
@@ -290,6 +295,7 @@ class OrderClientPactTest {
 class OrderProviderPactTest {
 
     @LocalServerPort int port;
+    @Autowired OrderRepository orderRepository;
 
     @BeforeEach
     void setUp(PactVerificationContext context) {
@@ -343,7 +349,7 @@ pact-broker record-deployment --pacticipant order-service --version "$GIT_SHA" \
 | Provider already publishes an OpenAPI spec | **Bi-directional contract testing** (PactFlow): the provider's spec and tests are compared with consumer pacts, with less provider-side effort |
 | Provider-led contracts | **Spring Cloud Contract**: the provider writes the contract and stubs are generated for consumers (stronger fit when the provider team owns the interface) |
 | Detect breaking spec changes only | An **OpenAPI diff** tool in provider CI (catches removed or changed fields, but not whether a consumer uses them) |
-| GraphQL or gRPC | Pact supports gRPC and GraphQL through plugins; also consider schema checks in CI |
+| GraphQL or gRPC | Pact tests GraphQL as ordinary HTTP requests, and gRPC through the Protobuf/gRPC plugin; also consider schema checks in CI |
 
 ### 7.7 Contract vs Schema vs End-to-End vs Component Tests
 
@@ -525,7 +531,7 @@ Common experiments: kill an instance, add latency or errors to a dependency, exh
 - An **SLI** is a measurement (for example the share of successful checkout requests); an **SLO** is the target for it (99.9% over 30 days); the **error budget** is the allowed failure (0.1%). When the budget is spent, risky releases pause in favor of reliability work.
 - The SDET's role: **choose and validate SLIs** that reflect user experience, write the synthetic journeys, define canary criteria, test the alerts (an alert that never fires in a drill is untrusted), and feed production findings back into pre-production tests.
 - **Production defects become tests.** Each incident should produce a test at the cheapest level that would have caught it.
-- Useful delivery metrics: **change failure rate** and **time to restore service**, which shift-right is designed to improve.
+- Useful delivery metrics: **change failure rate** and **failed deployment recovery time** (formerly "time to restore service"), which shift-right is designed to improve.
 - Burn-rate alerting, alert testing and debugging with traces are covered in [SDET_Observability.md section 7](SDET_Observability.md#7-slos-error-budgets-and-alerting).
 
 ### 9.8 Pitfalls
@@ -681,7 +687,7 @@ For one team a report per run is enough. Across teams you want **history and tre
 - **Isolation by design:** each test creates and owns its data, and nothing is shared across threads (see [SDET Java Reference section 2](SDET_Java_Reference.md#2-static-threadlocal--parallel-test-safety)). Parallelism is only possible if this is true.
 - **Sharding and selection:** split the suite across runners, and select tests by tag, risk or the files a change touched, so the pull request stage stays fast.
 - **Pinned, containerized runners:** one image with the browsers, drivers and tools at known versions, used on laptops and in CI, so results and visual baselines agree.
-- **Retries as a policy:** configured centrally, limited, visible in reports, and counted into the flake metric.
+- **Retries as a policy:** configured centrally, at most one per test, visible in reports, and counted into the flake metric.
 - **Timeouts and budgets** set centrally so that one slow test cannot stall a pipeline.
 - **Remote execution:** grid or cloud selection is configuration (see [Automation Reference section 3](SDET_Automation_Reference.md#3-grid-cloud-and-mobile-testing)).
 
@@ -779,7 +785,7 @@ Running every test on every change does not scale. Once a regression suite passe
 - Cache dependencies, browsers and build outputs, and reuse test data setup.
 
 **Common interview question:** *"The suite takes 3 hours. How do you get a PR gate under 15 minutes without losing safety?"*
-Measure first (slowest tests, queue time, setup cost). Move the slow checks down the pyramid, shard what remains, and add selection on the PR path with a fail-open rule. Keep a full run on merge and nightly. Report escaped defects to prove the selector is safe, and keep flaky tests out of the gate (see [Quality Leadership 9.4](SDET_Quality_Leadership.md#94-your-regression-suite-takes-3-hours-get-it-to-under-20-minutes)).
+Aim for 10 minutes and treat 15 as the limit. Measure first (slowest tests, queue time, setup cost). Move the slow checks down the pyramid, shard what remains, and add selection on the PR path with a fail-open rule. Keep a full run on merge and nightly. Report escaped defects to prove the selector is safe, and keep flaky tests out of the gate (see [Quality Leadership 9.4](SDET_Quality_Leadership.md#94-your-regression-suite-takes-3-hours-get-it-to-under-20-minutes)).
 
 ### 10.15 Mutation Testing: Testing the Tests
 
@@ -798,26 +804,28 @@ Coverage says a line **ran**. It does not say a test would **notice** if the lin
 | C# | Stryker.NET |
 
 ```xml
-<!-- Pitest: only mutate the changed package, in CI on pull requests -->
+<!-- Pitest: mutate one critical package. targetClasses is a fixed glob, it does not detect changes -->
 <plugin>
   <groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId>
-  <version>1.19.1</version>
+  <version>1.31.1</version>
   <dependencies>
     <!-- needed for JUnit 5: without it the run fails -->
     <dependency>
-      <groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.1</version>
+      <groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.3</version>
     </dependency>
   </dependencies>
   <configuration>
     <targetClasses><param>com.acme.payments.*</param></targetClasses>
     <mutationThreshold>70</mutationThreshold>
-    <withHistory>true</withHistory>
+    <!-- incremental runs: cache this file between CI runs, or every run starts from zero -->
+    <historyInputFile>${project.basedir}/.pitest/history.bin</historyInputFile>
+    <historyOutputFile>${project.basedir}/.pitest/history.bin</historyOutputFile>
   </configuration>
 </plugin>
 ```
 
 **How to use it without drowning in cost:**
-- It is **slow** (each mutant needs a test run). Run it **incrementally on changed files** in pull requests, or nightly on critical modules, never on the whole repository per commit.
+- It is **slow** (each mutant needs a test run). Run it **on the changed classes only** in pull requests (let the CI script build the list from the diff and pass it as `-DtargetClasses=...`), or nightly on critical modules, never on the whole repository per commit.
 - Apply it to **business-critical logic** (pricing, eligibility, money, security checks), where weak assertions are most expensive.
 - Use the **surviving mutants as a review list**, not the score as a target. A mandatory 90% score gets gamed with trivial assertions.
 - **Equivalent mutants** (a change that does not alter behaviour) cause false alarms. Tools filter many, and you mark the rest as ignored.
@@ -845,6 +853,6 @@ Individual fixes do not stop flakiness returning. Treat it as a pipeline with ow
 5. **Prevent:** lint for `sleep`, enforce isolation (unique data, no shared mutable state), run new tests many times before merging (a "flake check" for tests added in the PR).
 6. **Report:** publish the flake rate, quarantine size, time in quarantine and the top causes.
 
-**Retries:** a retry hides a flaky test, so it is a stop-gap with a **visible** record. Report a test that needed a retry as "flaky pass", never as a clean pass. Allow retries only at the level of one test, with a low cap, and alert on any growth in retried tests.
+**Retries:** a retry hides a flaky test, so it is a stop-gap with a **visible** record. Report a test that needed a retry as "flaky pass", never as a clean pass. Allow at most one retry, only at the level of one test, and alert on any growth in retried tests.
 
 Policy and metrics for this are in [Quality Leadership 2](SDET_Quality_Leadership.md#2-quality-metrics); tool-level fixes are in [Automation 1.7](SDET_Automation_Reference.md#17-flaky-tests) and [2.16](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests).

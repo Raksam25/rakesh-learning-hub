@@ -185,14 +185,12 @@ public enum BrowserType {
     CHROME {
         @Override
         public WebDriver createDriver() {
-            WebDriverManager.chromedriver().setup();
-            return new ChromeDriver();
+            return new ChromeDriver();   // Selenium Manager (4.6+) finds the driver
         }
     },
     FIREFOX {
         @Override
         public WebDriver createDriver() {
-            WebDriverManager.firefoxdriver().setup();
             return new FirefoxDriver();
         }
     };

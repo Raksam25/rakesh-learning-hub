@@ -1,6 +1,6 @@
 # SDET Observability
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > Lead SDET / Test Architect / Principal Test Engineer topics on observability: the three signals, OpenTelemetry, using traces, logs and metrics **inside tests**, testing alerts and dashboards, observing the test pipeline itself, SLOs and error budgets, and debugging with telemetry. It builds on the short sections in [SDET_Framework_Design.md](SDET_Framework_Design.md) (test logging in section 4, shift-right and SLOs in section 9) and ties into the domain guides in [SDET_Domain_Playbook.md](SDET_Domain_Playbook.md).
 
@@ -57,7 +57,7 @@ Related: **events and real-user monitoring** (what the user experienced in the b
 ```json
 {"ts":"2026-12-03T10:15:42.318Z","level":"ERROR","service":"payments","env":"staging",
  "trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"00f067aa0ba902b7",
- "msg":"authorization declined","order_id":"o-1042","psp":"acme-pay","reason":"insufficient_funds"}
+ "msg":"authorization failed","order_id":"o-1042","psp":"acme-pay","reason":"psp_unavailable"}
 ```
 
 ### 2.2 Metrics
@@ -104,8 +104,10 @@ sum(rate(http_server_requests_total{status=~"5.."}[5m])) / sum(rate(http_server_
 | **Instrumentation** | **Automatic** (a Java agent or library wrappers for HTTP, JDBC, messaging) and **manual** (spans and metrics for your own business logic) |
 | **OTLP** | The wire protocol (gRPC on port 4317, HTTP on 4318) |
 | **Collector** | A separate process that receives, processes (batching, filtering, sampling) and exports telemetry; keeps vendor choice and sampling out of the application |
-| **Semantic conventions** | Standard attribute names (`http.request.method`, `db.system`) so tools understand the data |
-| **Resource attributes** | Who emitted it: `service.name`, `service.version`, `deployment.environment` |
+| **Semantic conventions** | Standard attribute names (`http.request.method`, `db.system.name`) so tools understand the data |
+| **Resource attributes** | Who emitted it: `service.name`, `service.version`, `deployment.environment.name` |
+
+Older instrumentation still emits the previous names `db.system` and `deployment.environment`. Check what your agent version sends before you write queries or assertions.
 
 **A manual span around a business step**
 
@@ -132,7 +134,9 @@ try (Scope ignored = span.makeCurrent()) {
 ```yaml
 receivers:
   otlp:
-    protocols: { grpc: {}, http: {} }
+    protocols:                                  # the default is localhost, unreachable from other containers
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
 processors:
   tail_sampling:
     decision_wait: 10s
@@ -178,7 +182,7 @@ void checkoutDoesNotDoAnNPlusOneQueryAndCallsPaymentOnce() {
     Trace trace = traces.awaitTrace(traceId, Duration.ofSeconds(15));          // poll the tracing backend
 
     assertThat(trace.spans()).noneMatch(Span::hasError);
-    assertThat(trace.spansWhere(s -> s.attr("db.system").equals("postgresql"))).hasSizeLessThan(8);   // not 20+ queries
+    assertThat(trace.spansWhere(s -> "postgresql".equals(s.attr("db.system.name")))).hasSizeLessThan(8);   // not 20+ queries
     assertThat(trace.spansNamed("POST /payments/authorize")).hasSize(1);       // exactly one payment call
     assertThat(trace.span("POST /payments/authorize").durationMs()).isLessThan(800);
 }
@@ -199,10 +203,11 @@ Test that important failures are **logged correctly**, because that is what peop
 
 ```java
 @Test
-void declinedPaymentIsLoggedOnceWithContextAndNoCardData() {
+void pspFailureIsLoggedOnceWithContextAndNoCardData() {
     ListAppender<ILoggingEvent> appender = LogCapture.attach("com.acme.payments");
 
-    paymentService.authorize(orderWithDeclinedCard());
+    pspStub.returnsServerError();                       // a real fault; a declined card is a normal outcome, not an ERROR
+    paymentService.authorize(validOrder());             // returns a "failed" result, does not throw
 
     List<ILoggingEvent> errors = appender.list.stream().filter(e -> e.getLevel() == Level.ERROR).toList();
     assertThat(errors).hasSize(1);                                              // logged once, not at every layer
@@ -272,12 +277,24 @@ tests:
         alertname: CheckoutHighErrorRate
         exp_alerts:
           - exp_labels: { severity: page }
+            exp_annotations:                     # compared too: leaving them out fails the test
+              runbook: https://runbooks.example.com/checkout-errors
       - eval_time: 1m                            # too early: the 'for' period has not elapsed
+        alertname: CheckoutHighErrorRate
+        exp_alerts: []
+  - interval: 1m                                 # negative case: 1% errors must not alert
+    input_series:
+      - series: 'http_requests_total{job="checkout",code="500"}'
+        values: '0+1x10'
+      - series: 'http_requests_total{job="checkout",code="200"}'
+        values: '0+99x10'
+    alert_rule_test:
+      - eval_time: 10m
         alertname: CheckoutHighErrorRate
         exp_alerts: []
 ```
 
-Run it in CI with `promtool test rules alerts_test.yml`, and also test the **negative case** (healthy traffic must not alert).
+Run it in CI with `promtool test rules alerts_test.yml`. The second test is the **negative case**: healthy traffic must not alert.
 
 ### 5.2 Drill the whole alert path
 

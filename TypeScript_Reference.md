@@ -1,6 +1,6 @@
 # TypeScript Reference for SDETs
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > The TypeScript an SDET needs for Playwright and API automation: the type system used for test code, project and config setup, fixtures and page objects, validating API contracts at runtime, reliable waiting, network control, visual and accessibility checks, CI sharding and report merging, and how to design a TypeScript test framework. It builds on [JavaScript_Reference.md](JavaScript_Reference.md) (language, async, event loop, Node) and [Automation Reference 2](SDET_Automation_Reference.md#2-playwright-typescript) (Playwright in depth). The Python counterpart is [Python_Reference.md](Python_Reference.md); side-by-side examples are in [SDET_Python_Reference.md](SDET_Python_Reference.md).
 
@@ -45,16 +45,16 @@ function label(s: Status): string {
 }
 
 // Utility types: derive instead of duplicating
-type NewOrder = Omit<Order, 'id' | 'createdAt'>;
+type NewOrder = Omit<Order, 'id' | 'status' | 'total' | 'createdAt'>;   // the server sets these (Order: section 6)
 type OrderPatch = Partial<Pick<Order, 'qty' | 'coupons'>>;
 type ByStatus = Record<Status, Order[]>;
 type Created = Awaited<ReturnType<typeof createOrder>>;
 
 // `as const` + `satisfies`: keep literal types AND validate the shape
 const ENVS = {
-  dev:   { baseURL: 'https://dev.example.com',   workers: 4 },
-  stage: { baseURL: 'https://stage.example.com', workers: 8 },
-} as const satisfies Record<string, { baseURL: string; workers: number }>;
+  dev:   { baseURL: 'https://dev.example.com',   apiURL: 'https://api.dev.example.com' },
+  stage: { baseURL: 'https://stage.example.com', apiURL: 'https://api.stage.example.com' },
+} as const satisfies Record<string, { baseURL: string; apiURL: string }>;
 type EnvName = keyof typeof ENVS;                          // 'dev' | 'stage'
 
 // Constrained generic helper
@@ -91,7 +91,8 @@ function isOrder(x: unknown): x is Order {
     "noImplicitOverride": true, "noFallthroughCasesInSwitch": true,
     "esModuleInterop": true, "resolveJsonModule": true, "skipLibCheck": true,
     "noEmit": true,                         // the runner transpiles; tsc is only a type check
-    "baseUrl": ".", "paths": { "@pages/*": ["src/pages/*"], "@api/*": ["src/api/*"], "@fixtures/*": ["src/fixtures/*"] }
+    "types": ["node"],                      // TypeScript 6+ no longer loads @types packages by itself
+    "paths": { "@pages/*": ["./src/pages/*"], "@api/*": ["./src/api/*"], "@fixtures/*": ["./src/fixtures/*"] }
   },
   "include": ["src", "tests", "playwright.config.ts"]
 }
@@ -112,6 +113,7 @@ function isOrder(x: unknown): x is Order {
 ```
 
 - **Playwright transpiles TypeScript itself** and does **not** type-check; run `tsc --noEmit` in CI or type errors are only found at runtime.
+- **`baseUrl` is gone:** deprecated in TypeScript 6 and an error in 7. Write `paths` relative to `tsconfig.json`, starting with `./`.
 - `paths` aliases are resolved by Playwright (it reads `tsconfig`), but other tools (a script run with plain `node`) need their own resolution.
 - **ESLint** with `typescript-eslint` and `eslint-plugin-playwright`: `no-floating-promises`, `no-misused-promises`, `no-explicit-any`, `playwright/no-wait-for-timeout`, `playwright/no-focused-test`, `playwright/expect-expect`, `playwright/no-conditional-in-test`.
 - **Lockfile committed**, `npm ci` in CI, test-tool versions **pinned**, and the Playwright browser version tied to the package version.
@@ -140,10 +142,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['blob'], ['junit', { outputFile: 'results/junit.xml' }]] : [['list'], ['html', { open: 'never' }]],
   use: { baseURL, trace: 'on-first-retry', screenshot: 'only-on-failure', video: 'retain-on-failure' },
 
-  projects: [
+  projects: [                                                    // browser projects skip tests/api, or those tests run twice
     { name: 'setup', testMatch: /.*\.setup\.ts/ },                                   // logs in, saves state
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], storageState: '.auth/user.json' }, dependencies: ['setup'] },
-    { name: 'webkit',   use: { ...devices['Desktop Safari'], storageState: '.auth/user.json' }, dependencies: ['setup'], grep: /@cross-browser/ },
+    { name: 'chromium', testIgnore: /tests\/api\//, use: { ...devices['Desktop Chrome'], storageState: '.auth/user.json' }, dependencies: ['setup'] },
+    { name: 'webkit',   testIgnore: /tests\/api\//, use: { ...devices['Desktop Safari'], storageState: '.auth/user.json' }, dependencies: ['setup'], grep: /@cross-browser/ },
     { name: 'api',      testDir: './tests/api', use: { baseURL: ENVS[env].apiURL } },       // no browser needed
   ],
 });
@@ -164,7 +166,7 @@ Fixtures replace `beforeEach`/`afterEach` and base classes. A test names what it
 ```ts
 // src/fixtures/index.ts
 import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
-import { OrdersApi } from '@api/orders-api';
+import { OrdersApi, type NewOrder, type Order } from '@api/orders-api';
 import { CheckoutPage } from '@pages/checkout-page';
 
 type TestFixtures = {
@@ -218,7 +220,7 @@ import { test as setup, expect } from '@playwright/test';
 setup('authenticate', async ({ request }) => {
   const res = await request.post('/api/login', { data: { user: process.env.QA_USER, password: process.env.QA_PASSWORD } });
   expect(res.ok()).toBeTruthy();
-  await request.storageState({ path: '.auth/user.json' });                  // cookies + localStorage reused by every test
+  await request.storageState({ path: '.auth/user.json' });                  // an API login saves cookies only, not localStorage
 });
 ```
 
@@ -275,15 +277,21 @@ export class CheckoutPage {
 Types disappear at runtime, so a changed API response is not caught by TypeScript. **Validate at the boundary**, and derive the static type from the schema so there is one source of truth.
 
 ```ts
+import { expect, type APIRequestContext } from '@playwright/test';
 import { z } from 'zod';
 
 export const OrderSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),                                    // Zod 4; z.string().uuid() is deprecated
+  tenantId: z.string(),
   status: z.enum(['NEW', 'PAID', 'SHIPPED']),
+  sku: z.string(),
+  qty: z.number().int().positive(),
+  coupons: z.array(z.string()).optional(),
   total: z.number().int().nonnegative(),           // money in minor units
-  items: z.array(z.object({ sku: z.string(), qty: z.number().int().positive() })).min(1),
+  createdAt: z.iso.datetime(),
 });
 export type Order = z.infer<typeof OrderSchema>;
+export type NewOrder = Omit<Order, 'id' | 'status' | 'total' | 'createdAt'>;
 
 export class OrdersApi {
   constructor(private readonly request: APIRequestContext) {}
@@ -293,14 +301,24 @@ export class OrdersApi {
     expect(res.status(), await res.text()).toBe(200);
     return OrderSchema.parse(await res.json());    // throws with the exact failing field if the contract drifted
   }
+
+  async create(order: NewOrder): Promise<Order> {
+    const res = await this.request.post('/orders', { data: order });
+    expect(res.status(), await res.text()).toBe(201);
+    return OrderSchema.parse(await res.json());
+  }
+
+  async delete(id: string): Promise<void> {
+    await expect(await this.request.delete(`/orders/${id}`)).toBeOK();
+  }
 }
 ```
 
-- A contract break now fails as *"total: Expected number, received string"* instead of an unrelated `undefined` later.
+- A contract break now fails as *"Invalid input: expected number, received string"* at path `total` instead of an unrelated `undefined` later.
 - **OpenAPI as the source:** generate types or clients (`openapi-typescript`, `orval`) from the service spec in CI, so tests break at compile time when the contract changes, and the same spec feeds Python (pydantic) and contract tests (Pact).
 - **Typed API client layer:** one class per resource, methods returning parsed types, a single place for base URL, auth header, timeouts, and correlation id (`x-test-run-id`) so a failing test can be traced in backend logs.
 - **Authorization and negative tests** belong at the API level: 401, 403, validation errors, idempotency (same `Idempotency-Key` twice charges once), rate limits.
-- **Playwright `request` fixture** shares cookies with browser contexts, so API calls can set up or verify UI tests. Use `fetch`/`axios` only when Playwright's request context is not available.
+- **Cookies:** `page.request` and `context.request` share cookies with the browser context; the `request` fixture has its **own** cookie jar. Use the first pair to act as the signed-in user, and the fixture for independent set-up and checks. Use `fetch`/`axios` only when Playwright's request context is not available.
 - **Mask secrets** in logs, traces and HAR files (a trace can contain bearer tokens).
 
 ---
@@ -383,7 +401,7 @@ await expect(page).toHaveScreenshot('checkout.png', { maxDiffPixelRatio: 0.01, m
 
 // Accessibility: automated checks catch a real subset of WCAG issues
 import AxeBuilder from '@axe-core/playwright';
-const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 expect(results.violations).toEqual([]);
 
 // Control time: expiry, session timeout, month-end, DST
@@ -434,35 +452,37 @@ on: { pull_request: {}, schedule: [{ cron: '0 2 * * *' }] }
 jobs:
   test:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.49.0-jammy      # same image as local visual baselines; pin the version
+    timeout-minutes: 15                                         # hard limit; aim for 10 on a pull request
+    container: mcr.microsoft.com/playwright:v1.66.1-noble      # match @playwright/test; same image as local visual baselines
     strategy:
       fail-fast: false
       matrix: { shard: [1, 2, 3, 4] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
       - run: npm ci && npm run typecheck && npm run lint
       - run: npx playwright test --shard=${{ matrix.shard }}/4
         env: { TEST_ENV: stage, QA_PASSWORD: '${{ secrets.QA_PASSWORD }}' }
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: blob-report-${{ matrix.shard }}, path: blob-report, retention-days: 7 }
+        uses: actions/upload-artifact@v7
+        with: { name: 'blob-report-${{ matrix.shard }}', path: blob-report, retention-days: 7 }
 
   report:
     if: always()
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: all-blob-reports, pattern: blob-report-*, merge-multiple: true }
       - run: npx playwright merge-reports --reporter html,junit ./all-blob-reports       # one report for all shards
-      - uses: actions/upload-artifact@v4
-        with: { name: html-report, path: playwright-report, retention-days: 14 }
+        env: { PLAYWRIGHT_JUNIT_OUTPUT_FILE: results/junit.xml }                         # otherwise the XML goes to stdout
+      - uses: actions/upload-artifact@v7
+        with: { name: merged-report, path: "playwright-report\nresults/junit.xml", retention-days: 14 }
 ```
 
 - **Sharding splits the suite across machines; `merge-reports` combines the blob reports** into one HTML/JUnit report so people read one result. Without the merge step each shard has its own partial report.

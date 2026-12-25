@@ -1,6 +1,6 @@
 # JavaScript Reference for SDETs
 
-*Last updated: 2026-12-04.*
+*Last updated: 2026-12-25.*
 
 > The JavaScript (and a little TypeScript) an SDET needs: language fundamentals, asynchronous code, and how JavaScript is
 > used in test automation. Answers the JavaScript questions in [SDET_Interview_Questions.md](SDET_Interview_Questions.md)
@@ -344,7 +344,7 @@ await expect(async () => { /* several assertions */ }).toPass({ timeout: 15_000 
 - **`Array.prototype.forEach` does not await** its callback. `items.forEach(async x => await f(x))` fires everything and returns immediately. Use `for...of` (sequential) or `Promise.all(map)` (parallel).
 - **Fail-fast vs collect-all:** `Promise.all` rejects on the first failure but the *other promises keep running* (and their later rejections are swallowed). Use `allSettled` when cleanup must wait for everything.
 - **Always clean up in `finally`**, and give teardown its own timeout so one hung cleanup does not hide the original failure.
-- **Node event loop phases:** timers, pending callbacks, poll (I/O), `setImmediate` (check), close callbacks. `process.nextTick` runs **before** promise microtasks, and recursive `nextTick`/microtasks can **starve** I/O.
+- **Node event loop phases:** timers, pending callbacks, poll (I/O), `setImmediate` (check), close callbacks. `process.nextTick` callbacks run **before** promise microtasks in CommonJS; at the top level of an ES module, promise microtasks already queued run first. Either way, recursive `nextTick`/microtasks can **starve** I/O.
 - **CPU-bound work blocks everything** (JSON-parsing a 200 MB HAR, hashing, image diffing). Move it to `worker_threads` or a child process, or the "async" test runner stalls and timeouts fire spuriously.
 
 ---
@@ -391,13 +391,13 @@ WebElement el = (WebElement) js.executeScript("return document.querySelector('[d
 
 **Dynamic elements** are best handled by locating them **when needed** with a stable selector and an explicit wait, not by caching references (see [Selenium 1.4 and 1.7](SDET_Automation_Reference.md#1-selenium-webdriver-java)). A `MutationObserver` can watch the DOM for changes, but a framework wait is almost always simpler.
 
-**Shadow DOM:** in Selenium 4 use `element.getShadowRoot()` and search inside it with CSS selectors. Playwright's locators pierce **open** shadow roots by default. A **closed** shadow root cannot be reached by WebDriver, and a JavaScript route works only if the page exposes a reference to it.
+**Shadow DOM:** in Selenium 4 use `element.getShadowRoot()` and search inside it with CSS selectors. Playwright's locators pierce **open** shadow roots by default. A **closed** shadow root is hidden from page JavaScript (`element.shadowRoot` is `null`) and from Playwright's locators, but ChromeDriver's `getShadowRoot()` does return it. Check other drivers before relying on that.
 
 ### 6.3 Playwright and Cypress Equivalents
 
 ```ts
 const title = await page.evaluate(() => document.title);                // run JS in the page
-await page.evaluate(el => el.scrollIntoView(), await locator.elementHandle());
+await locator.evaluate(el => el.scrollIntoView());                      // run JS on one element
 await page.waitForLoadState('domcontentloaded');                        // page-load wait
 await locator.scrollIntoViewIfNeeded();                                 // usually done for you
 ```
@@ -412,11 +412,11 @@ await locator.scrollIntoViewIfNeeded();                                 // usual
 - **Strict mode:** a locator matching more than one element **throws** on an action. That is a feature: it exposes ambiguous selectors instead of silently clicking the first one.
 - **Web-first assertions** (`await expect(locator).toBeVisible()`) **retry** until a timeout. A plain `expect(await locator.isVisible()).toBe(true)` evaluates **once**, which is a classic source of flakiness. `expect.soft` records a failure and continues.
 - **Isolation:** each test gets a fresh **BrowserContext** (cookies, storage, cache) in the same browser process. That is cheap (milliseconds), so tests do not share state and can run in parallel.
-- **`page.evaluate` serialises** arguments and return values (JSON-like). You cannot pass a closure variable, DOM node or class instance across the boundary; pass data as an argument.
+- **`page.evaluate` serialises** arguments and return values (JSON-like). The function cannot see closure variables, and class instances lose their methods; pass plain data as an argument. To work on an element, use `locator.evaluate(el => ...)`.
 - **Network:** `page.route` intercepts and mocks, `waitForResponse` waits for a **specific** call. Prefer waiting on the response or on a UI state over `waitForLoadState('networkidle')`, which is discouraged because modern pages never go idle.
 - **Debugging:** `trace: 'on-first-retry'` records DOM snapshots, network and console; open it with `npx playwright show-trace`. Retries are for **diagnosis and signal**, not for hiding flakiness: track the retry rate.
 
-Deeper coverage: [Automation Reference 2.4](SDET_Automation_Reference.md#24-locators-and-auto-waiting), [2.8](SDET_Automation_Reference.md#28-api-testing-and-network-control), [2.16](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests).
+Deeper coverage: [Playwright Complete Guide](Playwright_Complete_Guide.md), [Automation Reference 2.4](SDET_Automation_Reference.md#24-locators-and-auto-waiting), [2.8](SDET_Automation_Reference.md#28-api-testing-and-network-control), [2.16](SDET_Automation_Reference.md#216-scaling-execution-and-fixing-flaky-tests).
 
 ---
 
@@ -428,7 +428,7 @@ TypeScript is JavaScript plus **static types** that are checked before the code 
 interface User { id: number; email: string; role?: 'admin' | 'user' }   // optional + union of literals
 
 async function fetchUser(id: number): Promise<User> {                  // an async function returns Promise<T>
-  const res = await fetch(`/api/users/${id}`);
+  const res = await fetch(`https://api.example.com/users/${id}`);      // Node needs an absolute URL
   return (await res.json()) as User;                                   // `as` asserts a type (use sparingly)
 }
 
@@ -455,7 +455,7 @@ Utility types, discriminated unions, `as const satisfies`, type guards, typed fi
 - **`package.json` hygiene:** commit the **lockfile**, pin test-tooling versions (a browser or Playwright minor bump can change behaviour), use `npm ci` in CI (reproducible, fails if the lockfile is out of sync), and keep `scripts` as the single entry point (`test`, `test:smoke`, `lint`, `typecheck`).
 - **Configuration and secrets:** layer config as **defaults, then environment file, then environment variables, then CLI flags**. Validate it at start-up (fail fast with a clear message). Never commit secrets: inject them from the CI secret store, and **mask them in logs, traces, HAR files and screenshots** (a trace can contain tokens in headers).
 - **Files and streams:** use `fs/promises`. For large artifacts (logs, HAR, CSV fixtures) **stream** (`createReadStream`, `readline`, `stream/promises.pipeline`) instead of `readFile`, which loads everything into memory.
-- **`child_process` and exit codes:** the process **exit code** is what CI reads. An unhandled rejection or a swallowed error that leaves exit code 0 turns a broken run green. Set `process.exitCode`, and handle `unhandledRejection` in custom scripts.
+- **`child_process` and exit codes:** the process **exit code** is what CI reads. Node exits with 1 on an unhandled rejection by default, but a **swallowed** error (an empty `catch`, or an `unhandledRejection` handler that only logs) leaves exit code 0 and turns a broken run green. Set `process.exitCode = 1` when you catch and continue.
 - **Memory leaks in long runs:** unbounded arrays or caches, listeners added and never removed (`emitter.on` in a loop), and unclosed browsers, pages or DB pools. Symptoms are workers killed with OOM late in a run. Diagnose with `--inspect`, heap snapshots, and `process.memoryUsage()`.
 - **Time and randomness:** inject a **clock** and a **seeded random** so tests are reproducible. Log the seed on failure. Avoid `new Date()` and `Math.random()` directly in test logic. Use `page.clock` (Playwright) or fake timers.
 - **Dependency risk:** audit with `npm audit`, prefer few, well-maintained dependencies, and review lockfile diffs. Test frameworks are part of your supply chain.

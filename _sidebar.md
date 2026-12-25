@@ -8,6 +8,7 @@
   - [Java Concept Questions](Java_Concept_Questions.md)
 
 - **SDET**
+  - [SDET Testing Fundamentals](SDET_Testing_Fundamentals.md)
   - [SDET Java Reference](SDET_Java_Reference.md)
   - [Selenium Complete Guide](Selenium_Complete_Guide.md)
   - [Playwright Complete Guide](Playwright_Complete_Guide.md)

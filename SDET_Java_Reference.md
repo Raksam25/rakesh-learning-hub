@@ -52,7 +52,7 @@ public class LoginPage {
 }
 ```
 
-**Why it matters in SDET:** If the locator changes, you update ONE place. Tests never break due to locator changes — they break only when actual behavior changes.
+**Why it matters in SDET:** If a locator changes, the tests that use it still fail, but you fix it in ONE place and no test code changes.
 
 ---
 
@@ -267,9 +267,8 @@ public class CrossBrowserTest {
 ```java
 // Custom test exceptions
 public class TestConfigException extends RuntimeException {
-    public TestConfigException(String property) {
-        super("Missing required test property: " + property);
-    }
+    public TestConfigException(String message) { super(message); }
+    public TestConfigException(String message, Throwable cause) { super(message, cause); }
 }
 
 public class ElementNotFoundException extends RuntimeException {
@@ -283,17 +282,17 @@ public class ElementNotFoundException extends RuntimeException {
 
 ### 3.2 Exception Handling for Test Stability
 ```java
-// Retry-safe action with exception chaining
-public void clickWithRetry(By locator, int maxAttempts) {
-    for (int i = 1; i <= maxAttempts; i++) {
+// One retry at most, logged so it stays visible, with an explicit wait instead of a sleep
+public void clickWithRetry(By locator) {
+    try {
+        wait.until(ExpectedConditions.elementToBeClickable(locator)).click();
+    } catch (StaleElementReferenceException | ElementClickInterceptedException first) {
+        log.warn("RETRY click on {} after {}", locator, first.getClass().getSimpleName());
         try {
-            driver.findElement(locator).click();
-            return;
-        } catch (StaleElementReferenceException | ElementClickInterceptedException e) {
-            if (i == maxAttempts) {
-                throw new RuntimeException("Click failed after " + maxAttempts + " attempts on " + locator, e);
-            }
-            sleep(500);
+            wait.until(ExpectedConditions.elementToBeClickable(locator)).click();
+        } catch (WebDriverException second) {
+            second.addSuppressed(first);
+            throw new RuntimeException("Click failed after 1 retry on " + locator, second);
         }
     }
 }
@@ -307,13 +306,13 @@ public class ConfigLoader {
             if (is == null) throw new TestConfigException("config.properties not found in classpath");
             props.load(is);
         } catch (IOException e) {
-            throw new TestConfigException("Failed to load config: " + e.getMessage());
+            throw new TestConfigException("Failed to load config.properties", e);
         }
     }
 
     public static String get(String key) {
         String value = props.getProperty(key);
-        if (value == null) throw new TestConfigException(key);
+        if (value == null) throw new TestConfigException("Missing required test property: " + key);
         return value;
     }
 }
@@ -334,7 +333,7 @@ public List<String[]> readTestData(String fileName) {
             data.add(line.split(","));
         }
     } catch (IOException e) {
-        throw new TestConfigException("Cannot read test data: " + fileName);
+        throw new TestConfigException("Cannot read test data: " + fileName, e);
     }
     return data;
 }
@@ -363,7 +362,7 @@ public void criticalFlowTest() {
 
 - **Use** custom exceptions when the message can say what to fix, and always pass the cause along.
 - **Avoid** catching an exception only to log it or to carry on; the test then passes or fails for the wrong reason.
-- **Limits:** retries and sleeps hide timing problems. Prefer an explicit wait, and report every retry.
+- **Limits:** retries and sleeps hide timing problems. Prefer an explicit wait, retry at most once, and report every retry.
 
 ---
 
@@ -788,18 +787,19 @@ assertTrue(failures.isEmpty(), "Seeding failed: " + failures);
 
 ### 8.7 volatile for Test Status Flags
 ```java
-// Shared flag across threads (visibility guaranteed)
-private volatile boolean stopTestExecution = false;
+// In the listener class: static, because the listener and the tests are different objects;
+// volatile, so every thread sees the change
+public static volatile boolean stopTestExecution = false;
 
-// In a listener — set from any thread
+// Also in the listener — set from any thread
 public void onTestFailure(ITestResult result) {
     if (isCriticalTest(result)) stopTestExecution = true;
 }
 
-// In each test — check before executing
+// In BaseTest — check before each test
 @BeforeMethod
 public void checkGlobalStatus() {
-    if (stopTestExecution) throw new SkipException("Skipped: critical test failed upstream");
+    if (TestListener.stopTestExecution) throw new SkipException("Skipped: critical test failed upstream");
 }
 ```
 
@@ -996,38 +996,55 @@ Strictly, this is one instance **per thread**, not a classic singleton.
 public enum BrowserType {
     CHROME {
         public WebDriver create(boolean headless) {
-            ChromeOptions opts = new ChromeOptions();
-            if (headless) opts.addArguments("--headless=new", "--no-sandbox");
-            return new ChromeDriver(opts);
+            return new ChromeDriver(chromeOptions(headless));
         }
     },
     FIREFOX {
         public WebDriver create(boolean headless) {
-            FirefoxOptions opts = new FirefoxOptions();
-            if (headless) opts.addArguments("-headless");
-            return new FirefoxDriver(opts);
+            return new FirefoxDriver(firefoxOptions(headless));
         }
     },
     EDGE {
         public WebDriver create(boolean headless) {
-            EdgeOptions opts = new EdgeOptions();
-            if (headless) opts.addArguments("--headless=new");
-            return new EdgeDriver(opts);
+            return new EdgeDriver(edgeOptions(headless));
         }
     },
     REMOTE {
         public WebDriver create(boolean headless) {
-            DesiredCapabilities caps = new DesiredCapabilities();
-            caps.setBrowserName(System.getProperty("remote.browser", "chrome"));
+            String name = System.getProperty("remote.browser", "chrome");
+            Capabilities options = switch (name) {
+                case "chrome"  -> chromeOptions(headless);
+                case "firefox" -> firefoxOptions(headless);
+                case "edge"    -> edgeOptions(headless);
+                default -> throw new TestConfigException("Unknown remote.browser: " + name);
+            };
+            String gridUrl = ConfigLoader.get("grid.url");
             try {
-                return new RemoteWebDriver(new URL(ConfigLoader.get("grid.url")), caps);
-            } catch (MalformedURLException e) {
-                throw new TestConfigException("Invalid grid URL");
+                return new RemoteWebDriver(URI.create(gridUrl).toURL(), options);
+            } catch (IllegalArgumentException | MalformedURLException e) {
+                throw new TestConfigException("Invalid grid URL: " + gridUrl, e);
             }
         }
     };
 
     public abstract WebDriver create(boolean headless);
+
+    // shared by local and remote runs, so both start the browser the same way
+    static ChromeOptions chromeOptions(boolean headless) {
+        ChromeOptions opts = new ChromeOptions();
+        if (headless) opts.addArguments("--headless=new", "--no-sandbox");
+        return opts;
+    }
+    static FirefoxOptions firefoxOptions(boolean headless) {
+        FirefoxOptions opts = new FirefoxOptions();
+        if (headless) opts.addArguments("-headless");
+        return opts;
+    }
+    static EdgeOptions edgeOptions(boolean headless) {
+        EdgeOptions opts = new EdgeOptions();
+        if (headless) opts.addArguments("--headless=new");
+        return opts;
+    }
 }
 
 // BaseTest usage — driven by CI property
@@ -1038,7 +1055,7 @@ WebDriver driver   = type.create(headless);
 
 - **Use when:** the browser or environment is chosen at run time.
 - **Avoid when:** the suite only ever runs one local browser.
-- **Limitations:** a mistyped name fails only at run time; every new browser edits the enum; `REMOTE` here ignores `headless`.
+- **Limitations:** a mistyped name fails only at run time; every new browser edits the enum, including the `REMOTE` switch.
 
 ---
 
@@ -1152,10 +1169,8 @@ public class TestListener implements ITestListener {
             .addScreenCaptureFromPath(screenshotPath);
     }
 
-    @Override
-    public void onTestStart(ITestResult result) {
-        ExtentTestManager.startTest(result.getName(), result.getMethod().getDescription());
-    }
+    // No startTest() here: TestNG calls onTestStart after @BeforeMethod, and BaseTest.setUp (10.6)
+    // has already started the report entry. Starting it twice would create two entries.
 
     @Override
     public void onTestSuccess(ITestResult result) {
@@ -1189,16 +1204,16 @@ public abstract class BaseTest {
     @BeforeSuite
     public final void globalSetup() {
         ExtentReportManager.init();
-        ConfigLoader.load();
+        ConfigLoader.get("base.url");   // loads the file, so a bad config fails before any test
     }
 
     @BeforeMethod
     public final void setUp(Method method) {
-        String browser = ConfigLoader.get("browser");
+        ExtentTestManager.startTest(method.getName());   // first, so setup steps are reported too
+        String browser = ConfigLoader.get("browser").toUpperCase();
         WebDriver driver = BrowserType.valueOf(browser).create(isHeadless());
         DriverManager.setDriver(driver);
         DriverManager.getDriver().get(ConfigLoader.get("base.url"));
-        ExtentTestManager.startTest(method.getName());
         doBeforeMethod(method);     // hook for subclass customization
     }
 
@@ -1621,6 +1636,9 @@ try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
 ## 13. Test Libraries: JUnit 5, Mockito and AssertJ
 
 ### 13.1 JUnit 5 (Jupiter) for Framework Builders
+
+> **Versions:** JUnit 6 is the current major version (6.1.3 in December 2026). It needs Java 17 or later and Surefire/Failsafe 3.0 or later. It keeps the Jupiter API and the `org.junit.jupiter` packages, so the code below works on both. On Java 8 or 11, stay on 5.14.x. See the [JUnit 6.0.0 release notes](https://docs.junit.org/6.0.0/release-notes/).
+
 ```java
 @ExtendWith(ApiClientExtension.class)           // replaces JUnit 4 @Rule/@RunWith
 class OrderApiTest {
@@ -1676,7 +1694,7 @@ Guard shared resources with `@ResourceLock("db")` or `@Execution(SAME_THREAD)`.
 | Suite config | `junit-platform.properties`, Gradle/Maven filters | `testng.xml` |
 | Ecosystem | Default in Spring Boot and most new tooling | Common in older Selenium suites |
 
-**Position to take:** choose JUnit 5 for new JVM suites because of the ecosystem, and keep TestNG where `testng.xml`, groups and `DataProvider` are already load-bearing. Migrate by module, not by big bang.
+**Position to take:** choose JUnit Jupiter for new JVM suites (JUnit 6 on Java 17+, otherwise 5.14.x) because of the ecosystem, and keep TestNG where `testng.xml`, groups and `DataProvider` are already load-bearing. Migrate by module, not by big bang.
 
 ### 13.2 Mockito
 ```java
@@ -1698,7 +1716,7 @@ class PaymentServiceTest {
 
     @Test void retriesOnTimeout() {
         when(gateway.charge(any()))
-            .thenThrow(new TimeoutException())
+            .thenThrow(new GatewayTimeoutException())   // unchecked: Mockito rejects undeclared checked exceptions
             .thenReturn(new ChargeResult("ok"));    // consecutive stubbing
         assertThat(service.pay("C1", BigDecimal.TEN).status()).isEqualTo("ok");
     }
@@ -1758,7 +1776,7 @@ This replaces `Thread.sleep`. It is the Java equivalent of Playwright's `expect.
   <dependencies>
     <dependency>                                 <!-- BOM: one place to pick versions -->
       <groupId>org.junit</groupId><artifactId>junit-bom</artifactId>
-      <version>5.11.0</version><type>pom</type><scope>import</scope>
+      <version>6.1.3</version><type>pom</type><scope>import</scope>
     </dependency>
   </dependencies>
 </dependencyManagement>
@@ -1766,20 +1784,23 @@ This replaces `Thread.sleep`. It is the Java equivalent of Playwright's `expect.
 <build><plugins>
   <plugin>                                        <!-- unit and component tests -->
     <artifactId>maven-surefire-plugin</artifactId>
+    <version>3.5.6</version>                      <!-- pin it: the 2.12.4 default in older Maven skips Jupiter tests and still passes -->
   </plugin>
   <plugin>                                        <!-- integration tests, runs in `verify` -->
     <artifactId>maven-failsafe-plugin</artifactId>
+    <version>3.5.6</version>
     <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
   </plugin>
   <plugin>                                        <!-- fail the build on version conflicts -->
     <artifactId>maven-enforcer-plugin</artifactId>
+    <version>3.7.0</version>
     <executions><execution><goals><goal>enforce</goal></goals>
       <configuration><rules><dependencyConvergence/></rules></configuration></execution></executions>
   </plugin>
 </plugins></build>
 ```
 
-Parallel settings depend on the test engine. For JUnit 5, use `junit-platform.properties` ([13.1](#131-junit-5-jupiter-for-framework-builders)); Surefire's `<parallel>` and `<threadCount>` apply to TestNG and JUnit 4.
+Parallel settings depend on the test engine. For JUnit 5 and 6, use `junit-platform.properties` ([13.1](#131-junit-5-jupiter-for-framework-builders)); Surefire's `<parallel>` and `<threadCount>` apply to TestNG and JUnit 4.
 
 | Skill | Command or practice |
 |---|---|
@@ -1792,17 +1813,19 @@ Parallel settings depend on the test engine. For JUnit 5, use `junit-platform.pr
 ### 14.2 Gradle in One Page
 ```kotlin
 // build.gradle.kts
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 tasks.test {
     useJUnitPlatform { includeTags("smoke") }
-    maxParallelForks = Runtime.getRuntime().availableProcessors() / 2
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)   // 0 is rejected
     systemProperty("env", System.getProperty("env", "stage"))
-    testLogging { events("failed"); exceptionFormat = FULL }
+    testLogging { events("failed"); exceptionFormat = TestExceptionFormat.FULL }
 }
 ```
 ```toml
 # gradle/libs.versions.toml (version catalog: one source of truth for versions)
 [versions]
-junit = "5.11.0"
+junit = "6.1.3"
 [libraries]
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 ```

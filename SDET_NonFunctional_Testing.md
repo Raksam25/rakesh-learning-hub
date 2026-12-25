@@ -55,7 +55,7 @@ Architect habit: **write the NFR, the measurement, the owner and the pipeline st
 
 - **WCAG** (Web Content Accessibility Guidelines), currently **2.2**, has levels **A, AA and AAA**. Most laws and contracts require **AA**.
 - The four principles, **POUR**: **P**erceivable, **O**perable, **U**nderstandable, **R**obust.
-- Accessibility is also a legal matter in many regions (for example the European Accessibility Act and the ADA in the United States), so ask your compliance team which standard applies.
+- Accessibility is also a legal matter in many regions (for example the European Accessibility Act and the ADA in the United States). The version can differ from the latest: the ADA Title II rule for state and local government uses WCAG **2.1** AA, with compliance dates in April 2027 and April 2028. So ask your compliance team which standard applies.
 
 ### 3.2 Automated Checks
 
@@ -64,12 +64,13 @@ Automated tools catch a **minority of issues** (commonly cited as around a third
 **axe with Playwright:**
 
 ```ts
+import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 test('checkout page has no WCAG A/AA violations', async ({ page }) => {
   await page.goto('/checkout');
   const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag22aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])   // tags are not cumulative
     .exclude('#third-party-chat')          // out-of-our-control widget, documented
     .analyze();
   expect(results.violations).toEqual([]);
@@ -180,7 +181,7 @@ Choose by **team language, protocol needs and how the results feed your pipeline
 
 ```js
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { check } from 'k6';
 
 export const options = {
   scenarios: {
@@ -198,13 +199,14 @@ export const options = {
   thresholds: {                              // the run FAILS if these are broken
     http_req_failed:   ['rate<0.01'],
     http_req_duration: ['p(95)<500', 'p(99)<1200'],
+    dropped_iterations: ['count<10'],        // k6 ran out of VUs and could not keep the rate
   },
 };
 
 export default function () {
   const res = http.get(`${__ENV.BASE_URL}/api/products`);
   check(res, { 'status is 200': (r) => r.status === 200 });
-  sleep(1);
+  // no sleep(): the arrival-rate executor already paces the iterations
 }
 ```
 
@@ -246,7 +248,7 @@ Run it with `k6 run -e BASE_URL=https://test.example.com script.js`. A non-zero 
 
 ### 5.7 Front-End Performance
 
-- **Core Web Vitals:** LCP (loading), INP (responsiveness) and CLS (visual stability). Thresholds are published by Google; check the current values.
+- **Core Web Vitals:** LCP (loading), INP (responsiveness) and CLS (visual stability). "Good" at the 75th percentile of page loads: LCP 2.5 s or less, INP 200 ms or less, CLS 0.1 or less. Google can revise these, so check the current values.
 - **Lighthouse CI** can fail a build when a performance, accessibility or best-practice budget is missed.
 - Playwright can collect performance entries (`page.evaluate(() => performance.getEntriesByType('navigation'))`) for custom checks, and its tracing helps find slow requests.
 - Lab data (Lighthouse) is repeatable but synthetic; **real user monitoring** shows what users experience (see [Framework Design 9.2](SDET_Framework_Design.md#92-techniques)).
@@ -314,11 +316,16 @@ Resilience means the system keeps serving, or fails in a controlled way, when a 
 | **Failover and recovery** | Traffic moves to a healthy node or region; no data is lost; recovery time is within the target | Kill a pod, node or database primary in a test environment |
 | **Back-pressure** | A slow consumer or a traffic spike does not crash the service | Load above capacity and check it sheds load with 429/503 |
 
-```yaml
-# Toxiproxy: add 3 s latency and 10% timeouts between the service and its database
-toxics:
-  - { name: slow_db, type: latency, attributes: { latency: 3000, jitter: 500 } }
-  - { name: flaky_db, type: timeout, attributes: { timeout: 0 }, toxicity: 0.1 }
+```bash
+# Toxiproxy: the service connects to port 15432 instead of the database's 5432
+toxiproxy-cli create -l 0.0.0.0:15432 -u db:5432 orders_db
+# 3 s latency (plus or minus 0.5 s) on every connection
+toxiproxy-cli toxic add -n slow_db -t latency -a latency=3000 -a jitter=500 orders_db
+# 10% of connections hang: no data gets through (timeout=0 never closes them)
+toxiproxy-cli toxic add -n hung_db -t timeout -a timeout=0 --toxicity 0.1 orders_db
+# recover
+toxiproxy-cli toxic remove -n slow_db orders_db
+toxiproxy-cli toxic remove -n hung_db orders_db
 ```
 
 **Chaos experiments follow the scientific method:** state a **steady-state hypothesis** ("checkout success stays above 99.5%"), inject **one** fault with a limited **blast radius**, observe, and have an **abort condition**. Start in a test environment, then move to production behind feature flags with the team watching. Tools: Chaos Mesh, LitmusChaos, Gremlin, AWS Fault Injection Service. See [Framework Design 9.6](SDET_Framework_Design.md#96-chaos-and-resilience-testing).
@@ -374,7 +381,9 @@ SELECT o.id FROM orders o
 LEFT JOIN customers c ON c.id = o.customer_id
 WHERE c.id IS NULL;                         -- orphan check
 
-SELECT MD5(STRING_AGG(id::text || status || amount::text, ',' ORDER BY id)) FROM orders;  -- checksum
+-- checksum (PostgreSQL). ROW(...)::text keeps NULLs and separates the fields. Do not join columns with ||:
+-- one NULL makes the whole row NULL, STRING_AGG skips it, and the lost row goes unnoticed
+SELECT MD5(STRING_AGG(ROW(id, status, amount)::text, ',' ORDER BY id)) FROM orders;
 ```
 
 **Special cases:** character-set changes (check accents and emoji), time-zone and precision changes (decimals, timestamps), **soft-deleted and archived rows**, large objects, sequences and identity columns after load, and **zero-downtime** approaches (expand and contract: add new columns, dual-write, backfill, switch reads, remove old). For the last, test that **old and new application versions both work** against the intermediate schema.

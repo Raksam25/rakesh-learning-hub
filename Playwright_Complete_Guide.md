@@ -1,6 +1,6 @@
 # Playwright Complete Guide (TypeScript)
 
-*Last updated: 2026-12-25.* · Playwright 1.66.1 · Node.js 20+
+*Last updated: 2026-12-25.* · Playwright 1.66.1 · Node.js 22+
 > Covers day-to-day Playwright commands (what each call does, what it sends and what to watch for) and the high-level and low-level design of the library and test runner — for SDET / Senior SDET / Lead SDET roles.
 >
 > For setup, framework layout and Selenium comparison in prose, see [SDET Automation Reference](SDET_Automation_Reference.md#2-playwright-typescript). The Selenium counterpart of this page is the [Selenium Complete Guide](Selenium_Complete_Guide.md).
@@ -406,7 +406,7 @@ A locator sends **nothing** when you create it. It is resolved every time you us
 | `getByAltText('Logo')` | `alt` | Images | |
 | `getByTitle('Close')` | `title` | Icon buttons | |
 | `getByTestId('checkout')` | `data-testid` | No user-facing handle | Attribute set by `testIdAttribute` |
-| `locator('#id')` / `locator('.a > b')` | CSS | Last resort | Pierces open shadow roots |
+| `locator('#id')` / `locator('.a > b')` | CSS | Last resort | Pierces open shadow roots, not closed ones |
 | `locator('xpath=//div')` | XPath | Legacy pages | Does **not** pierce shadow roots |
 
 **Strictness:** an action or single-element read on a locator that matches several elements throws `strict mode violation`. Narrow the locator instead of adding `.first()` by habit.
@@ -1105,7 +1105,7 @@ await browser.close();
 | `-g "checkout"` / `--grep @smoke` | Filter by title or tag |
 | `--project=webkit` | One project |
 | `--workers=4` / `--shard=1/3` | Parallelism |
-| `--retries=2` / `--repeat-each=20` | Flake handling and hunting |
+| `--retries=1` / `--repeat-each=20` | Flake handling and hunting |
 | `--last-failed` / `--only-changed` | Faster feedback |
 | `--headed` / `--debug` / `--ui` | Watch and debug |
 | `npx playwright codegen <url>` | Record actions and locators |
@@ -1235,7 +1235,7 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: true,                        // tests inside a file run in parallel too
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,            // one retry marks a flaky test; more hides it
   workers: process.env.CI ? 4 : undefined,
   reporter: process.env.CI ? [['blob'], ['junit', { outputFile: 'results.xml' }]] : [['html']],
   use: {
@@ -1302,14 +1302,15 @@ on: [pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15                       # hard limit; aim for 10 on a pull request
     container: mcr.microsoft.com/playwright:v1.66.1-noble   # match your @playwright/test version
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci
       - run: npx playwright test --shard=${{ matrix.shard }}/4
@@ -1317,7 +1318,7 @@ jobs:
           HOME: /root                                       # Firefox needs this inside the container
           TEST_USER: ${{ secrets.TEST_USER }}
           TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: blob-report-${{ matrix.shard }}
@@ -1327,14 +1328,14 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { path: all-blob-reports, pattern: blob-report-*, merge-multiple: true }
       - run: npx playwright merge-reports --reporter html all-blob-reports
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: html-report, path: playwright-report }
 ```
 
